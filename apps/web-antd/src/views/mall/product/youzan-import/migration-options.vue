@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import type { AxiosProgressEvent } from '#/api/infra/file';
 import type {
   MigrationOptions,
   MigrationPreview,
 } from '#/api/mall/product/youzan-import';
 
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, reactive, watch } from 'vue';
 
 import { DeliveryTypeEnum } from '@vben/constants';
 
@@ -19,11 +18,9 @@ import {
   Table,
 } from 'ant-design-vue';
 
-import { uploadFile } from '#/api/infra/file';
 import { getSimpleBrandList } from '#/api/mall/product/brand';
 import { getAuthorizedYouzanProductMerchants } from '#/api/mall/product/youzan-import';
 import { getSimpleTemplateList } from '#/api/mall/trade/delivery/expressTemplate';
-import ImageUpload from '#/components/upload/image-upload.vue';
 
 const props = defineProps<{
   busy: boolean;
@@ -31,30 +28,32 @@ const props = defineProps<{
   preview: MigrationPreview;
 }>();
 const emit = defineEmits<{ start: [options: MigrationOptions] }>();
-const merchantId = ref<string>();
-const brandId = ref<number>();
-const deliveryTypes = ref<number[]>([]);
-const deliveryTemplateId = ref<number>();
-const overrides = ref<Record<string, number>>({});
-const pictures = ref<Record<string, string>>({});
-const uploads = ref(0);
-const merchants = ref<{ id: string; name: string }[]>([]);
-const brands = ref<{ label: string; value: number }[]>([]);
-const templates = ref<{ id: number; name: string }[]>([]);
-const merchantError = ref(false);
-const templateError = ref(false);
-const brandError = ref(false);
-const needsTemplate = computed(() =>
-  deliveryTypes.value.includes(DeliveryTypeEnum.EXPRESS.type),
-);
+
+type Assignment = { brandId?: number; merchantId?: string };
+type MerchantDelivery = {
+  deliveryTemplateId?: number;
+  deliveryTypes: number[];
+};
+
+const assignments = reactive<Record<string, Assignment>>({});
+const merchantSettings = reactive<Record<string, MerchantDelivery>>({});
+const merchants = reactive<{ id: string; name: string }[]>([]);
+const brandsByMerchant = reactive<
+  Record<string, { label: string; value: number }[]>
+>({});
+const brandErrors = reactive<Record<string, boolean>>({});
+const templates = reactive<{ id: number; name: string }[]>([]);
+const overrides = reactive<Record<string, number>>({});
+const merchantError = reactive({ value: false });
+const templateError = reactive({ value: false });
 const deliveryOptions = Object.values(DeliveryTypeEnum).map(
   ({ name, type }) => ({ label: name, value: type }),
 );
-const actions = {
-  MATCH: '使用已有分类',
-  CREATE: '创建新分类',
-  CHOOSE: '请选择已有分类',
-};
+const selectedMerchantIds = computed(() =>
+  [...new Set(Object.values(assignments).map(({ merchantId }) => merchantId))]
+    .filter((merchantId): merchantId is string => Boolean(merchantId))
+    .toSorted(),
+);
 const categoryOptions = computed(() => {
   const catalog = new Map(
     props.preview.categories.map((item) => [item.id, item]),
@@ -62,173 +61,248 @@ const categoryOptions = computed(() => {
   return props.preview.categories.map(({ id, name, parentId }) => {
     const names = [name];
     const visited = new Set([id]);
-    let parent = catalog.get(parentId);
+    let parent = parentId === null ? undefined : catalog.get(parentId);
     while (parent && !visited.has(parent.id)) {
       names.unshift(parent.name);
       visited.add(parent.id);
-      parent = catalog.get(parent.parentId);
+      parent =
+        parent.parentId === null ? undefined : catalog.get(parent.parentId);
     }
     return { label: `${names.join(' / ')}（#${id}）`, value: id };
   });
 });
-const ready = computed(
-  () =>
-    props.eligible &&
-    !uploads.value &&
-    !props.busy &&
-    !!merchantId.value &&
-    !!brandId.value &&
-    deliveryTypes.value.length > 0 &&
-    (!needsTemplate.value || !!deliveryTemplateId.value) &&
-    props.preview.paths.every(
-      ({ action, path }) => action !== 'CHOOSE' || !!overrides.value[path],
-    ),
-);
-
-async function uploadCategoryPicture(
-  file: File,
-  onUploadProgress?: AxiosProgressEvent,
-) {
-  uploads.value++;
-  try {
-    return await uploadFile({ file, scene: 'product' }, onUploadProgress);
-  } finally {
-    uploads.value--;
-  }
-}
-
-async function loadMerchants() {
-  merchantError.value = false;
-  try {
-    merchants.value = await getAuthorizedYouzanProductMerchants();
-  } catch {
-    merchantError.value = true;
-  }
-}
-let brandRequest = 0;
-async function loadBrands() {
-  const current = ++brandRequest;
-  brandId.value = undefined;
-  brands.value = [];
-  brandError.value = false;
-  if (!merchantId.value) return;
-  try {
-    const available = await getSimpleBrandList({
-      merchantId: merchantId.value,
-    });
-    if (current === brandRequest)
-      brands.value = available.flatMap(({ id, name }) =>
-        id ? [{ label: name, value: id }] : [],
+const ready = computed(() => {
+  if (!props.eligible || props.busy) return false;
+  if (
+    props.preview.products.some(
+      ({ product }) =>
+        !assignments[product]?.merchantId || !assignments[product]?.brandId,
+    )
+  )
+    return false;
+  if (
+    selectedMerchantIds.value.some((merchantId) => {
+      const settings = merchantSettings[merchantId];
+      return (
+        !settings?.deliveryTypes.length ||
+        (settings.deliveryTypes.includes(DeliveryTypeEnum.EXPRESS.type) &&
+          !settings.deliveryTemplateId)
       );
-  } catch {
-    if (current === brandRequest) brandError.value = true;
-  }
-}
+    })
+  )
+    return false;
+  return props.preview.paths.every(
+    ({ action, path }) => action !== 'CHOOSE' || !!overrides[path],
+  );
+});
+
+let templateRequest: Promise<void> | undefined;
 async function loadTemplates() {
   templateError.value = false;
   try {
-    templates.value = await getSimpleTemplateList();
+    templates.splice(0, templates.length, ...(await getSimpleTemplateList()));
   } catch {
     templateError.value = true;
   }
 }
-watch(merchantId, loadBrands);
-watch(needsTemplate, (needed) => {
-  if (needed && templates.value.length === 0) void loadTemplates();
-  if (!needed) deliveryTemplateId.value = undefined;
-});
-onMounted(loadMerchants);
-
+async function loadBrands(merchantId: string) {
+  if (brandsByMerchant[merchantId]) return;
+  brandErrors[merchantId] = false;
+  try {
+    const available = await getSimpleBrandList({ merchantId });
+    brandsByMerchant[merchantId] = available.flatMap(({ id, name }) =>
+      id ? [{ label: name, value: id }] : [],
+    );
+  } catch {
+    brandErrors[merchantId] = true;
+  }
+}
+async function loadMerchants() {
+  merchantError.value = false;
+  try {
+    merchants.splice(
+      0,
+      merchants.length,
+      ...(await getAuthorizedYouzanProductMerchants()),
+    );
+  } catch {
+    merchantError.value = true;
+  }
+}
+function setMerchant(product: string, selected: number | string) {
+  const merchantId = String(selected);
+  assignments[product] = { merchantId, brandId: undefined };
+  if (merchantId) {
+    merchantSettings[merchantId] ??= { deliveryTypes: [] };
+    void loadBrands(merchantId);
+  }
+}
+function setBrand(product: string, selected: number | string) {
+  const brandId = Number(selected);
+  const assignment = assignments[product];
+  if (assignment) assignment.brandId = brandId;
+}
+function setDeliveryTypes(merchantId: string, selected: (number | string)[]) {
+  const deliveryTypes = selected.map(Number);
+  const settings = merchantSettings[merchantId];
+  if (!settings) return;
+  settings.deliveryTypes = deliveryTypes;
+  if (!deliveryTypes.includes(DeliveryTypeEnum.EXPRESS.type)) {
+    settings.deliveryTemplateId = undefined;
+  } else if (templates.length === 0 && !templateRequest) {
+    templateRequest = loadTemplates().finally(() => {
+      templateRequest = undefined;
+    });
+  }
+}
 function start() {
-  if (!ready.value || !merchantId.value || !brandId.value) return;
-  const categoryPictures = Object.fromEntries(
-    props.preview.paths.flatMap(({ action, path }) =>
-      action === 'CREATE' && !overrides.value[path] && pictures.value[path]
-        ? [[path, pictures.value[path]!]]
-        : [],
-    ),
+  if (!ready.value) return;
+  const products = Object.fromEntries(
+    props.preview.products.map(({ product }) => {
+      const assignment = assignments[product]!;
+      return [
+        product,
+        { merchantId: assignment.merchantId!, brandId: assignment.brandId! },
+      ];
+    }),
+  );
+  const merchantsOptions = Object.fromEntries(
+    selectedMerchantIds.value.map((merchantId) => {
+      const settings = merchantSettings[merchantId!]!;
+      return [
+        merchantId,
+        {
+          deliveryTypes: [...settings.deliveryTypes],
+          deliveryTemplateId: settings.deliveryTypes.includes(
+            DeliveryTypeEnum.EXPRESS.type,
+          )
+            ? settings.deliveryTemplateId
+            : undefined,
+        },
+      ];
+    }),
   );
   emit('start', {
-    merchantId: merchantId.value,
-    brandId: brandId.value,
-    deliveryTypes: [...deliveryTypes.value],
-    deliveryTemplateId: needsTemplate.value
-      ? deliveryTemplateId.value
-      : undefined,
-    categoryOverrides: { ...overrides.value },
-    categoryPictures,
+    products,
+    merchants: merchantsOptions,
+    categoryOverrides: { ...overrides },
   });
 }
+
+watch(selectedMerchantIds, (merchantIds) => {
+  for (const merchantId of merchantIds) {
+    merchantSettings[merchantId!] ??= { deliveryTypes: [] };
+  }
+});
+onMounted(loadMerchants);
 </script>
 
 <template>
   <Form layout="vertical" :disabled="busy">
+    <Table
+      :data-source="preview.products"
+      row-key="product"
+      size="small"
+      :scroll="{ x: 900 }"
+      class="mb-4"
+    >
+      <Table.Column title="来源商品" data-index="product" />
+      <Table.Column title="商品名称" data-index="name" />
+      <Table.Column title="目标商家" key="merchant">
+        <template #default="{ record }">
+          <Select
+            :value="assignments[record.product]?.merchantId"
+            class="w-full min-w-44"
+            :aria-label="`目标商家 ${record.name}`"
+            :options="merchants"
+            :field-names="{ label: 'name', value: 'id' }"
+            placeholder="选择已有商家"
+            show-search
+            option-filter-prop="name"
+            @change="setMerchant(record.product, $event as string | number)"
+          />
+        </template>
+      </Table.Column>
+      <Table.Column title="品牌" key="brand">
+        <template #default="{ record }">
+          <Select
+            :value="assignments[record.product]?.brandId"
+            class="w-full min-w-44"
+            :aria-label="`品牌 ${record.name}`"
+            :options="
+              brandsByMerchant[assignments[record.product]?.merchantId ?? ''] ??
+              []
+            "
+            :disabled="!assignments[record.product]?.merchantId"
+            placeholder="选择该商家的已有品牌"
+            show-search
+            option-filter-prop="label"
+            @change="setBrand(record.product, $event as string | number)"
+          />
+          <Button
+            v-if="
+              assignments[record.product]?.merchantId &&
+              brandErrors[assignments[record.product]!.merchantId!]
+            "
+            type="link"
+            @click="loadBrands(assignments[record.product]!.merchantId!)"
+          >
+            重新加载品牌
+          </Button>
+        </template>
+      </Table.Column>
+    </Table>
+    <Button v-if="merchantError.value" type="link" @click="loadMerchants">
+      重新加载商家
+    </Button>
+
     <div class="grid gap-x-4 md:grid-cols-2">
-      <FormItem label="目标商家" html-for="migration-merchant" required>
-        <Select
-          id="migration-merchant"
-          v-model:value="merchantId"
-          :options="merchants"
-          :field-names="{ label: 'name', value: 'id' }"
-          placeholder="选择授权商家"
-          show-search
-          option-filter-prop="name"
-        />
-        <Button v-if="merchantError" type="link" @click="loadMerchants">
-          重新加载商家
-        </Button>
-      </FormItem>
-      <FormItem label="默认品牌" html-for="migration-brand" required>
-        <Select
-          id="migration-brand"
-          v-model:value="brandId"
-          :options="brands"
-          :disabled="busy || !merchantId"
-          placeholder="选择该商家的品牌"
-          show-search
-          option-filter-prop="label"
-        />
-        <Button v-if="brandError" type="link" @click="loadBrands">
-          重新加载品牌
-        </Button>
-      </FormItem>
-      <FormItem label="配送方式" required>
-        <CheckboxGroup
-          v-model:value="deliveryTypes"
-          :options="deliveryOptions"
-        />
-      </FormItem>
-      <FormItem
-        v-if="needsTemplate"
-        label="运费模板"
-        html-for="migration-template"
-        required
-      >
-        <Select
-          id="migration-template"
-          v-model:value="deliveryTemplateId"
-          :options="templates"
-          :field-names="{ label: 'name', value: 'id' }"
-          placeholder="选择快递运费模板"
-          show-search
-          option-filter-prop="name"
-        />
-        <Button v-if="templateError" type="link" @click="loadTemplates">
-          重新加载运费模板
-        </Button>
-      </FormItem>
+      <div v-for="merchantId in selectedMerchantIds" :key="merchantId">
+        <FormItem :label="`商家 ${merchantId} 的配送方式`" required>
+          <CheckboxGroup
+            :value="merchantSettings[merchantId]?.deliveryTypes ?? []"
+            :options="deliveryOptions"
+            @update:value="
+              setDeliveryTypes(merchantId, $event as (number | string)[])
+            "
+          />
+        </FormItem>
+        <FormItem
+          v-if="
+            merchantSettings[merchantId]?.deliveryTypes.includes(
+              DeliveryTypeEnum.EXPRESS.type,
+            )
+          "
+          :label="`商家 ${merchantId} 的运费模板`"
+          required
+        >
+          <Select
+            v-model:value="merchantSettings[merchantId]!.deliveryTemplateId"
+            :aria-label="`运费模板 ${merchantId}`"
+            :options="templates"
+            :field-names="{ label: 'name', value: 'id' }"
+            placeholder="选择快递运费模板"
+            show-search
+            option-filter-prop="name"
+          />
+          <Button v-if="templateError.value" type="link" @click="loadTemplates">
+            重新加载运费模板
+          </Button>
+        </FormItem>
+      </div>
     </div>
+
     <Table
       v-if="preview.paths.length"
       :data-source="preview.paths"
       row-key="path"
       size="small"
-      :scroll="{ x: 800 }"
+      :scroll="{ x: 720 }"
     >
       <Table.Column title="来源分类" data-index="path" />
       <Table.Column title="匹配结果">
         <template #default="{ record }">
-          {{ actions[record.action as keyof typeof actions] }}
+          {{ record.action === 'MATCH' ? '匹配到现有分类' : '请选择现有分类' }}
           <span v-if="record.candidates.length">（{{
               record.candidates.map((id: number) => `#${id}`).join('、')
             }}）</span>
@@ -245,33 +319,12 @@ function start() {
             option-filter-prop="label"
             :options="categoryOptions"
             :placeholder="
-              record.action === 'CHOOSE' ? '必须选择分类' : '使用匹配结果'
+              record.action === 'CHOOSE' ? '必须选择分类' : '自动匹配，可调整'
             "
           />
         </template>
       </Table.Column>
-      <Table.Column title="新分类图片">
-        <template #default="{ record }">
-          <ImageUpload
-            v-if="record.action === 'CREATE' && !overrides[record.path]"
-            v-model:value="pictures[record.path]"
-            scene="product"
-            :max-size="3"
-            :accept="['jpg', 'jpeg', 'png', 'bmp']"
-            :api="uploadCategoryPicture"
-            :disabled="busy"
-            :show-description="false"
-          />
-          <span v-else>—</span>
-        </template>
-      </Table.Column>
     </Table>
-    <p
-      v-if="preview.paths.some(({ action }) => action === 'CREATE')"
-      class="mt-2"
-    >
-      新分类可上传图片，留空时使用成功迁移的商品主图。
-    </p>
     <Alert
       v-if="preview.disabledGroups.length"
       class="my-3"
@@ -283,9 +336,9 @@ function start() {
     <Button
       type="primary"
       class="mt-3"
-      @click="start"
       :loading="busy"
       :disabled="!ready"
+      @click="start"
     >
       开始迁移为下架商品
     </Button>

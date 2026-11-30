@@ -86,23 +86,30 @@ export const supplement = (
 export interface MigrationPath {
   path: string;
   name: string;
-  action: 'CHOOSE' | 'CREATE' | 'MATCH';
+  action: 'CHOOSE' | 'MATCH';
   candidates: number[];
 }
 
 export interface MigrationPreview {
-  categories: { id: number; name: string; parentId: number }[];
+  categories: { id: number; name: string; parentId: null | number }[];
   paths: MigrationPath[];
   disabledGroups: string[];
+  products: { name: string; product: string }[];
 }
 
 export interface MigrationOptions {
-  merchantId: string;
-  brandId: number;
-  deliveryTypes: number[];
+  // Legacy fields remain readable by the offline draft editor and old task records.
+  merchantId?: string;
+  brandId?: number;
+  deliveryTypes?: number[];
   deliveryTemplateId?: number;
+  categoryPictures?: Record<string, string>;
+  products: Record<string, { brandId: number; merchantId: string }>;
+  merchants: Record<
+    string,
+    { deliveryTemplateId?: number; deliveryTypes: number[] }
+  >;
   categoryOverrides: Record<string, number>;
-  categoryPictures: Record<string, string>;
 }
 
 export interface MigrationItem {
@@ -112,12 +119,15 @@ export interface MigrationItem {
   imageCount: number;
   issues: string[];
   spuId: null | string;
+  merchantId?: null | string;
+  brandId?: null | number;
 }
 
 export interface MigrationProgress {
   options: MigrationOptions | null;
   started: boolean;
   merchantId: null | string;
+  merchantIds: string[];
   items: MigrationItem[];
 }
 

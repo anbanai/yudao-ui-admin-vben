@@ -9,7 +9,11 @@ import {
   getMigrationProgress,
 } from '#/api/mall/product/youzan-import';
 
-const props = defineProps<{ batchId: string; busy: boolean }>();
+const props = defineProps<{
+  batchId: string;
+  busy: boolean;
+  product: string;
+}>();
 const emit = defineEmits<{
   close: [];
   create: [merchant: string, brand: number];
@@ -18,6 +22,7 @@ const merchant = ref<string>();
 const brand = ref<number>();
 const lockedMerchant = ref<string>();
 const defaultBrand = ref<number>();
+const lockedBrand = ref(false);
 const merchants = ref<{ label: string; value: string }[]>([]);
 const brands = ref<{ label: string; value: number }[]>([]);
 const loading = ref(false);
@@ -36,11 +41,21 @@ async function loadMerchants() {
       label: `${name}（#${id}）`,
       value: id,
     }));
-    if (progress.started && progress.merchantId) {
-      lockedMerchant.value = progress.merchantId;
-      defaultBrand.value = progress.options?.brandId;
+    if (progress.started) {
+      const task = progress.items.find(
+        (item) => item.product === props.product,
+      );
+      const assignedMerchant = task?.merchantId ?? progress.merchantId;
+      if (!assignedMerchant) {
+        error.value = '该商品缺少迁移商家配置';
+        merchants.value = [];
+        return;
+      }
+      lockedMerchant.value = assignedMerchant;
+      defaultBrand.value = task?.brandId ?? progress.options?.brandId;
+      lockedBrand.value = !!progress.options?.products?.[props.product];
       if (available.some(({ id }) => id === lockedMerchant.value)) {
-        await chooseMerchant(progress.merchantId);
+        await chooseMerchant(assignedMerchant);
       } else {
         error.value = '当前账号无法操作该批次绑定的商家';
       }
@@ -67,6 +82,7 @@ async function chooseMerchant(id: string) {
       );
       if (brands.value.some((option) => option.value === defaultBrand.value))
         brand.value = defaultBrand.value;
+      else if (lockedBrand.value) error.value = '该商品绑定的品牌已不可用';
     }
   } catch {
     if (current === request) error.value = '品牌列表加载失败';
@@ -87,7 +103,9 @@ onMounted(loadMerchants);
     :confirm-loading="busy"
     :closable="!busy"
     :mask-closable="!busy"
-    :ok-button-props="{ disabled: busy || !merchant || !brand }"
+    :ok-button-props="{
+      disabled: busy || loading || !!error || !merchant || !brand,
+    }"
     @cancel="!busy && emit('close')"
     @ok="!busy && merchant && brand && emit('create', merchant, brand)"
   >
@@ -110,7 +128,7 @@ onMounted(loadMerchants);
           id="offline-youzan-brand"
           v-model:value="brand"
           :options="brands"
-          :disabled="!merchant || busy || loading"
+          :disabled="!merchant || busy || loading || lockedBrand"
           :loading="loading && !!merchant"
           placeholder="请选择该商家的品牌"
           show-search

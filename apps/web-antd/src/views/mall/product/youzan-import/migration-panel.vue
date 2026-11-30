@@ -161,9 +161,14 @@ onBeforeUnmount(() => {
     <Alert v-if="error" class="mb-3" type="error" :message="error" show-icon />
     <template v-if="progress?.started">
       <p class="mb-2">
-        商家 #{{ progress.merchantId }} · 共 {{ progress.items.length }} 件 ·
-        已建档 {{ counts.DONE }} 件 · 待人工处理 {{ counts.DRAFT }} 件 · 迁移中
-        {{ counts.RUNNING }} 件 · 排队 {{ counts.QUEUED }} 件
+        {{
+          (progress.merchantIds?.length ?? (progress.merchantId ? 1 : 0)) > 1
+            ? `共 ${progress.merchantIds.length} 个商家`
+            : `商家 #${progress.merchantId}`
+        }}
+        · 共 {{ progress.items.length }} 件 · 已建档 {{ counts.DONE }} 件 ·
+        待人工处理 {{ counts.DRAFT }} 件 · 迁移中 {{ counts.RUNNING }} 件 · 排队
+        {{ counts.QUEUED }} 件
       </p>
       <Progress
         v-if="progress.items.length"
@@ -181,6 +186,14 @@ onBeforeUnmount(() => {
       >
         <Table.Column title="来源商品" data-index="product" />
         <Table.Column title="商品名称" data-index="name" />
+        <Table.Column title="目标商家">
+          <template #default="{ record }">
+            {{ record.merchantId || '—' }}
+          </template>
+        </Table.Column>
+        <Table.Column title="品牌">
+          <template #default="{ record }">{{ record.brandId ?? '—' }}</template>
+        </Table.Column>
         <Table.Column title="图片数" data-index="imageCount" />
         <Table.Column title="状态">
           <template #default="{ record }">

@@ -147,6 +147,7 @@ it.each(['ERROR', 'CONFLICT'])(
       paths: [],
       categories: [],
       disabledGroups: [],
+      products: [],
     });
     vi.mocked(api.getAuthorizedYouzanProductMerchants).mockResolvedValue([]);
     const host = document.createElement('div');

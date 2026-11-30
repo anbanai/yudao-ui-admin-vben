@@ -3,7 +3,7 @@ import type {
   MigrationProgress,
 } from '#/api/mall/product/youzan-import';
 
-import { createApp, h, nextTick } from 'vue';
+import { createApp, nextTick } from 'vue';
 
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -24,30 +24,21 @@ vi.mock('#/api/mall/product/youzan-import', () => ({
   startMigration: vi.fn(),
   retryMigrationItem: vi.fn(),
 }));
-vi.mock('#/components/upload/image-upload.vue', () => ({
-  default: (props: { 'onUpdate:value': (value: string) => void }) =>
-    h(
-      'button',
-      {
-        type: 'button',
-        onClick: () => props['onUpdate:value']('/category.jpg'),
-      },
-      '上传分类图',
-    ),
-}));
-
 const merchantId = '9007199254740993';
+const secondMerchantId = '12';
 const idle: MigrationProgress = {
   started: false,
   items: [],
   options: null,
   merchantId: null,
+  merchantIds: [],
 };
 function status(state: MigrationItem['status']): MigrationProgress {
   return {
     ...idle,
     started: true,
     merchantId,
+    merchantIds: [merchantId],
     items: [
       {
         product: 'P1',
@@ -56,6 +47,8 @@ function status(state: MigrationItem['status']): MigrationProgress {
         imageCount: 2,
         spuId: state === 'DONE' ? '123' : null,
         issues: state === 'DRAFT' ? ['主图下载失败'] : [],
+        merchantId,
+        brandId: 2,
       },
     ],
   };
@@ -81,15 +74,25 @@ function button(label: string) {
   )!;
 }
 async function select(id: string, label: string) {
-  await vi.waitFor(() => expect(document.querySelector(id)).not.toBeNull());
+  await vi.waitFor(() =>
+    expect(document.querySelector(id), `未找到控件 ${id}`).not.toBeNull(),
+  );
   const select = document.querySelector(id)!.closest('.ant-select')!;
   select
     .querySelector('.ant-select-selector')!
     .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-  const findOption = () =>
-    [...document.querySelectorAll<HTMLElement>('.ant-select-item-option')].find(
-      (item) => item.textContent === label,
+  const findOption = () => {
+    const dropdowns = [
+      ...document.querySelectorAll<HTMLElement>('.ant-select-dropdown'),
+    ].filter(
+      (dropdown) => !dropdown.classList.contains('ant-select-dropdown-hidden'),
     );
+    return [
+      ...(dropdowns
+        .at(-1)
+        ?.querySelectorAll<HTMLElement>('.ant-select-item-option') ?? []),
+    ].find((item) => item.textContent === label);
+  };
   await vi.waitFor(() => expect(findOption()).toBeDefined());
   findOption()!.click();
   await nextTick();
@@ -100,22 +103,35 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-it('要求选择冲突分类和快递模板，提交所选配置与分类图片', async () => {
+it('按商品选择不同商家品牌并分别配置配送，分类只允许匹配现有分类', async () => {
   vi.mocked(api.getMigrationProgress).mockResolvedValue(idle);
   vi.mocked(api.getMigrationPreview).mockResolvedValue({
-    categories: [{ id: 7, name: '茶', parentId: 0 }],
+    categories: [{ id: 7, name: '茶', parentId: null }],
     paths: [
       { path: '饮品/茶', name: '茶', action: 'CHOOSE', candidates: [7] },
-      { path: '礼盒', name: '礼盒', action: 'CREATE', candidates: [] },
+      { path: '礼盒', name: '礼盒', action: 'CHOOSE', candidates: [] },
     ],
     disabledGroups: ['旧分组'],
+    products: [
+      { product: 'P1', name: '茶叶' },
+      { product: 'P2', name: '点心' },
+    ],
   });
   vi.mocked(api.getAuthorizedYouzanProductMerchants).mockResolvedValue([
     { id: merchantId, name: '茶铺' },
+    { id: secondMerchantId, name: '点心铺' },
   ]);
-  vi.mocked(getSimpleBrandList).mockResolvedValue([
-    { id: 2, name: '茶品牌', picUrl: '', status: 0 },
-  ]);
+  vi.mocked(getSimpleBrandList).mockImplementation(async (params = {}) => {
+    const selected = String(params.merchantId ?? '');
+    return [
+      {
+        id: selected === merchantId ? 2 : 3,
+        name: selected === merchantId ? '茶品牌' : '点心品牌',
+        picUrl: '',
+        status: 0,
+      },
+    ];
+  });
   vi.mocked(getSimpleTemplateList).mockResolvedValue([
     {
       id: 22,
@@ -131,24 +147,37 @@ it('要求选择冲突分类和快递模板，提交所选配置与分类图片'
   await vi.waitFor(() => expect(host.textContent).toContain('旧分组'));
   const start = button('开始迁移为下架商品');
   expect(start.disabled).toBe(true);
-  await select('#migration-merchant', '茶铺');
-  expect(getSimpleBrandList).toHaveBeenCalledWith({ merchantId });
-  await select('#migration-brand', '茶品牌');
-  host.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
-  await select('#migration-template', '快递模板');
+  await select('[aria-label="目标商家 茶叶"]', '茶铺');
+  await select('[aria-label="品牌 茶叶"]', '茶品牌');
+  await select('[aria-label="目标商家 点心"]', '点心铺');
+  await vi.waitFor(() =>
+    expect(getSimpleBrandList).toHaveBeenCalledWith({
+      merchantId: secondMerchantId,
+    }),
+  );
+  await select('[aria-label="品牌 点心"]', '点心品牌');
+  const deliveryChoices = host.querySelectorAll<HTMLInputElement>(
+    'input[type=checkbox]',
+  );
+  deliveryChoices[0]!.click();
+  deliveryChoices[3]!.click();
+  await select('[aria-label="运费模板 12"]', '快递模板');
   expect(start.disabled).toBe(true);
   await select('[aria-label="目标分类 饮品/茶"]', '茶（#7）');
-  button('上传分类图').click();
+  await select('[aria-label="目标分类 礼盒"]', '茶（#7）');
   await vi.waitFor(() => expect(start.disabled).toBe(false));
   start.click();
   await vi.waitFor(() =>
     expect(api.startMigration).toHaveBeenCalledWith('batch', {
-      merchantId,
-      brandId: 2,
-      deliveryTypes: [1],
-      deliveryTemplateId: 22,
-      categoryOverrides: { '饮品/茶': 7 },
-      categoryPictures: { 礼盒: '/category.jpg' },
+      products: {
+        P1: { merchantId, brandId: 2 },
+        P2: { merchantId: secondMerchantId, brandId: 3 },
+      },
+      merchants: {
+        '12': { deliveryTypes: [1], deliveryTemplateId: 22 },
+        [merchantId]: { deliveryTypes: [2], deliveryTemplateId: undefined },
+      },
+      categoryOverrides: { '饮品/茶': 7, 礼盒: 7 },
     }),
   );
   await vi.waitFor(() => expect(host.textContent).toContain('迁移中 1 件'));

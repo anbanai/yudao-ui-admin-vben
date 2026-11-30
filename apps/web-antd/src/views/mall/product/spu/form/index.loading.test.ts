@@ -586,65 +586,88 @@ describe('商品 SPU 详情加载', () => {
     );
   });
 
-  it('迁移草稿锁定授权商家并预选批次默认品牌', async () => {
-    const api = await import('#/api/mall/product/youzan-import');
-    const { getSimpleBrandList } = await import('#/api/mall/product/brand');
-    const merchant = '9007199254740993';
-    vi.mocked(api.result).mockResolvedValue(unassigned);
-    vi.mocked(api.getProductDraft).mockResolvedValueOnce({
-      form: { name: '迁移草稿', skus: [{ price: 925, stock: 2 }] },
-      sourceByProperties: { '': 'S' },
-      merchantId: null,
-      spuId: null,
-    });
-    vi.mocked(api.getMigrationProgress).mockResolvedValueOnce({
-      started: true,
-      merchantId: merchant,
-      items: [],
-      options: {
-        merchantId: merchant,
-        brandId: 2,
-        deliveryTypes: [2],
-        categoryOverrides: {},
-        categoryPictures: {},
-      },
-    });
-    vi.mocked(api.getAuthorizedYouzanProductMerchants).mockResolvedValueOnce([
-      { id: merchant, name: '批次商家' },
-    ]);
-    vi.mocked(getSimpleBrandList).mockResolvedValueOnce([
-      { id: 2, name: '批次品牌', picUrl: '', status: 0 },
-    ]);
-    productFormTestState.route = {
-      name: 'ProductSpuAdd',
-      params: {},
-      query: { yzProduct: 'P', yzBatch: 'batch' },
-    };
-    const page = await openForm();
-    await vi.waitFor(() => expect(page.textContent).toContain('迁移草稿'));
-    const button = (label: string) =>
-      [...document.querySelectorAll('button')].find(
-        (item) => item.textContent?.trim() === label,
-      )!;
-    button('建为下架商品').click();
-    await vi.waitFor(() => expect(button('确认创建')?.disabled).toBe(false));
-    expect(
-      document.querySelector<HTMLInputElement>('#offline-youzan-merchant')
-        ?.disabled,
-    ).toBe(true);
-    expect(document.querySelector('.ant-modal')?.textContent).toContain(
-      '批次品牌',
-    );
-    button('确认创建').click();
-    await vi.waitFor(() =>
-      expect(api.createOfflineProductDraft).toHaveBeenCalledWith(
-        merchant,
-        expect.objectContaining({
-          form: expect.objectContaining({ brandId: 2, status: 0 }),
-        }),
-      ),
-    );
-  });
+  it.each([false, true])(
+    '迁移草稿使用对应商家和品牌，多商家批次 %s',
+    async (multiple) => {
+      const api = await import('#/api/mall/product/youzan-import');
+      const { getSimpleBrandList } = await import('#/api/mall/product/brand');
+      const merchant = '9007199254740993';
+      vi.mocked(api.result).mockResolvedValue(unassigned);
+      vi.mocked(api.getProductDraft).mockResolvedValueOnce({
+        form: { name: '迁移草稿', skus: [{ price: 925, stock: 2 }] },
+        sourceByProperties: { '': 'S' },
+        merchantId: null,
+        spuId: null,
+      });
+      vi.mocked(api.getMigrationProgress).mockResolvedValueOnce({
+        started: true,
+        merchantId: multiple ? null : merchant,
+        merchantIds: multiple ? ['12', merchant] : [merchant],
+        items: multiple
+          ? [
+              {
+                product: 'P',
+                name: '商品',
+                merchantId: merchant,
+                brandId: 2,
+                status: 'DRAFT',
+                issues: [],
+                imageCount: 0,
+                spuId: null,
+              },
+            ]
+          : [],
+        options: {
+          merchantId: merchant,
+          brandId: 2,
+          deliveryTypes: [2],
+          categoryOverrides: {},
+          categoryPictures: {},
+          products: multiple ? { P: { merchantId: merchant, brandId: 2 } } : {},
+          merchants: {},
+        },
+      });
+      vi.mocked(api.getAuthorizedYouzanProductMerchants).mockResolvedValueOnce([
+        { id: merchant, name: '批次商家' },
+      ]);
+      vi.mocked(getSimpleBrandList).mockResolvedValueOnce([
+        { id: 2, name: '批次品牌', picUrl: '', status: 0 },
+      ]);
+      productFormTestState.route = {
+        name: 'ProductSpuAdd',
+        params: {},
+        query: { yzProduct: 'P', yzBatch: 'batch' },
+      };
+      const page = await openForm();
+      await vi.waitFor(() => expect(page.textContent).toContain('迁移草稿'));
+      const button = (label: string) =>
+        [...document.querySelectorAll('button')].find(
+          (item) => item.textContent?.trim() === label,
+        )!;
+      button('建为下架商品').click();
+      await vi.waitFor(() => expect(button('确认创建')?.disabled).toBe(false));
+      expect(
+        document.querySelector<HTMLInputElement>('#offline-youzan-merchant')
+          ?.disabled,
+      ).toBe(true);
+      expect(
+        document.querySelector<HTMLInputElement>('#offline-youzan-brand')
+          ?.disabled,
+      ).toBe(multiple);
+      expect(document.querySelector('.ant-modal')?.textContent).toContain(
+        '批次品牌',
+      );
+      button('确认创建').click();
+      await vi.waitFor(() =>
+        expect(api.createOfflineProductDraft).toHaveBeenCalledWith(
+          merchant,
+          expect.objectContaining({
+            form: expect.objectContaining({ brandId: 2, status: 0 }),
+          }),
+        ),
+      );
+    },
+  );
 
   it('加载失败后阻止普通商品写入，重试后可继续编辑', async () => {
     const api = await import('#/api/mall/product/youzan-import');

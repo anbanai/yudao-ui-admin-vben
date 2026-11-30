@@ -616,7 +616,11 @@ async function getDetail() {
       prepareSubmissionValues(initialValues),
     );
     hasUnsavedChanges.value = false;
-    if (linkedBrand && initialValues.merchantId != null) {
+    if (
+      linkedBrand &&
+      initialValues.merchantId !== null &&
+      initialValues.merchantId !== undefined
+    ) {
       void brands.load(initialValues);
     }
   } catch {
@@ -871,6 +875,7 @@ onMounted(initialize);
         v-if="offlineInput"
         :busy="submitLoading"
         :batch-id="importBatch"
+        :product="importProduct"
         @close="offlineInput = undefined"
         @create="createOffline"
       />
