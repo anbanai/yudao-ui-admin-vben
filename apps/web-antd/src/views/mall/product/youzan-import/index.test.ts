@@ -10,12 +10,15 @@ import * as api from '#/api/mall/product/youzan-import';
 
 import ProductImport from './index.vue';
 
-const { push } = vi.hoisted(() => ({ push: vi.fn() }));
+const { permissions, push } = vi.hoisted(() => ({
+  permissions: new Set(['product:youzan:import']),
+  push: vi.fn(),
+}));
 vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }));
 vi.mock('@vben/access', () => ({
   useAccess: () => ({
     hasAccessByCodes: (codes: string[]) =>
-      codes.includes('product:youzan:import'),
+      codes.every((code) => permissions.has(code)),
   }),
 }));
 vi.mock('@vben/common-ui', () => ({
@@ -24,6 +27,13 @@ vi.mock('@vben/common-ui', () => ({
 }));
 vi.mock('#/api/mall/product/youzan-import', () => ({
   confirmBatch: vi.fn(),
+  getMigrationPreview: vi.fn(),
+  getMigrationProgress: vi.fn(async () => ({
+    started: false,
+    items: [],
+    merchantId: null,
+    options: null,
+  })),
   preview: vi.fn(),
   result: vi.fn(),
   getAuthorizedYouzanProductMerchants: vi.fn(),
@@ -82,7 +92,7 @@ it('saves a product batch without a merchant and reopens it directly as an edita
     await vi.waitFor(() => expect(host.textContent).toContain('测试商品'));
     expect(api.preview).toHaveBeenCalledWith(file);
     expect(api.getAuthorizedYouzanProductMerchants).not.toHaveBeenCalled();
-    button('确认导入').click();
+    button('保存草稿').click();
     await vi.waitFor(() =>
       expect(host.textContent).toContain('已导入，可编辑商品草稿'),
     );
@@ -111,7 +121,7 @@ it('saves a product batch without a merchant and reopens it directly as an edita
     });
     button('刷新结果').click();
     await vi.waitFor(() =>
-      expect(host.textContent).toContain('商品草稿已全部发布'),
+      expect(host.textContent).toContain('商品草稿已全部创建为商品'),
     );
     expect(button('编辑草稿')).toBeUndefined();
   } finally {
@@ -119,3 +129,55 @@ it('saves a product batch without a merchant and reopens it directly as an edita
     host.remove();
   }
 });
+
+it.each(['ERROR', 'CONFLICT'])(
+  '预览含 %s 行时提示重新上传并禁用整批迁移',
+  async (action) => {
+    permissions.add('product:spu:create');
+    vi.mocked(api.preview).mockResolvedValue({
+      batchId: 'batch',
+      confirmed: false,
+      unusedColumns: [],
+      lines: [
+        { action: 'PENDING', row: { number: 2 } },
+        { action, row: { number: 3 } },
+      ],
+    });
+    vi.mocked(api.getMigrationPreview).mockResolvedValue({
+      paths: [],
+      categories: [],
+      disabledGroups: [],
+    });
+    vi.mocked(api.getAuthorizedYouzanProductMerchants).mockResolvedValue([]);
+    const host = document.createElement('div');
+    document.body.append(host);
+    const app = createApp(ProductImport);
+    try {
+      app.mount(host);
+      const input = host.querySelector<HTMLInputElement>('input[type=file]')!;
+      Object.defineProperty(input, 'files', {
+        value: [new File(['fixture'], '商品.xlsx')],
+      });
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      const upload = [...host.querySelectorAll('button')].find(
+        (item) => item.textContent?.trim() === '上传并预览',
+      )!;
+      await vi.waitFor(() => expect(upload.disabled).toBe(false));
+      upload.click();
+      await vi.waitFor(() =>
+        expect(host.textContent).toContain(
+          '请修正表格中的错误或冲突行后重新上传',
+        ),
+      );
+      expect(
+        [...host.querySelectorAll('button')].find(
+          (item) => item.textContent?.trim() === '开始迁移为下架商品',
+        ),
+      ).toBeUndefined();
+    } finally {
+      app.unmount();
+      host.remove();
+      permissions.delete('product:spu:create');
+    }
+  },
+);

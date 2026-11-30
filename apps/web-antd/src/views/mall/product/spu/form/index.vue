@@ -11,6 +11,7 @@ import { useRoute } from 'vue-router';
 
 import { useAccess } from '@vben/access';
 import { Page, useVbenModal } from '@vben/common-ui';
+import { ProductSpuStatusEnum } from '@vben/constants';
 import { useTabs } from '@vben/hooks';
 import { convertToInteger, formatToFraction } from '@vben/utils';
 
@@ -19,9 +20,9 @@ import { Alert, Button, Card, message, Modal } from 'ant-design-vue';
 import { useVbenForm } from '#/adapter/form';
 import { createSpu, getSpu, updateSpu } from '#/api/mall/product/spu';
 import {
+  createOfflineProductDraft,
   getProductDraft,
   result as importResult,
-  publishProductDraft,
   saveProductDraft,
   supplement,
 } from '#/api/mall/product/youzan-import';
@@ -39,9 +40,9 @@ import {
   useOtherFormSchema,
   useSkuFormSchema,
 } from './data';
+import CreateOfflineImportDraft from './modules/create-offline-import-draft.vue';
 import ProductAttributes from './modules/product-attributes.vue';
 import ProductPropertyAddForm from './modules/product-property-add-form.vue';
-import PublishImportDraft from './modules/publish-import-draft.vue';
 
 const { hasAccessByCodes } = useAccess();
 const spuId = ref<number>();
@@ -56,13 +57,10 @@ const draftMode = importMode && !importMerchant;
 const canEditDraft = computed(() =>
   hasAccessByCodes(['product:youzan:import']),
 );
-const canPublish = computed(
-  () =>
-    canEditDraft.value &&
-    hasAccessByCodes(['product:spu:create']) &&
-    hasAccessByCodes(['product:spu:update']),
+const canCreateOffline = computed(
+  () => canEditDraft.value && hasAccessByCodes(['product:spu:create']),
 );
-const publishInput = ref<DraftInput>();
+const offlineInput = ref<DraftInput>();
 const importFinished = ref(false);
 const importItems = ref<ImportItem[]>([]);
 const sources = ref<Record<string, string>>({});
@@ -322,7 +320,7 @@ async function collectDraft(
       formApis.map((api) => api.validate()),
     );
     if (validations.some((validation) => !validation.valid)) {
-      message.error('请补齐商品资料后再发布');
+      message.error('请补齐商品资料后再建为下架商品');
       return;
     }
     try {
@@ -369,10 +367,10 @@ async function collectDraft(
   };
 }
 
-async function openPublish() {
+async function openCreateOffline() {
   if (
     !draftMode ||
-    !canPublish.value ||
+    !canCreateOffline.value ||
     importFinished.value ||
     importItems.value.length === 0 ||
     detailLoadFailed.value ||
@@ -383,30 +381,34 @@ async function openPublish() {
     return;
   submitLoading.value = true;
   try {
-    publishInput.value = await collectDraft(true);
+    offlineInput.value = await collectDraft(true);
   } finally {
     submitLoading.value = false;
   }
 }
 
-async function publish(merchant: string, brandId: number) {
+async function createOffline(merchant: string, brandId: number) {
   if (
-    !publishInput.value ||
-    !canPublish.value ||
+    !offlineInput.value ||
+    !canCreateOffline.value ||
     submitLoading.value ||
     importFinished.value
   )
     return;
   submitLoading.value = true;
   try {
-    const draft = publishInput.value;
+    const draft = offlineInput.value;
     await withOperationFeedback(() =>
-      publishProductDraft(merchant, {
+      createOfflineProductDraft(merchant, {
         ...draft,
-        form: { ...draft.form, brandId },
+        form: {
+          ...draft.form,
+          brandId,
+          status: ProductSpuStatusEnum.DISABLE.status,
+        },
       }),
     );
-    publishInput.value = undefined;
+    offlineInput.value = undefined;
     importFinished.value = true;
     hasUnsavedChanges.value = false;
   } finally {
@@ -491,7 +493,7 @@ async function handleSubmit() {
           importMerchant,
           importBatch,
           importProduct,
-          preparedValues,
+          { ...preparedValues, status: ProductSpuStatusEnum.DISABLE.status },
           sources.value,
         ),
       );
@@ -822,18 +824,19 @@ onMounted(initialize);
     />
 
     <Page auto-content-height>
-      <PublishImportDraft
-        v-if="publishInput"
+      <CreateOfflineImportDraft
+        v-if="offlineInput"
         :busy="submitLoading"
-        @close="publishInput = undefined"
-        @publish="publish"
+        :batch-id="importBatch"
+        @close="offlineInput = undefined"
+        @create="createOffline"
       />
       <Alert
         v-if="importFinished"
         type="success"
         :message="
           draftMode
-            ? '商品已上架，可在商品列表中查看。'
+            ? '商品已创建，可在商品列表中查看。'
             : '来源商品已绑定。如需改价或调整库存，请从商品列表进入标准编辑页。'
         "
         show-icon
@@ -870,9 +873,7 @@ onMounted(initialize);
               :value="item.key.sku"
             >
               {{ item.key.sku }} · {{ item.specification }} ·
-              {{
-                item.cents === null ? '待补价格' : `${item.cents / 100} 元`
-              }}
+              {{ item.cents === null ? '待补价格' : `${item.cents / 100} 元` }}
               /
               {{ item.stock ?? '待补库存' }}
             </option>
@@ -937,13 +938,13 @@ onMounted(initialize);
             :loading="submitLoading"
             @click="handleSubmit"
           >
-            {{ draftMode ? '保存草稿' : '保存' }}
+            {{ draftMode ? '保存草稿' : importMode ? '建为下架商品' : '保存' }}
           </Button>
           <Button type="default" v-else @click="() => closeCurrentTab()">
             返回列表
           </Button>
           <Button
-            v-if="draftMode && canPublish"
+            v-if="draftMode && canCreateOffline"
             class="ml-2"
             :disabled="
               detailLoadFailed ||
@@ -952,9 +953,9 @@ onMounted(initialize);
               descriptionUploading ||
               submitLoading
             "
-            @click="openPublish"
+            @click="openCreateOffline"
           >
-            发布上架
+            建为下架商品
           </Button>
         </template>
 

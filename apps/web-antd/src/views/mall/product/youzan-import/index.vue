@@ -8,7 +8,15 @@ import { useAccess } from '@vben/access';
 import { Page } from '@vben/common-ui';
 import { downloadFileFromBlobPart } from '@vben/utils';
 
-import { Button, Card, Input, Modal, Space, Table } from 'ant-design-vue';
+import {
+  Alert,
+  Button,
+  Card,
+  Input,
+  Modal,
+  Space,
+  Table,
+} from 'ant-design-vue';
 
 import {
   confirmBatch,
@@ -20,6 +28,8 @@ import {
 import ImportUploadCard from '#/components/youzan-import/import-upload-card.vue';
 import PendingBatches from '#/components/youzan-import/pending-batches.vue';
 
+import MigrationPanel from './migration-panel.vue';
+
 const router = useRouter();
 const { hasAccessByCodes } = useAccess();
 const canImport = computed(() => hasAccessByCodes(['product:youzan:import']));
@@ -30,6 +40,8 @@ const batchId = ref('');
 const file = ref<File>();
 const batch = ref<Batch>();
 const busy = ref(false);
+const migrationStarted = ref(false);
+const migrationBusy = ref(false);
 const historyOpen = ref(false);
 const labels: Record<string, string> = {
   PENDING: '待补资料',
@@ -39,7 +51,7 @@ const labels: Record<string, string> = {
   DIFFERENCE: '有差异，保留商城数据',
 };
 const boundLabel = computed(() =>
-  batch.value?.merchantId ? '已绑定' : '已上架',
+  batch.value?.merchantId ? '已绑定' : '已创建商品',
 );
 const rows = computed(() =>
   (batch.value?.lines ?? []).map(({ action, row, before, bindingState }) => ({
@@ -70,22 +82,35 @@ const draftCount = computed(
   () =>
     batch.value?.lines.filter(({ action }) => action === 'PENDING').length ?? 0,
 );
+const hasMigrationErrors = computed(() =>
+  batch.value?.lines.some(
+    ({ action }) => action === 'ERROR' || action === 'CONFLICT',
+  ),
+);
 const batchSummary = computed(() => {
   if (!batch.value) return '';
   const { confirmed, merchantId } = batch.value;
   if (!merchantId) {
     if (!draftCount.value) return '没有可导入的商品草稿';
-    if (!confirmed) return '确认后生成商品草稿';
+    if (!confirmed) return '可保存商品草稿';
     return batch.value.lines.some(
       ({ bindingState }) => bindingState === 'UNBOUND',
     )
       ? '已导入，可编辑商品草稿'
-      : '商品草稿已全部发布';
+      : '商品草稿已全部创建为商品';
   }
   return `商家 #${merchantId} · ${confirmed ? '已生成' : '可生成'} ${draftCount.value} 条规格草稿`;
 });
 const validBatchId = computed(() =>
   /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(batchId.value.trim()),
+);
+
+watch(
+  () => batch.value?.batchId,
+  () => {
+    migrationStarted.value = false;
+    migrationBusy.value = false;
+  },
 );
 
 watch(file, () => {
@@ -94,7 +119,7 @@ watch(file, () => {
 });
 
 async function run(action: 'confirm' | 'preview' | 'refresh' | 'result') {
-  if (busy.value) return;
+  if (busy.value || migrationBusy.value) return;
   busy.value = true;
   try {
     if (action === 'preview' && file.value) {
@@ -133,37 +158,76 @@ onActivated(() => {
 <template>
   <Page
     title="有赞商品导入"
-    description="导入后可编辑商品草稿，发布时选择商家。"
+    description="上传商品表格后，可保存草稿或批量建为下架商品。"
   >
     <template #extra>
       <Space wrap>
         <PendingBatches
           title="商品草稿批次"
-          :busy="busy"
+          :busy="busy || migrationBusy"
           :load-page="listPendingProductBatches"
           @select="openPending"
         />
         <Button @click="download">下载模板</Button>
-        <Button :disabled="busy" @click="historyOpen = true"> 查询批次 </Button>
+        <Button :disabled="busy || migrationBusy" @click="historyOpen = true">
+          查询批次
+        </Button>
       </Space>
     </template>
 
     <div class="flex flex-col gap-4">
       <ImportUploadCard
-        :busy="busy"
+        :busy="busy || migrationBusy"
         :file="file"
         @file="file = $event"
         @preview="run('preview')"
       />
-      <Card v-if="batch" :title="batch.confirmed ? '批次结果' : '预览结果'">
-        <template #extra>
+      <Alert
+        v-if="
+          batch &&
+          !batch.merchantId &&
+          canImport &&
+          canCreateProduct &&
+          hasMigrationErrors
+        "
+        type="warning"
+        message="请修正表格中的错误或冲突行后重新上传，才能开始整批迁移。"
+        show-icon
+      />
+      <MigrationPanel
+        v-else-if="batch && canImport && !batch.merchantId"
+        :key="batch.batchId"
+        :batch-id="batch.batchId"
+        :can-create="canCreateProduct"
+        :eligible="draftCount > 0"
+        :disabled="busy"
+        @state="
+          (started, pending) => {
+            migrationStarted = started;
+            migrationBusy = pending;
+          }
+        "
+        @edit="
+          (product) =>
+            router.push({
+              name: 'ProductSpuAdd',
+              query: { yzBatch: batch!.batchId, yzProduct: product },
+            })
+        "
+      />
+      <Card
+        v-if="batch"
+        :title="batch.confirmed || migrationStarted ? '批次结果' : '预览结果'"
+      >
+        <template v-if="!migrationStarted" #extra>
           <Button
             v-if="!batch.confirmed"
-            type="primary"
+            type="default"
+            :disabled="migrationBusy"
             :loading="busy"
             @click="run('confirm')"
           >
-            确认导入
+            保存草稿
           </Button>
           <Button v-else :loading="busy" @click="run('refresh')">
             刷新结果
@@ -171,7 +235,7 @@ onActivated(() => {
         </template>
         <p class="mb-3">
           批次 {{ batch.batchId }} · {{ rows.length }} 个来源行 ·
-          {{ batchSummary }}
+          {{ migrationStarted ? '迁移结果见上方进度' : batchSummary }}
         </p>
         <Table
           :data-source="rows"
@@ -188,6 +252,7 @@ onActivated(() => {
           <Table.Column title="处理结果" data-index="reason" />
           <Table.Column
             v-if="
+              !migrationStarted &&
               batch.confirmed &&
               canImport &&
               (!batch.merchantId || canCreateProduct)

@@ -4,15 +4,20 @@ import { onMounted, ref } from 'vue';
 import { Alert, Button, Form, FormItem, Modal, Select } from 'ant-design-vue';
 
 import { getSimpleBrandList } from '#/api/mall/product/brand';
-import { getAuthorizedYouzanProductMerchants } from '#/api/mall/product/youzan-import';
+import {
+  getAuthorizedYouzanProductMerchants,
+  getMigrationProgress,
+} from '#/api/mall/product/youzan-import';
 
-defineProps<{ busy: boolean }>();
+const props = defineProps<{ batchId: string; busy: boolean }>();
 const emit = defineEmits<{
   close: [];
-  publish: [merchant: string, brand: number];
+  create: [merchant: string, brand: number];
 }>();
 const merchant = ref<string>();
 const brand = ref<number>();
+const lockedMerchant = ref<string>();
+const defaultBrand = ref<number>();
 const merchants = ref<{ label: string; value: string }[]>([]);
 const brands = ref<{ label: string; value: number }[]>([]);
 const loading = ref(false);
@@ -23,11 +28,23 @@ async function loadMerchants() {
   loading.value = true;
   error.value = '';
   try {
-    const available = await getAuthorizedYouzanProductMerchants();
+    const [available, progress] = await Promise.all([
+      getAuthorizedYouzanProductMerchants(),
+      getMigrationProgress(props.batchId),
+    ]);
     merchants.value = available.map(({ id, name }) => ({
       label: `${name}（#${id}）`,
       value: id,
     }));
+    if (progress.started && progress.merchantId) {
+      lockedMerchant.value = progress.merchantId;
+      defaultBrand.value = progress.options?.brandId;
+      if (available.some(({ id }) => id === lockedMerchant.value)) {
+        await chooseMerchant(progress.merchantId);
+      } else {
+        error.value = '当前账号无法操作该批次绑定的商家';
+      }
+    }
   } catch {
     error.value = '商家列表加载失败';
   } finally {
@@ -44,10 +61,13 @@ async function chooseMerchant(id: string) {
   loading.value = true;
   try {
     const available = await getSimpleBrandList({ merchantId: id });
-    if (current === request)
+    if (current === request) {
       brands.value = available.flatMap(({ id, name }) =>
         id === null || id === undefined ? [] : [{ label: name, value: id }],
       );
+      if (brands.value.some((option) => option.value === defaultBrand.value))
+        brand.value = defaultBrand.value;
+    }
   } catch {
     if (current === request) error.value = '品牌列表加载失败';
   } finally {
@@ -61,23 +81,23 @@ onMounted(loadMerchants);
 <template>
   <Modal
     open
-    title="发布商品"
-    ok-text="确认上架"
+    title="建为下架商品"
+    ok-text="确认创建"
     cancel-text="取消"
     :confirm-loading="busy"
     :closable="!busy"
     :mask-closable="!busy"
     :ok-button-props="{ disabled: busy || !merchant || !brand }"
     @cancel="!busy && emit('close')"
-    @ok="!busy && merchant && brand && emit('publish', merchant, brand)"
+    @ok="!busy && merchant && brand && emit('create', merchant, brand)"
   >
     <Form layout="vertical">
-      <FormItem label="发布商家" html-for="publish-youzan-merchant" required>
+      <FormItem label="所属商家" html-for="offline-youzan-merchant" required>
         <Select
-          id="publish-youzan-merchant"
+          id="offline-youzan-merchant"
           :value="merchant"
           :options="merchants"
-          :disabled="busy"
+          :disabled="busy || !!lockedMerchant"
           :loading="loading && !merchant"
           placeholder="请选择商家"
           show-search
@@ -85,9 +105,9 @@ onMounted(loadMerchants);
           @update:value="typeof $event === 'string' && chooseMerchant($event)"
         />
       </FormItem>
-      <FormItem label="商品品牌" html-for="publish-youzan-brand" required>
+      <FormItem label="商品品牌" html-for="offline-youzan-brand" required>
         <Select
-          id="publish-youzan-brand"
+          id="offline-youzan-brand"
           v-model:value="brand"
           :options="brands"
           :disabled="!merchant || busy || loading"
@@ -110,7 +130,7 @@ onMounted(loadMerchants);
       <Alert
         v-else-if="!loading && !merchants.length"
         type="info"
-        message="当前账号没有可发布的商家"
+        message="当前账号没有可选商家"
         show-icon
       />
       <Alert
