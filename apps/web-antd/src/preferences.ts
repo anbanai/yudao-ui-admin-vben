@@ -85,7 +85,7 @@ export const overridesPreferences = defineOverridesPreferences({
     companyName: '四川茶引力电子商务有限公司',
     companySiteLink: 'https://teagravity.com',
     date: '2026',
-    icp: '蜀ICP备2025128192号-2',
+    icp: '蜀ICP备2026061916号',
     icpLink: 'https://beian.miit.gov.cn/',
   },
 });

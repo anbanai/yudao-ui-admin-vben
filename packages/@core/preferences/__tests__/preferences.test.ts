@@ -132,7 +132,7 @@ describe('preferences', () => {
         return JSON.stringify({
           value: {
             copyright: {
-              icp: '闽ICP备19024351号',
+              icp: '蜀ICP备2025128192号-2',
             },
             footer: {
               enable: true,
@@ -148,7 +148,7 @@ describe('preferences', () => {
       namespace: 'icp-migration',
       overrides: {
         copyright: {
-          icp: '蜀ICP备2025128192号-2',
+          icp: '蜀ICP备2026061916号',
         },
         footer: {
           enable: false,
@@ -157,7 +157,7 @@ describe('preferences', () => {
     });
 
     expect(preferenceManager.getPreferences().copyright.icp).toBe(
-      '蜀ICP备2025128192号-2',
+      '蜀ICP备2026061916号',
     );
     expect(preferenceManager.getPreferences().footer.enable).toBe(true);
   });

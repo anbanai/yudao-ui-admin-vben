@@ -49,7 +49,7 @@ const defaultPreferences: Preferences = {
     companySiteLink: 'https://teagravity.com',
     date: '2026',
     enable: true,
-    icp: '蜀ICP备2025128192号-2',
+    icp: '蜀ICP备2026061916号',
     icpLink: 'https://beian.miit.gov.cn/',
     settingShow: true,
   },
