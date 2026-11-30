@@ -13,6 +13,7 @@ import { getSimpleTemplateList } from '#/api/mall/trade/delivery/expressTemplate
 /** 基础设置的表单 */
 export function useInfoFormSchema(
   isMerchantDisabled = () => false,
+  linkedBrand = true,
 ): VbenFormSchema[] {
   return [
     {
@@ -74,6 +75,36 @@ export function useInfoFormSchema(
       }),
       rules: 'required',
     },
+    linkedBrand
+      ? {
+          fieldName: 'brandId',
+          label: '商品品牌',
+          component: 'Select',
+          rules: 'required',
+        }
+      : {
+          fieldName: 'brandId',
+          label: '商品品牌',
+          component: 'ApiSelect',
+          componentProps: {
+            api: getSimpleBrandList,
+            labelField: 'name',
+            valueField: 'id',
+            allowClear: true,
+            placeholder: '请选择商品品牌',
+          },
+          dependencies: {
+            triggerFields: ['merchantId'],
+            resolve: ({ values }) => ({
+              componentProps: {
+                api: () =>
+                  getSimpleBrandList({ merchantId: values.merchantId }),
+                disabled: !values.merchantId,
+              },
+            }),
+          },
+          rules: 'required',
+        },
     {
       fieldName: 'groupIds',
       label: '商品分组',
@@ -90,28 +121,6 @@ export function useInfoFormSchema(
         optionFilterProp: 'label',
         placeholder: '请选择商品分组（可多选）',
       },
-    },
-    {
-      fieldName: 'brandId',
-      label: '商品品牌',
-      component: 'ApiSelect',
-      componentProps: {
-        api: getSimpleBrandList,
-        labelField: 'name',
-        valueField: 'id',
-        allowClear: true,
-        placeholder: '请选择商品品牌',
-      },
-      dependencies: {
-        triggerFields: ['merchantId'],
-        resolve: ({ values }) => ({
-          componentProps: {
-            api: () => getSimpleBrandList({ merchantId: values.merchantId }),
-            disabled: !values.merchantId,
-          },
-        }),
-      },
-      rules: 'required',
     },
     {
       fieldName: 'keyword',

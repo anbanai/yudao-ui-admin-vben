@@ -5,6 +5,8 @@ import { createApp, defineComponent, h, nextTick, ref } from 'vue';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { getSimpleBrandList } from '#/api/mall/product/brand';
+
 const { getSpuMock, productFormTestState, submitAllFormMock } = vi.hoisted(
   () => ({
     getSpuMock: vi.fn(),
@@ -59,7 +61,12 @@ vi.mock('@vben/utils', () => ({
 }));
 
 vi.mock('#/adapter/form', () => ({
-  useVbenForm: () => {
+  useVbenForm: (config: {
+    handleValuesChange?: (
+      values: Record<string, any>,
+      fields: string[],
+    ) => void;
+  }) => {
     let mounted = false;
     let resolveMounted: (() => void) | undefined;
     const values = ref<Record<string, any>>({});
@@ -74,6 +81,19 @@ vi.mock('#/adapter/form', () => ({
         return () =>
           h('section', { 'data-testid': 'product-form' }, [
             values.value.name,
+            slots.brandId &&
+              h('input', {
+                'data-testid': 'merchant',
+                onChange: (event: Event) => {
+                  values.value.merchantId = Number(
+                    (event.target as HTMLInputElement).value,
+                  );
+                  config.handleValuesChange?.(values.value, ['merchantId']);
+                },
+              }),
+            slots.brandId?.({
+              componentProps: { value: values.value.brandId },
+            }),
             slots.default?.(),
             slots.multiSkuList?.(),
           ]);
@@ -88,9 +108,16 @@ vi.mock('#/adapter/form', () => ({
         if (!mounted) {
           await mountedPromise;
         }
-        values.value = fields;
+        values.value = { ...fields };
       }),
-      submitAllForm: submitAllFormMock,
+      setFieldValue: async (field: string, value: unknown) => {
+        values.value[field] = value;
+        config.handleValuesChange?.(values.value, [field]);
+      },
+      submitAllForm: async () => ({
+        ...values.value,
+        ...(await submitAllFormMock()),
+      }),
       updateSchema: vi.fn(),
     };
     return [Form, api];
@@ -230,6 +257,102 @@ describe('商品 SPU 详情加载', () => {
     input.value = value;
     input.dispatchEvent(new Event('input'));
   }
+
+  function chooseMerchant(page: HTMLElement, id: number) {
+    const input = page.querySelector<HTMLInputElement>(
+      '[data-testid="merchant"]',
+    )!;
+    input.value = String(id);
+    input.dispatchEvent(new Event('change'));
+  }
+
+  const teaBrand = {
+    id: 12,
+    name: '茶器品牌',
+    status: 0,
+    picUrl: '',
+    merchantId: 2,
+  };
+
+  it('旧商品补选商家后自动替换旧品牌并提交，重新打开仍显示正确品牌', async () => {
+    const { updateSpu } = await import('#/api/mall/product/spu');
+    productFormTestState.route = {
+      name: 'ProductSpuEdit',
+      params: { id: '42' },
+    };
+    const legacy = {
+      id: 42,
+      name: '盖碗',
+      brandId: 3,
+      skus: [],
+      sliderPicUrls: [],
+    };
+    getSpuMock.mockResolvedValueOnce(legacy);
+    vi.mocked(getSimpleBrandList).mockResolvedValue([teaBrand]);
+    submitAllFormMock.mockResolvedValue({});
+    const page = await openForm();
+    chooseMerchant(page, 2);
+    await vi.waitFor(() =>
+      expect(page.textContent).toContain('已按所选商家更新品牌'),
+    );
+    expect(page.textContent).toContain(teaBrand.name);
+    expect(getSimpleBrandList).toHaveBeenCalledWith({ merchantId: 2 });
+    saveButton(page)!.click();
+    await vi.waitFor(() =>
+      expect(updateSpu).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 42, merchantId: 2, brandId: 12 }),
+      ),
+    );
+    getSpuMock.mockResolvedValueOnce(vi.mocked(updateSpu).mock.calls[0]![0]);
+    const reopened = await openForm();
+    await vi.waitFor(() =>
+      expect(reopened.textContent).toContain(teaBrand.name),
+    );
+    expect(reopened.textContent).not.toContain('已按所选商家更新品牌');
+    expect(productFormTestState.isMerchantDisabled()).toBe(true);
+  });
+
+  it('空列表和加载失败阻止保存，原页可重试刷新', async () => {
+    const { updateSpu } = await import('#/api/mall/product/spu');
+    productFormTestState.route = {
+      name: 'ProductSpuEdit',
+      params: { id: '42' },
+    };
+    getSpuMock.mockResolvedValueOnce({
+      id: 42,
+      name: '盖碗',
+      brandId: 3,
+      skus: [],
+    });
+    vi.mocked(getSimpleBrandList)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([teaBrand]);
+    submitAllFormMock.mockResolvedValue({});
+    const page = await openForm();
+    chooseMerchant(page, 2);
+    await vi.waitFor(() => expect(page.textContent).toContain('品牌加载失败'));
+    expect(saveButton(page)!.disabled).toBe(true);
+    const action = (label: string) =>
+      [...page.querySelectorAll('button')].find(
+        (button) => button.textContent?.replaceAll(/\s/g, '') === label,
+      )!;
+    action('重试').click();
+    await vi.waitFor(() =>
+      expect(page.textContent).toContain('该商家暂无启用品牌'),
+    );
+    await formInstance.handleSubmit();
+    expect(updateSpu).not.toHaveBeenCalled();
+    action('刷新品牌列表').click();
+    await vi.waitFor(() => expect(page.textContent).toContain(teaBrand.name));
+    expect(page.textContent).toContain('已按所选商家更新品牌');
+    saveButton(page)!.click();
+    await vi.waitFor(() =>
+      expect(updateSpu).toHaveBeenCalledWith(
+        expect.objectContaining({ name: '盖碗', brandId: 12, merchantId: 2 }),
+      ),
+    );
+  });
 
   it('导入补资料慢响应及返回后都不能再次保存或切到普通写接口', async () => {
     const { result, supplement } =
@@ -560,8 +683,11 @@ describe('商品 SPU 详情加载', () => {
     vi.mocked(createSpu)
       .mockRejectedValueOnce(new Error('保存失败'))
       .mockResolvedValueOnce(42);
-    submitAllFormMock.mockResolvedValue({ name: '合成茶', merchantId: 2 });
+    vi.mocked(getSimpleBrandList).mockResolvedValueOnce([teaBrand]);
+    submitAllFormMock.mockResolvedValue({ name: '合成茶' });
     const page = await openForm();
+    chooseMerchant(page, 2);
+    await vi.waitFor(() => expect(page.textContent).toContain(teaBrand.name));
     expect(productFormTestState.isMerchantDisabled()).toBe(false);
 
     await expect(formInstance.handleSubmit()).rejects.toThrow('保存失败');
@@ -584,7 +710,9 @@ describe('商品 SPU 详情加载', () => {
       name: 'ProductSpuEdit',
       params: { id: '42' },
     };
+    vi.mocked(getSimpleBrandList).mockResolvedValueOnce([teaBrand]);
     getSpuMock.mockResolvedValue({
+      brandId: 12,
       id: 42,
       merchantId: 2,
       name: '合成茶',

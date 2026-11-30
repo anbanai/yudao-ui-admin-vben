@@ -15,7 +15,7 @@ import { ProductSpuStatusEnum } from '@vben/constants';
 import { useTabs } from '@vben/hooks';
 import { convertToInteger, formatToFraction } from '@vben/utils';
 
-import { Alert, Button, Card, message, Modal } from 'ant-design-vue';
+import { Alert, Button, Card, message, Modal, Select } from 'ant-design-vue';
 
 import { useVbenForm } from '#/adapter/form';
 import { createSpu, getSpu, updateSpu } from '#/api/mall/product/spu';
@@ -43,6 +43,7 @@ import {
 import CreateOfflineImportDraft from './modules/create-offline-import-draft.vue';
 import ProductAttributes from './modules/product-attributes.vue';
 import ProductPropertyAddForm from './modules/product-property-add-form.vue';
+import { useMerchantBrands } from './use-merchant-brands';
 
 const { hasAccessByCodes } = useAccess();
 const spuId = ref<number>();
@@ -160,6 +161,15 @@ const ruleConfig: RuleConfig[] = [
   },
 ]; // sku 相关属性校验规则
 
+const linkedBrand = !importMode && !isDetail.value;
+const brands = useMerchantBrands(async (id) => {
+  await infoFormApi.setFieldValue('brandId', id, false);
+});
+
+async function refreshBrands() {
+  await brands.load(await infoFormApi.getValues(), formData.value.brandId);
+}
+
 const [InfoForm, infoFormApi] = useVbenForm({
   commonConfig: {
     componentProps: {
@@ -174,12 +184,22 @@ const [InfoForm, infoFormApi] = useVbenForm({
       isDetail.value ||
       submitLoading.value ||
       savedMerchantId.value !== undefined,
+    linkedBrand,
   ).filter(
     ({ fieldName }) =>
       !draftMode || (fieldName !== 'merchantId' && fieldName !== 'brandId'),
   ),
   showDefaultActions: false,
-  handleValuesChange: markUnsavedChanges,
+  handleValuesChange: (values, fields) => {
+    if (
+      linkedBrand &&
+      !initializingForm.value &&
+      fields.includes('merchantId')
+    ) {
+      void brands.load(values, formData.value.brandId);
+    }
+    markUnsavedChanges();
+  },
 });
 
 const [SkuForm, skuFormApi] = useVbenForm({
@@ -433,6 +453,7 @@ async function handleSubmit() {
   ) {
     return;
   }
+  if (linkedBrand && brands.blocked.value) return;
   if (
     importMode &&
     (importFinished.value ||
@@ -459,6 +480,16 @@ async function handleSubmit() {
       .merge(descriptionFormApi)
       .merge(otherFormApi)
       .submitAllForm(true);
+    if (linkedBrand && !brands.hasSelection(values ?? {})) {
+      activeTabName.value = 'info';
+      const info = await infoFormApi.getValues();
+      message.error(
+        brands.hasSelection(info)
+          ? '请检查基础设置中的必填项'
+          : brands.placeholder.value,
+      );
+      return;
+    }
     // 校验商品名称不能为空（用于 SKU name）
     if (!values.name || values.name.trim() === '') {
       message.error('商品名称不能为空');
@@ -516,6 +547,7 @@ async function handleSubmit() {
       spuId.value = savedSpuId;
     }
     savedMerchantId.value = preparedValues.merchantId;
+    brands.replaced.value = false;
     savedPayloadSnapshot.value = JSON.stringify(preparedValues);
     if (changeVersion.value === submittedChangeVersion) {
       hasUnsavedChanges.value = false;
@@ -576,16 +608,17 @@ async function getDetail() {
     ]);
     await nextTick();
     await nextTick();
-    const initialValues = (await infoFormApi
-      .merge(skuFormApi)
-      .merge(deliveryFormApi)
-      .merge(descriptionFormApi)
-      .merge(otherFormApi)
-      .getValues()) as MallSpuApi.Spu;
+    const initialValues: MallSpuApi.Spu = Object.assign(
+      {},
+      ...(await Promise.all(formApis.map((api) => api.getValues()))),
+    );
     savedPayloadSnapshot.value = JSON.stringify(
       prepareSubmissionValues(initialValues),
     );
     hasUnsavedChanges.value = false;
+    if (linkedBrand && initialValues.merchantId != null) {
+      void brands.load(initialValues);
+    }
   } catch {
     detailLoadFailed.value = true;
     hasUnsavedChanges.value = false;
@@ -943,7 +976,8 @@ onMounted(initialize);
               detailLoadFailed ||
               descriptionUploading ||
               !hasUnsavedChanges ||
-              submitLoading
+              submitLoading ||
+              brands.blocked.value
             "
             :loading="submitLoading"
             @click="handleSubmit"
@@ -969,7 +1003,56 @@ onMounted(initialize);
           </Button>
         </template>
 
-        <InfoForm class="w-3/5" v-show="activeTabName === 'info'" />
+        <InfoForm class="w-3/5" v-show="activeTabName === 'info'">
+          <template v-if="linkedBrand" #brandId="{ componentProps }">
+            <div class="w-full">
+              <Select
+                v-bind="componentProps"
+                class="w-full"
+                aria-label="商品品牌"
+                :value="
+                  brands.status.value === 'ready'
+                    ? componentProps.value
+                    : undefined
+                "
+                :options="brands.options.value"
+                :disabled="
+                  submitLoading ||
+                  brands.status.value !== 'ready' ||
+                  brands.options.value.length < 2
+                "
+                :loading="brands.status.value === 'loading'"
+                :placeholder="brands.placeholder.value"
+              />
+              <div
+                v-if="brands.replaced.value"
+                class="text-muted-foreground text-xs"
+                role="status"
+              >
+                已按所选商家更新品牌
+              </div>
+              <div
+                v-if="brands.empty.value || brands.status.value === 'error'"
+                class="flex items-center gap-3"
+              >
+                <RouterLink
+                  v-if="
+                    brands.empty.value &&
+                    hasAccessByCodes(['product:brand:query'])
+                  "
+                  to="/mall/product/brand"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  品牌管理
+                </RouterLink>
+                <Button type="link" size="small" @click="refreshBrands">
+                  {{ brands.empty.value ? '刷新品牌列表' : '重试' }}
+                </Button>
+              </div>
+            </div>
+          </template>
+        </InfoForm>
         <SkuForm class="w-full" v-show="activeTabName === 'sku'">
           <template #legacySkuList>
             <SkuList
