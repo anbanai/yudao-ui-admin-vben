@@ -46,6 +46,7 @@ import ProductPropertyAddForm from './modules/product-property-add-form.vue';
 
 const { hasAccessByCodes } = useAccess();
 const spuId = ref<number>();
+const savedMerchantId = ref<MallSpuApi.Spu['merchantId']>();
 const { params, name, query } = useRoute();
 const importBatch = String(query.yzBatch ?? '');
 const importMerchant = String(query.yzMerchant ?? '');
@@ -168,7 +169,12 @@ const [InfoForm, infoFormApi] = useVbenForm({
     labelWidth: 120,
   },
   layout: 'horizontal',
-  schema: useInfoFormSchema().filter(
+  schema: useInfoFormSchema(
+    () =>
+      isDetail.value ||
+      submitLoading.value ||
+      savedMerchantId.value !== undefined,
+  ).filter(
     ({ fieldName }) =>
       !draftMode || (fieldName !== 'merchantId' && fieldName !== 'brandId'),
   ),
@@ -502,11 +508,14 @@ async function handleSubmit() {
       return;
     }
     const savedSpuId = await withOperationFeedback(() =>
-      spuId.value ? updateSpu(preparedValues) : createSpu(preparedValues),
+      spuId.value
+        ? updateSpu({ ...preparedValues, id: preparedValues.id ?? spuId.value })
+        : createSpu(preparedValues),
     );
     if (!spuId.value) {
       spuId.value = savedSpuId;
     }
+    savedMerchantId.value = preparedValues.merchantId;
     savedPayloadSnapshot.value = JSON.stringify(preparedValues);
     if (changeVersion.value === submittedChangeVersion) {
       hasUnsavedChanges.value = false;
@@ -534,6 +543,7 @@ async function getDetail() {
   formLoading.value = true;
   try {
     const res = await getSpu(spuId.value!);
+    savedMerchantId.value = res.merchantId ?? undefined;
     // 金额转换：分转元
     res.skus = editableSkus(res.skus);
     legacySingleSpec.value = res.specType === false;

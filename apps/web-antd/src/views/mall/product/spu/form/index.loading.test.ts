@@ -9,6 +9,7 @@ const { getSpuMock, productFormTestState, submitAllFormMock } = vi.hoisted(
   () => ({
     getSpuMock: vi.fn(),
     productFormTestState: {
+      isMerchantDisabled: (): boolean => false,
       onDescriptionUploadingChange: undefined as
         | ((uploading: boolean) => void)
         | undefined,
@@ -153,7 +154,10 @@ vi.mock('./data', () => ({
     productFormTestState.onDescriptionUploadingChange = onUploadingChange;
     return [];
   },
-  useInfoFormSchema: () => [],
+  useInfoFormSchema: (isMerchantDisabled: () => boolean) => {
+    productFormTestState.isMerchantDisabled = isMerchantDisabled;
+    return [];
+  },
   useOtherFormSchema: () => [],
   useSkuFormSchema: () => [],
 }));
@@ -550,6 +554,29 @@ describe('商品 SPU 详情加载', () => {
     await vi.waitFor(() => expect(page.textContent).toContain('合成茶'));
   });
 
+  it('新建商品保存成功后立即锁定商家，同页可继续改价', async () => {
+    const { createSpu, updateSpu } = await import('#/api/mall/product/spu');
+    productFormTestState.route = { name: 'ProductSpuCreate', params: {} };
+    vi.mocked(createSpu)
+      .mockRejectedValueOnce(new Error('保存失败'))
+      .mockResolvedValueOnce(42);
+    submitAllFormMock.mockResolvedValue({ name: '合成茶', merchantId: 2 });
+    const page = await openForm();
+    expect(productFormTestState.isMerchantDisabled()).toBe(false);
+
+    await expect(formInstance.handleSubmit()).rejects.toThrow('保存失败');
+    expect(productFormTestState.isMerchantDisabled()).toBe(false);
+    await formInstance.handleSubmit();
+    expect(createSpu).toHaveBeenCalledTimes(2);
+    expect(productFormTestState.isMerchantDisabled()).toBe(true);
+    changePrice(page, '7');
+    await nextTick();
+    await formInstance.handleSubmit();
+    expect(updateSpu).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 42, merchantId: 2 }),
+    );
+  });
+
   it('普通编辑入口修改价格仍调用 updateSpu', async () => {
     const { supplement } = await import('#/api/mall/product/youzan-import');
     const { createSpu, updateSpu } = await import('#/api/mall/product/spu');
@@ -559,14 +586,20 @@ describe('商品 SPU 详情加载', () => {
     };
     getSpuMock.mockResolvedValue({
       id: 42,
+      merchantId: 2,
       name: '合成茶',
       skus: [{ price: 500, stock: 1 }],
       sliderPicUrls: [],
     });
-    submitAllFormMock.mockResolvedValue({ id: 42, name: '合成茶' });
+    submitAllFormMock.mockResolvedValue({
+      id: 42,
+      merchantId: 2,
+      name: '合成茶',
+    });
     const page = await openForm();
     await vi.waitFor(() => expect(page.textContent).toContain('合成茶'));
     await flushVueUpdates();
+    expect(productFormTestState.isMerchantDisabled()).toBe(true);
     changePrice(page, '7');
     await nextTick();
     saveButton(page)!.click();

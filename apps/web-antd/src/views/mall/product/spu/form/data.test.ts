@@ -21,14 +21,20 @@ vi.mock('#/api/mall/trade/delivery/expressTemplate', () => ({
 describe('商品基础信息表单', () => {
   it('所属商家支持按编号和店铺名搜索', async () => {
     const { useInfoFormSchema } = await import('./data');
-    const props = useInfoFormSchema().find(
+    let locked = false;
+    const getProps = useInfoFormSchema(() => locked).find(
       (item) => item.fieldName === 'merchantId',
-    )?.componentProps as {
+    )?.componentProps as () => {
+      disabled: boolean;
       filterOption: (
         input: string,
         option: { label: string; value: number },
       ) => boolean;
     };
+    const props = getProps();
+    expect(props.disabled).toBe(false);
+    locked = true;
+    expect(getProps().disabled).toBe(true);
     const merchant = { label: '平台自营', value: 1 };
 
     expect(props.filterOption('1', merchant)).toBe(true);

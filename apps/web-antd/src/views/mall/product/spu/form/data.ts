@@ -11,7 +11,9 @@ import { getSimpleMerchantList } from '#/api/mall/product/merchant';
 import { getSimpleTemplateList } from '#/api/mall/trade/delivery/expressTemplate';
 
 /** 基础设置的表单 */
-export function useInfoFormSchema(): VbenFormSchema[] {
+export function useInfoFormSchema(
+  isMerchantDisabled = () => false,
+): VbenFormSchema[] {
   return [
     {
       fieldName: 'id',
@@ -50,8 +52,10 @@ export function useInfoFormSchema(): VbenFormSchema[] {
     {
       fieldName: 'merchantId',
       label: '所属商家',
+      help: '保存后所属商家将锁定，如需更换，请删除商品后重新创建。',
       component: 'ApiSelect',
-      componentProps: {
+      componentProps: () => ({
+        disabled: isMerchantDisabled(),
         api: getSimpleMerchantList,
         labelField: 'storeName',
         valueField: 'id',
@@ -67,7 +71,7 @@ export function useInfoFormSchema(): VbenFormSchema[] {
           );
         },
         placeholder: '请选择已审核商家',
-      },
+      }),
       rules: 'required',
     },
     {
