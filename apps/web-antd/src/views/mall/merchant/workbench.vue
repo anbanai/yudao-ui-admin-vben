@@ -71,6 +71,8 @@ const applicationLoadFailed = ref(false);
 const businessTypes = ref<MallMerchantApi.BusinessType[]>([]);
 const history = ref<MallMerchantApi.Application[]>([]);
 const terms = ref<MerchantApplicationTerms>({ available: false });
+const termsLoadFailed = ref(false);
+const reloadingTerms = ref(false);
 const application = reactive<MallMerchantApi.Application>({
   name: '',
   storeName: '',
@@ -107,6 +109,11 @@ const effectiveStatus = computed(
 const selectedBusinessTypes = computed(() =>
   businessTypes.value.filter((type) =>
     application.businessTypes.includes(type.code),
+  ),
+);
+const invalidBusinessTypes = computed(() =>
+  application.businessTypes.some(
+    (code) => !businessTypes.value.some((type) => type.code === code),
   ),
 );
 const requirements = computed(() =>
@@ -159,6 +166,7 @@ async function load() {
     }
     history.value =
       recordsResult.status === 'fulfilled' ? recordsResult.value : [];
+    termsLoadFailed.value = termsResult.status === 'rejected';
     terms.value =
       termsResult.status === 'fulfilled'
         ? termsResult.value
@@ -169,6 +177,28 @@ async function load() {
     }
   } finally {
     loading.value = false;
+  }
+}
+
+async function reloadTerms() {
+  reloadingTerms.value = true;
+  try {
+    const next = await getMerchantApplicationTerms();
+    if (
+      next.revision !== terms.value.revision ||
+      next.available !== terms.value.available ||
+      next.agreementVersion !== terms.value.agreementVersion ||
+      next.privacyPolicyVersion !== terms.value.privacyPolicyVersion
+    ) {
+      confirmed.value = false;
+    }
+    terms.value = next;
+    termsLoadFailed.value = false;
+  } catch {
+    termsLoadFailed.value = true;
+    confirmed.value = false;
+  } finally {
+    reloadingTerms.value = false;
   }
 }
 
@@ -190,7 +220,7 @@ function startChangeApplication() {
 }
 
 async function saveDraft(showMessage = true) {
-  if (!editable.value) return false;
+  if (!editable.value || saving.value) return false;
   saving.value = true;
   try {
     const activeRequirementCodes = new Set(
@@ -231,6 +261,10 @@ function validateStep(step: number) {
     }
   }
   if (step === 1) {
+    if (invalidBusinessTypes.value) {
+      message.warning('有已停用的经营类型，请移除后重新选择');
+      return false;
+    }
     if (application.businessTypes.length === 0) {
       message.warning('请选择经营类型');
       return false;
@@ -266,6 +300,7 @@ function goNext() {
 }
 
 async function handleSubmit() {
+  if (saving.value || reloadingTerms.value || termsLoadFailed.value) return;
   if (!validateStep(0)) {
     currentStep.value = 0;
     return;
@@ -274,12 +309,8 @@ async function handleSubmit() {
     currentStep.value = 1;
     return;
   }
-  if (!confirmed.value) {
-    message.warning('请确认提交信息真实有效');
-    return;
-  }
-  if (!terms.value.available) {
-    message.error('平台尚未配置正式商家协议和隐私政策，暂不能提交申请');
+  if (terms.value.available && !confirmed.value) {
+    message.warning('请确认商家服务协议和隐私政策');
     return;
   }
   const saved = await saveDraft(false);
@@ -294,6 +325,8 @@ async function handleSubmit() {
     confirmed.value = false;
     message.success('申请已提交');
     await load();
+  } catch {
+    await reloadTerms();
   } finally {
     saving.value = false;
   }
@@ -443,6 +476,15 @@ onMounted(load);
         <div v-if="changeMode" class="change-notice">
           变更申请审核通过前，商品、品牌、履约和售后页面会受限。
         </div>
+        <p v-if="businessTypes.length === 0" class="review-message">
+          平台还没有启用经营类型。你可以先保存主体资料，待平台配置后刷新页面。
+        </p>
+        <p v-if="termsLoadFailed" class="review-message">
+          入驻协议加载失败。
+          <AButton type="link" :loading="reloadingTerms" @click="reloadTerms">
+            重新获取协议
+          </AButton>
+        </p>
         <ASteps
           :current="currentStep"
           :items="[
@@ -512,8 +554,13 @@ onMounted(load);
               :disabled="!editable"
             />
           </AFormItem>
+          <p v-if="invalidBusinessTypes" class="review-message">
+            草稿中有已停用的经营类型，请移除后重新选择。
+          </p>
           <AEmpty
-            v-if="application.businessTypes.length === 0"
+            v-if="
+              businessTypes.length > 0 && application.businessTypes.length === 0
+            "
             description="选择经营类型后查看对应资质要求"
           />
           <div
@@ -606,7 +653,11 @@ onMounted(load);
               }}
             </ADescriptionsItem>
           </ADescriptions>
-          <ACheckbox v-model:checked="confirmed" class="mt-5">
+          <ACheckbox
+            v-if="terms.available && !termsLoadFailed"
+            v-model:checked="confirmed"
+            class="mt-5"
+          >
             我确认信息真实、准确，并同意
             <a
               :href="terms.agreementUrl"
@@ -622,7 +673,6 @@ onMounted(load);
               rel="noopener noreferrer"
             >
               隐私政策（{{ terms.privacyPolicyVersion || '未配置' }}） </a>。
-            <span v-if="!terms.available" class="terms-warning">平台尚未配置正式协议，暂不能提交。</span>
           </ACheckbox>
         </div>
 
@@ -644,6 +694,11 @@ onMounted(load);
             v-else
             type="primary"
             :loading="saving"
+            :disabled="
+              reloadingTerms ||
+              termsLoadFailed ||
+              (terms.available && !confirmed)
+            "
             @click="handleSubmit"
           >
             {{

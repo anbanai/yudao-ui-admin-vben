@@ -1,6 +1,9 @@
 import type { PageParam, PageResult } from '@vben/request';
 
-import type { MerchantApplicationTerms } from './application-contract';
+import type {
+  MerchantApplicationSubmitReqVO,
+  MerchantApplicationTerms,
+} from './application-contract';
 
 import { merchantRequestClient, requestClient } from '#/api/request';
 
@@ -208,11 +211,9 @@ export function saveMerchantApplicationDraft(
   );
 }
 
-export function submitMerchantApplication(data: {
-  accepted: boolean;
-  agreementVersion: string;
-  privacyPolicyVersion: string;
-}) {
+export function submitMerchantApplication(
+  data: MerchantApplicationSubmitReqVO,
+) {
   return merchantRequestClient.post(
     '/product/merchant/application/submit',
     data,
@@ -275,6 +276,30 @@ export function getMerchantApplicationReviewRecords(merchantId: number) {
   return requestClient.get<MallMerchantApi.ReviewRecord[]>(
     '/product/merchant/application/review-records',
     { params: { merchantId } },
+  );
+}
+
+export function getAdminMerchantApplicationTerms() {
+  return requestClient.get<MerchantApplicationTerms>(
+    '/product/merchant/application-terms/get',
+  );
+}
+
+export function publishMerchantApplicationTerms(
+  data: Required<Omit<MerchantApplicationTerms, 'available' | 'revision'>> & {
+    expectedRevision: number;
+  },
+) {
+  return requestClient.put<MerchantApplicationTerms>(
+    '/product/merchant/application-terms/publish',
+    data,
+  );
+}
+
+export function uploadMerchantApplicationTermsPdf(file: File) {
+  return requestClient.upload<string>(
+    '/product/merchant/application-terms/upload',
+    { file },
   );
 }
 

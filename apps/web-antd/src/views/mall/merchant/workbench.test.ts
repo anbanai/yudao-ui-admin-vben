@@ -6,9 +6,11 @@ import { beforeEach, expect, it, vi } from 'vitest';
 
 import Workbench from './workbench.vue';
 
-const { getMine, getTypes } = vi.hoisted(() => ({
+const { getMine, getTypes, saveDraft, submit } = vi.hoisted(() => ({
   getMine: vi.fn(),
   getTypes: vi.fn(),
+  saveDraft: vi.fn(),
+  submit: vi.fn(),
 }));
 
 vi.mock('@vben/common-ui', () => ({
@@ -72,7 +74,9 @@ vi.mock('#/api/mall/product/merchant', () => ({
   getMerchantApplicationMine: getMine,
   getMerchantApplicationTerms: async () => ({ available: false }),
   getMerchantBusinessTypeList: getTypes,
-  MerchantStatus: { APPROVED: 20, DRAFT: 0, REJECTED: 30 },
+  MerchantStatus: { APPROVED: 20, DRAFT: 0, PENDING: 10, REJECTED: 30 },
+  saveMerchantApplicationDraft: saveDraft,
+  submitMerchantApplication: submit,
 }));
 
 it.each(['application', 'business types'])(
@@ -138,3 +142,59 @@ it.each([
     }
   },
 );
+
+it('shows how to recover when the platform has no enabled business types', async () => {
+  const host = document.createElement('div');
+  const app = createApp(Workbench);
+  try {
+    app.mount(host);
+    await vi.waitFor(() =>
+      expect(host.textContent).toContain('平台还没有启用经营类型'),
+    );
+    expect(host.textContent).toContain('保存草稿');
+  } finally {
+    app.unmount();
+  }
+});
+
+it('submits a complete application without consent when there are no published terms', async () => {
+  getMine.mockResolvedValue({
+    businessTypes: ['RETAIL'],
+    companyName: '示例商家有限公司',
+    contactMobile: '13800000000',
+    contactName: '示例联系人',
+    creditCode: '91350100M000100Y43',
+    legalPerson: '示例法人',
+    name: '示例商家',
+    qualifications: [],
+    status: 0,
+    storeName: '示例店铺',
+  });
+  getTypes.mockResolvedValue([
+    { code: 'RETAIL', name: '零售', requirements: [] },
+  ]);
+  saveDraft.mockResolvedValue(1);
+  submit.mockResolvedValue(true);
+
+  const host = document.createElement('div');
+  const app = createApp(Workbench);
+  const button = (label: string) =>
+    [...host.querySelectorAll('button')].find(
+      (element) => element.textContent.trim() === label,
+    );
+  try {
+    app.mount(host);
+    await vi.waitFor(() => expect(button('下一步')).toBeDefined());
+    button('下一步')!.click();
+    await vi.waitFor(() => expect(host.textContent).toContain('经营类型'));
+    button('下一步')!.click();
+    await vi.waitFor(() => expect(button('提交审核')?.disabled).toBe(false));
+    expect(host.querySelector('input[type="checkbox"]')).toBeNull();
+    button('提交审核')!.click();
+    await vi.waitFor(() =>
+      expect(submit).toHaveBeenCalledExactlyOnceWith({ accepted: false }),
+    );
+  } finally {
+    app.unmount();
+  }
+});

@@ -104,10 +104,10 @@ describe('merchant application contract', () => {
     });
   });
 
-  it('rejects submissions when the platform has not configured terms', () => {
-    expect(() =>
-      buildMerchantApplicationSubmission(true, { available: false }),
-    ).toThrow('商家协议尚未配置');
+  it('sends no consent when the platform has not configured terms', () => {
+    expect(
+      buildMerchantApplicationSubmission(false, { available: false }),
+    ).toEqual({ accepted: false });
   });
 });
 

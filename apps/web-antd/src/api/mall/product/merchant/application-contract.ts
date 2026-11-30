@@ -2,6 +2,7 @@ import type { MallMerchantApi } from './index';
 
 export interface MerchantApplicationTerms {
   available: boolean;
+  revision?: number;
   agreementVersion?: string;
   agreementUrl?: string;
   privacyPolicyVersion?: string;
@@ -10,8 +11,8 @@ export interface MerchantApplicationTerms {
 
 export interface MerchantApplicationSubmitReqVO {
   accepted: boolean;
-  agreementVersion: string;
-  privacyPolicyVersion: string;
+  agreementVersion?: string;
+  privacyPolicyVersion?: string;
 }
 
 export function mergeBusinessTypeRequirements(
@@ -73,13 +74,7 @@ export function buildMerchantApplicationSubmission(
   accepted: boolean,
   terms: MerchantApplicationTerms,
 ): MerchantApplicationSubmitReqVO {
-  if (
-    !terms.available ||
-    !terms.agreementVersion ||
-    !terms.privacyPolicyVersion
-  ) {
-    throw new Error('商家协议尚未配置');
-  }
+  if (!terms.available) return { accepted: false };
   return {
     accepted,
     agreementVersion: terms.agreementVersion,
