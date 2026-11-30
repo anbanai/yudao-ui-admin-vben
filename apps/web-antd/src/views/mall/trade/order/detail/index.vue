@@ -4,7 +4,7 @@ import type { MallDeliveryExpressApi } from '#/api/mall/trade/delivery/express';
 import type { MallDeliveryPickUpStoreApi } from '#/api/mall/trade/delivery/pickUpStore';
 import type { MallOrderApi } from '#/api/mall/trade/order';
 
-import { onMounted, ref } from 'vue';
+import { onActivated, onDeactivated, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import { confirm, Page, useVbenModal } from '@vben/common-ui';
@@ -30,6 +30,7 @@ import { useDescription } from '#/components/description';
 import { DictTag } from '#/components/dict-tag';
 import { TableAction } from '#/components/table-action';
 
+import { orderAfterSaleLabel } from '../after-sale-status';
 import AddressForm from '../modules/address-form.vue';
 import CancelForm from '../modules/cancel-form.vue';
 import DeliveryForm from '../modules/delivery-form.vue';
@@ -221,6 +222,13 @@ const handleRemark = () => {
   remarkFormModalApi.setData(order.value).open();
 };
 
+function subOrderAfterSaleLabel(subOrder: MallOrderApi.OrderSub) {
+  return orderAfterSaleLabel(
+    subOrder.status,
+    order.value.items?.filter((item) => item.subOrderId === subOrder.id),
+  );
+}
+
 const handleDelivery = () => {
   deliveryFormModalApi.setData(order.value).open();
 };
@@ -272,6 +280,16 @@ onMounted(async () => {
   orderId.value = Number(route.params.id);
   await getDetail();
 });
+let returningToTab = false;
+onDeactivated(() => {
+  returningToTab = true;
+});
+onActivated(() => {
+  if (returningToTab) {
+    returningToTab = false;
+    void getDetail();
+  }
+});
 </script>
 
 <template>
@@ -321,6 +339,7 @@ onMounted(async () => {
             onClick: handleSfDelivery,
             ifShow:
               order.status === TradeOrderStatusEnum.UNDELIVERED.status &&
+              !orderAfterSaleLabel(order.status, order.items) &&
               order.deliveryType === DeliveryTypeEnum.EXPRESS.type,
           },
           {
@@ -330,6 +349,7 @@ onMounted(async () => {
             onClick: handleDelivery,
             ifShow:
               order.status === TradeOrderStatusEnum.UNDELIVERED.status &&
+              !orderAfterSaleLabel(order.status, order.items) &&
               order.deliveryType === DeliveryTypeEnum.EXPRESS.type,
           },
           {
@@ -338,6 +358,7 @@ onMounted(async () => {
             onClick: handleUpdateAddress,
             ifShow:
               order.status === TradeOrderStatusEnum.UNDELIVERED.status &&
+              !orderAfterSaleLabel(order.status, order.items) &&
               order.deliveryType === DeliveryTypeEnum.EXPRESS.type,
           },
           {
@@ -346,6 +367,7 @@ onMounted(async () => {
             onClick: handlePickUp,
             ifShow:
               order.status === TradeOrderStatusEnum.UNDELIVERED.status &&
+              !orderAfterSaleLabel(order.status, order.items) &&
               order.deliveryType === DeliveryTypeEnum.PICK_UP.type,
           },
         ]"
@@ -383,7 +405,10 @@ onMounted(async () => {
                 subOrder.merchantName || `商家 #${subOrder.merchantId}`
               }}</span>
               <span>子订单号：{{ subOrder.no || '-' }}</span>
-              <span>状态：<DictTag
+              <span>状态：<span v-if="subOrderAfterSaleLabel(subOrder)">{{
+                  subOrderAfterSaleLabel(subOrder)
+                }}</span><DictTag
+                  v-else
                   :type="DICT_TYPE.TRADE_ORDER_STATUS"
                   :value="subOrder.status"
               /></span>

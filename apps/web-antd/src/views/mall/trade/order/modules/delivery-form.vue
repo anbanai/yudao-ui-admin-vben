@@ -5,13 +5,20 @@ import { ref } from 'vue';
 
 import { useVbenModal } from '@vben/common-ui';
 
+import { Select } from 'ant-design-vue';
+
 import { useVbenForm } from '#/adapter/form';
 import { deliveryOrder } from '#/api/mall/trade/order';
 import { withOperationFeedback } from '#/utils/operation-feedback';
 
+import { shippableSubOrders } from '../after-sale-status';
 import { useDeliveryFormSchema } from '../data';
 
 const emit = defineEmits(['success']);
+
+const subOrders = ref<MallOrderApi.OrderSub[]>([]);
+const subOrderId = ref<number>();
+const hasSubOrders = ref(false);
 
 const formData = ref({
   id: 0,
@@ -42,6 +49,7 @@ const [Modal, modalApi] = useVbenModal({
     modalApi.lock();
     // 提交表单
     const data = await formApi.getValues();
+    data.subOrderId = subOrderId.value;
     if (data.expressType === 'none') {
       // 无需发货的情况
       data.logisticsId = 0;
@@ -68,7 +76,13 @@ const [Modal, modalApi] = useVbenModal({
     }
     modalApi.lock();
     try {
-      formData.value = data as any;
+      hasSubOrders.value = Boolean(data.subOrders?.length);
+      subOrders.value = shippableSubOrders(data);
+      subOrderId.value = subOrders.value[0]?.id;
+      modalApi.setState({
+        confirmDisabled: hasSubOrders.value && !subOrderId.value,
+      });
+      formData.value = { ...data } as any;
       formData.value.expressType = data.logisticsId === 0 ? 'none' : 'express';
       // 设置到 values
       await formApi.setValues(formData.value);
@@ -81,6 +95,19 @@ const [Modal, modalApi] = useVbenModal({
 
 <template>
   <Modal title="发货" class="w-1/3">
+    <label v-if="hasSubOrders" class="mx-4 mb-4 block">
+      履约订单
+      <Select
+        v-model:value="subOrderId"
+        class="w-full"
+        :options="
+          subOrders.map((sub) => ({
+            label: `${sub.merchantName} · ${sub.no}`,
+            value: sub.id,
+          }))
+        "
+      />
+    </label>
     <Form class="mx-4" />
   </Modal>
 </template>

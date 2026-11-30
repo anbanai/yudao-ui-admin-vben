@@ -2,7 +2,7 @@
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { MallOrderApi } from '#/api/mall/trade/order';
 
-import { ref } from 'vue';
+import { onActivated, onDeactivated, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { DocAlert, Page, SummaryCard, useVbenModal } from '@vben/common-ui';
@@ -18,12 +18,14 @@ import { Card, Image, List, message, Tag } from 'ant-design-vue';
 import { ACTION_ICON, TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
 import {
   exportOrder,
+  getOrder,
   getOrderPage,
   getOrderSummary,
 } from '#/api/mall/trade/order';
 import { DictTag } from '#/components/dict-tag';
 import { $t } from '#/locales';
 
+import { orderAfterSaleLabel } from './after-sale-status';
 import { isBatchSfOrderSelectable, isBatchSizeValid } from './batch-shipping';
 import { useGridColumns, useGridFormSchema } from './data';
 import DeliveryForm from './modules/delivery-form.vue';
@@ -75,13 +77,13 @@ function handleDetail(row: MallOrderApi.Order) {
 }
 
 /** 发货 */
-function handleDelivery(row: MallOrderApi.Order) {
-  deliveryFormModalApi.setData(row).open();
+async function handleDelivery(row: MallOrderApi.Order) {
+  if (row.id) deliveryFormModalApi.setData(await getOrder(row.id)).open();
 }
 
 /** 创建顺丰运单和持久化打印任务；PrintBridge success 后由服务端发货。 */
-function handleSfDelivery(row: MallOrderApi.Order) {
-  sfDeliveryFormModalApi.setData(row).open();
+async function handleSfDelivery(row: MallOrderApi.Order) {
+  if (row.id) sfDeliveryFormModalApi.setData(await getOrder(row.id)).open();
 }
 
 function handleBatchSfDelivery() {
@@ -157,6 +159,16 @@ const [Grid, gridApi] = useVbenVxeGrid({
     checkboxChange: handleSelectionChange,
     checkboxAll: handleSelectionChange,
   },
+});
+let returningToTab = false;
+onDeactivated(() => {
+  returningToTab = true;
+});
+onActivated(() => {
+  if (returningToTab) {
+    returningToTab = false;
+    void gridApi.query();
+  }
 });
 </script>
 
@@ -238,6 +250,16 @@ const [Grid, gridApi] = useVbenVxeGrid({
           ]"
         />
       </template>
+      <template #order_status="{ row }">
+        <span v-if="orderAfterSaleLabel(row.status, row.items)">{{
+          orderAfterSaleLabel(row.status, row.items)
+        }}</span>
+        <DictTag
+          v-else
+          :type="DICT_TYPE.TRADE_ORDER_STATUS"
+          :value="row.status"
+        />
+      </template>
       <template #expand_content="{ row }">
         <List item-layout="vertical" :data-source="row.items">
           <template #renderItem="{ item }">
@@ -302,7 +324,8 @@ const [Grid, gridApi] = useVbenVxeGrid({
               auth: ['trade:logistics:sf-waybill:create', 'trade:order:update'],
               ifShow: () =>
                 row.deliveryType === DeliveryTypeEnum.EXPRESS.type &&
-                row.status === TradeOrderStatusEnum.UNDELIVERED.status,
+                row.status === TradeOrderStatusEnum.UNDELIVERED.status &&
+                !orderAfterSaleLabel(row.status, row.items),
               onClick: handleSfDelivery.bind(null, row),
             },
             {
@@ -310,8 +333,8 @@ const [Grid, gridApi] = useVbenVxeGrid({
               type: 'link',
               ifShow: () =>
                 row.deliveryType === DeliveryTypeEnum.EXPRESS.type &&
-                (row.status === TradeOrderStatusEnum.UNDELIVERED.status ||
-                  row.status === TradeOrderStatusEnum.DELIVERED.status),
+                row.status === TradeOrderStatusEnum.UNDELIVERED.status &&
+                !orderAfterSaleLabel(row.status, row.items),
               onClick: handleDelivery.bind(null, row),
             },
             {

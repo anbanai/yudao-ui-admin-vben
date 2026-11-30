@@ -25,6 +25,8 @@ import {
   getPrintTaskErrorMessage,
   isPrintTaskQueued,
 } from '../../logistics/sf/delivery-status';
+import { shippableSubOrders } from '../after-sale-status';
+
 const emit = defineEmits(['success']);
 const order = ref<MallOrderApi.Order>();
 const subOrderId = ref<number>();
@@ -32,7 +34,7 @@ const merchantMonthlyCardMasked = ref('');
 const result = ref<MallSfLogisticsApi.Waybill>();
 
 const subOrderOptions = computed(() =>
-  (order.value?.subOrders ?? [])
+  shippableSubOrders(order.value)
     .filter((item) => item.id !== undefined)
     .map((item) => ({
       label: `${item.merchantName || `商家 #${item.merchantId}`} · ${item.no || item.id}`,
@@ -86,7 +88,7 @@ const [Modal, modalApi] = useVbenModal({
       return;
     }
     order.value = modalApi.getData() as MallOrderApi.Order;
-    subOrderId.value = order.value.subOrders?.[0]?.id;
+    subOrderId.value = subOrderOptions.value[0]?.value;
     await loadMerchantCard(subOrderId.value);
   },
 });

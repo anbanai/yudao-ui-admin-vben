@@ -8,6 +8,8 @@ import { fenToYuan, formatDateTime } from '@vben/utils';
 
 import { DictTag } from '#/components/dict-tag';
 
+import { orderAfterSaleLabel } from '../after-sale-status';
+
 /** 订单基础信息 schema */
 export function useOrderInfoSchema(): DescriptionItemSchema[] {
   return [
@@ -71,7 +73,8 @@ export function useOrderStatusSchema(): DescriptionItemSchema[] {
     {
       field: 'status',
       label: '订单状态',
-      render: (val) =>
+      render: (val, order) =>
+        orderAfterSaleLabel(val, order?.items) ||
         h(DictTag, {
           type: DICT_TYPE.TRADE_ORDER_STATUS,
           value: val,

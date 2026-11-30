@@ -5,6 +5,7 @@ import { DeliveryTypeEnum, TradeOrderStatusEnum } from '@vben/constants';
 
 import { describe, expect, it } from 'vitest';
 
+import { orderAfterSaleLabel, shippableSubOrders } from './after-sale-status';
 import {
   getDeviceConnectionState,
   isBatchSfOrderSelectable,
@@ -54,6 +55,57 @@ describe('order batch SF shipping helpers', () => {
     },
   ])('rejects non-eligible order %#', (order) => {
     expect(isBatchSfOrderSelectable({ ...baseOrder, ...order })).toBe(false);
+  });
+
+  it('blocks shipping a fully claimed order and allows its actionable sibling', () => {
+    const claimed = { afterSaleStatus: 10 };
+    expect(isBatchSfOrderSelectable({ ...baseOrder, items: [claimed] })).toBe(
+      false,
+    );
+    expect(
+      isBatchSfOrderSelectable({
+        ...baseOrder,
+        items: [claimed, { afterSaleStatus: 0 }],
+      }),
+    ).toBe(true);
+  });
+
+  it('offers the pending sibling and reports a fully refunded order on both order views', () => {
+    const refunded = {
+      id: 1,
+      status: 40,
+      afterSaleStatus: 20,
+      refundStatus: 20,
+    };
+    const applying = {
+      id: 2,
+      status: 10,
+      afterSaleStatus: 10,
+      refundStatus: 0,
+    };
+    const ready = { id: 3, status: 10, afterSaleStatus: 0, refundStatus: 0 };
+    const partiallyRefunded = { ...ready, id: 4, refundStatus: 10 };
+    expect(
+      shippableSubOrders({
+        subOrders: [refunded, applying, ready, partiallyRefunded],
+      }),
+    ).toEqual([ready, partiallyRefunded]);
+    const legacy = { ...partiallyRefunded, afterSaleStatus: 10 };
+    const mixed = [0, 20].map((afterSaleStatus) => ({
+      subOrderId: 4,
+      afterSaleStatus,
+    }));
+    expect(shippableSubOrders({ subOrders: [legacy], items: mixed })).toEqual([
+      legacy,
+    ]);
+    expect(
+      shippableSubOrders({
+        subOrders: [legacy],
+        items: [...mixed, { subOrderId: 4, afterSaleStatus: 10 }],
+      }),
+    ).toEqual([]);
+    expect(orderAfterSaleLabel(40, [refunded])).toBe('已退款');
+    expect(orderAfterSaleLabel(10, [applying, ready])).toBe('');
   });
 
   it('accepts at most 100 selected orders', () => {

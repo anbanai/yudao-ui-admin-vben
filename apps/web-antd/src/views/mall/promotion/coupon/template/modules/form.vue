@@ -84,7 +84,10 @@ const [Modal, modalApi] = useVbenModal({
     <Form class="mx-4">
       <!-- 自定义插槽：商品选择 -->
       <template #productSpuIds="slotProps">
-        <SpuShowcase v-bind="slotProps.componentField" />
+        <SpuShowcase
+          :model-value="slotProps.componentField.modelValue"
+          @update:model-value="slotProps.componentField['onUpdate:modelValue']"
+        />
       </template>
       <!-- 自定义插槽：分类选择 -->
       <template #productCategoryIds="slotProps">

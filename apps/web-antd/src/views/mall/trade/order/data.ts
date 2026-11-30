@@ -270,10 +270,7 @@ export function useGridColumns(): VxeGridPropTypes.Columns {
     {
       field: 'status',
       title: '订单状态',
-      cellRender: {
-        name: 'CellDict',
-        props: { type: DICT_TYPE.TRADE_ORDER_STATUS },
-      },
+      slots: { default: 'order_status' },
       minWidth: 80,
     },
     {

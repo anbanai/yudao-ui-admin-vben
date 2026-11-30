@@ -3,7 +3,14 @@ import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { MallAfterSaleApi } from '#/api/mall/trade/afterSale';
 import type { MallOrderApi } from '#/api/mall/trade/order';
 
-import { onMounted, ref } from 'vue';
+import {
+  computed,
+  onActivated,
+  onBeforeUnmount,
+  onDeactivated,
+  onMounted,
+  ref,
+} from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import { useAccess } from '@vben/access';
@@ -39,7 +46,11 @@ import { TableAction } from '#/components/table-action';
 
 import DisagreeForm from '../modules/disagree-form.vue';
 import RefuseForm from '../modules/refuse-form.vue';
-import { AFTER_SALE_REFUND_WAY, agreeAndRefundAfterSale } from '../refund-flow';
+import {
+  AFTER_SALE_REFUND_WAY,
+  agreeAndRefundAfterSale,
+  refundAction,
+} from '../refund-flow';
 import {
   useAfterSaleInfoSchema,
   useOperateLogSchema,
@@ -143,9 +154,37 @@ const [RefuseModal, refuseModalApi] = useVbenModal({
   destroyOnClose: true,
 });
 
+const currentRefundAction = computed(() => refundAction(afterSale.value));
+let visible = true;
+let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+
+function pauseRefundRefresh() {
+  visible = false;
+  clearTimeout(refreshTimer);
+}
+
+function scheduleRefundRefresh() {
+  clearTimeout(refreshTimer);
+  if (visible && currentRefundAction.value === 'refresh') {
+    refreshTimer = setTimeout(() => {
+      void getDetail(true);
+    }, 5000);
+  }
+}
+
+onBeforeUnmount(pauseRefundRefresh);
+onDeactivated(pauseRefundRefresh);
+onActivated(() => {
+  if (!visible) {
+    visible = true;
+    void getDetail();
+  }
+});
+
 /** 获得详情 */
-async function getDetail() {
-  loading.value = true;
+async function getDetail(quiet = false) {
+  clearTimeout(refreshTimer);
+  if (!quiet) loading.value = true;
   try {
     const res = await getAfterSale(afterSaleId.value);
     if (res === null) {
@@ -153,6 +192,7 @@ async function getDetail() {
       handleBack();
       return;
     }
+    if (quiet && refundAction(res) === 'refresh') return;
     afterSale.value = res;
     try {
       returnShipment.value = await getReturnShipment(afterSaleId.value);
@@ -170,6 +210,7 @@ async function getDetail() {
     });
   } finally {
     loading.value = false;
+    scheduleRefundRefresh();
   }
 }
 
@@ -372,9 +413,17 @@ onMounted(() => {
               hasAccessByCodes(['trade:after-sale:receive']),
           },
           {
-            label: '确认退款/重试退款',
+            label:
+              currentRefundAction === 'refresh'
+                ? '刷新退款状态'
+                : currentRefundAction === 'retry'
+                  ? '重试退款'
+                  : '确认退款',
             type: 'primary',
-            onClick: handleRefund,
+            onClick:
+              currentRefundAction === 'refresh'
+                ? () => getDetail()
+                : handleRefund,
             ifShow:
               afterSale.status === 40 &&
               hasAccessByCodes(['trade:after-sale:refund']),
@@ -419,30 +468,20 @@ onMounted(() => {
     <div v-if="returnShipment" class="mb-4">
       <Descriptions title="退货取件物流" bordered size="small" :column="2">
         <Descriptions.Item label="服务商">
-{{
-          returnShipment.provider || '-'
-        }}
-</Descriptions.Item>
+          {{ returnShipment.provider || '-' }}
+        </Descriptions.Item>
         <Descriptions.Item label="状态">
-{{
-          returnShipment.statusName || returnShipment.status || '-'
-        }}
-</Descriptions.Item>
+          {{ returnShipment.statusName || returnShipment.status || '-' }}
+        </Descriptions.Item>
         <Descriptions.Item label="运单号">
-{{
-          returnShipment.waybillNo || '-'
-        }}
-</Descriptions.Item>
+          {{ returnShipment.waybillNo || '-' }}
+        </Descriptions.Item>
         <Descriptions.Item label="预约时间">
-{{
-          returnShipment.appointmentTime || '-'
-        }}
-</Descriptions.Item>
+          {{ returnShipment.appointmentTime || '-' }}
+        </Descriptions.Item>
         <Descriptions.Item label="费用承担">
-{{
-          returnShipment.feePayerName || returnShipment.feePayer || '-'
-        }}
-</Descriptions.Item>
+          {{ returnShipment.feePayerName || returnShipment.feePayer || '-' }}
+        </Descriptions.Item>
         <Descriptions.Item label="预计/实际费用">
           {{ returnShipment.estimatedFee ?? '-' }} /
           {{ returnShipment.actualFee ?? '-' }} 分
@@ -451,21 +490,15 @@ onMounted(() => {
           {{ returnShipment.refundDeductedFee ?? '-' }} 分
         </Descriptions.Item>
         <Descriptions.Item label="取件联系人">
-{{ returnShipment.pickupContactName || '-' }}
-          {{
-            maskMobile(returnShipment.pickupContactMobile)
-          }}
-</Descriptions.Item>
+          {{ returnShipment.pickupContactName || '-' }}
+          {{ maskMobile(returnShipment.pickupContactMobile) }}
+        </Descriptions.Item>
         <Descriptions.Item label="取件地址">
-{{
-          returnShipment.pickupAddress || '-'
-        }}
-</Descriptions.Item>
+          {{ returnShipment.pickupAddress || '-' }}
+        </Descriptions.Item>
         <Descriptions.Item label="退货地址">
-{{
-          returnShipment.returnAddress || '-'
-        }}
-</Descriptions.Item>
+          {{ returnShipment.returnAddress || '-' }}
+        </Descriptions.Item>
         <Descriptions.Item
           v-if="returnShipment.errorMessage"
           label="异常原因"

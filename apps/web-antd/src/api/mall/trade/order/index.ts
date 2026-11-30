@@ -94,6 +94,8 @@ export namespace MallOrderApi {
 
   /** 订单项 */
   export interface OrderItem {
+    subOrderId?: number;
+    subOrderStatus?: number;
     id?: number; // 编号
     userId?: number; // 用户编号
     orderId?: number; // 订单编号
@@ -137,6 +139,7 @@ export namespace MallOrderApi {
 
   /** 订单发货请求 */
   export interface OrderUpdateDeliveryReqVO {
+    subOrderId?: number;
     id?: number; // 订单编号
     expressType: string; // 发货方式
     logisticsId: number; // 物流公司编号

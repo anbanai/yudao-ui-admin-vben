@@ -14,7 +14,7 @@ export namespace MallArticleApi {
     browseCount: string; // 浏览数量
     sort: number; // 排序
     status: number; // 状态
-    spuId: number; // 商品编号
+    spuId?: number; // 商品编号
     recommendHot: boolean; // 是否热门
     recommendBanner: boolean; // 是否轮播图
     content: string; // 文章内容

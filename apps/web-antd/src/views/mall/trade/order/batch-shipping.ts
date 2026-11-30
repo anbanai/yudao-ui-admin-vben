@@ -4,6 +4,7 @@ import type { MallOrderApi } from '#/api/mall/trade/order';
 import { DeliveryTypeEnum, TradeOrderStatusEnum } from '@vben/constants';
 
 import { isPrintTaskQueued } from '../logistics/sf/delivery-status';
+import { orderAfterSaleLabel } from './after-sale-status';
 
 export type DeviceConnectionState = 'offline' | 'online' | 'unconnected';
 
@@ -18,7 +19,8 @@ export function isBatchSfOrderSelectable(order: MallOrderApi.Order) {
   return (
     order.status === TradeOrderStatusEnum.UNDELIVERED.status &&
     order.deliveryType === DeliveryTypeEnum.EXPRESS.type &&
-    order.refundStatus === 0
+    order.refundStatus === 0 &&
+    !orderAfterSaleLabel(order.status, order.items)
   );
 }
 

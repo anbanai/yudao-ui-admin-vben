@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { agreeAndRefundAfterSale } from './refund-flow';
+import { agreeAndRefundAfterSale, refundAction } from './refund-flow';
 
 describe('agreeAndRefundAfterSale', () => {
   it('agrees and then starts refund for refund-only after-sales', async () => {
@@ -53,5 +53,22 @@ describe('agreeAndRefundAfterSale', () => {
     );
     expect(api.agreeAfterSale).toHaveBeenCalledOnce();
     expect(api.refundAfterSale).toHaveBeenCalledOnce();
+  });
+});
+
+describe('refund action', () => {
+  it('only retries a confirmed failure and stops polling once complete', () => {
+    expect(refundAction({ status: 40 })).toBe('submit');
+    for (const payRefundStatus of [undefined, 0, 10]) {
+      expect(
+        refundAction({ status: 40, payRefundId: 1, payRefundStatus }),
+      ).toBe('refresh');
+    }
+    expect(
+      refundAction({ status: 40, payRefundId: 1, payRefundStatus: 20 }),
+    ).toBe('retry');
+    expect(
+      refundAction({ status: 50, payRefundId: 1, payRefundStatus: 10 }),
+    ).toBeUndefined();
   });
 });

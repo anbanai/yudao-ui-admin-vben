@@ -2,7 +2,7 @@
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { MallAfterSaleApi } from '#/api/mall/trade/afterSale';
 
-import { onMounted, ref } from 'vue';
+import { onActivated, onDeactivated, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { DocAlert, Page } from '@vben/common-ui';
@@ -84,6 +84,16 @@ onMounted(() => {
       label: dict.label,
       value: dict.value.toString(),
     });
+  }
+});
+let returningToTab = false;
+onDeactivated(() => {
+  returningToTab = true;
+});
+onActivated(() => {
+  if (returningToTab) {
+    returningToTab = false;
+    void gridApi.query();
   }
 });
 </script>

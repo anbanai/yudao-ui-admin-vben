@@ -35,6 +35,7 @@ export namespace MallAfterSaleApi {
     auditReason?: string; // 审批备注
     refundPrice?: number; // 退款金额，单位：分
     payRefundId?: number; // 支付退款编号
+    payRefundStatus?: number; // 支付渠道退款状态
     refundTime?: Date; // 退款时间
     logisticsId?: number; // 退货物流公司编号
     logisticsNo?: string; // 退货物流单号

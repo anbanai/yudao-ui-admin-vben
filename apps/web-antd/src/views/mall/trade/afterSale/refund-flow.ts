@@ -16,3 +16,14 @@ export async function agreeAndRefundAfterSale(
     await actions.refundAfterSale(id);
   }
 }
+
+/** A failed channel attempt can be retried while the after-sale still awaits refund. */
+export function refundAction(sale: {
+  payRefundId?: number;
+  payRefundStatus?: number;
+  status?: number;
+}) {
+  if (sale.status !== 40) return undefined;
+  if (!sale.payRefundId) return 'submit';
+  return sale.payRefundStatus === 20 ? 'retry' : 'refresh';
+}
