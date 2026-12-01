@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import type { TableProps } from 'ant-design-vue';
+
 import type {
   MigrationOptions,
   MigrationPreview,
 } from '#/api/mall/product/youzan-import';
 
-import { computed, onMounted, reactive, watch } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 
 import { DeliveryTypeEnum } from '@vben/constants';
 
@@ -36,18 +38,41 @@ type MerchantDelivery = {
 };
 
 const assignments = reactive<Record<string, Assignment>>({});
+const bulkAssignment = reactive<Assignment>({});
+const selectedProducts = ref<string[]>([]);
 const merchantSettings = reactive<Record<string, MerchantDelivery>>({});
 const merchants = reactive<{ id: string; name: string }[]>([]);
 const brandsByMerchant = reactive<
   Record<string, { label: string; value: number }[]>
 >({});
 const brandErrors = reactive<Record<string, boolean>>({});
+const brandsLoading = reactive<Record<string, boolean>>({});
 const templates = reactive<{ id: number; name: string }[]>([]);
 const overrides = reactive<Record<string, number>>({});
 const merchantError = reactive({ value: false });
 const templateError = reactive({ value: false });
 const deliveryOptions = Object.values(DeliveryTypeEnum).map(
   ({ name, type }) => ({ label: name, value: type }),
+);
+const rowSelection = computed<
+  TableProps<MigrationPreview['products'][number]>['rowSelection']
+>(() => ({
+  selectedRowKeys: selectedProducts.value,
+  preserveSelectedRowKeys: true,
+  getCheckboxProps: ({ name, product }) => ({
+    'aria-label': `选择${name}（${product}）`,
+    disabled: props.busy,
+  }),
+  onChange: (keys) => {
+    selectedProducts.value = keys.map(String);
+  },
+}));
+const canApplyBulk = computed(
+  () =>
+    !props.busy &&
+    selectedProducts.value.length > 0 &&
+    !!bulkAssignment.merchantId &&
+    !!bulkAssignment.brandId,
 );
 const selectedMerchantIds = computed(() =>
   [...new Set(Object.values(assignments).map(({ merchantId }) => merchantId))]
@@ -106,8 +131,9 @@ async function loadTemplates() {
   }
 }
 async function loadBrands(merchantId: string) {
-  if (brandsByMerchant[merchantId]) return;
+  if (brandsByMerchant[merchantId]?.length || brandsLoading[merchantId]) return;
   brandErrors[merchantId] = false;
+  brandsLoading[merchantId] = true;
   try {
     const available = await getSimpleBrandList({ merchantId });
     brandsByMerchant[merchantId] = available.flatMap(({ id, name }) =>
@@ -115,6 +141,8 @@ async function loadBrands(merchantId: string) {
     );
   } catch {
     brandErrors[merchantId] = true;
+  } finally {
+    brandsLoading[merchantId] = false;
   }
 }
 async function loadMerchants() {
@@ -141,6 +169,22 @@ function setBrand(product: string, selected: number | string) {
   const brandId = Number(selected);
   const assignment = assignments[product];
   if (assignment) assignment.brandId = brandId;
+}
+function selectAllProducts() {
+  selectedProducts.value = props.preview.products.map(({ product }) => product);
+}
+function setBulkMerchant(merchantId: string) {
+  bulkAssignment.merchantId = merchantId;
+  bulkAssignment.brandId = undefined;
+  void loadBrands(merchantId);
+}
+function applyBulkAssignment() {
+  const { brandId, merchantId } = bulkAssignment;
+  if (!canApplyBulk.value || !merchantId || !brandId) return;
+  for (const product of selectedProducts.value) {
+    assignments[product] = { merchantId, brandId };
+  }
+  selectedProducts.value = [];
 }
 function setDeliveryTypes(merchantId: string, selected: (number | string)[]) {
   const deliveryTypes = selected.map(Number);
@@ -199,8 +243,80 @@ onMounted(loadMerchants);
 
 <template>
   <Form layout="vertical" :disabled="busy">
+    <div
+      v-if="preview.products.length"
+      class="mb-3 flex flex-wrap items-center gap-2"
+      role="group"
+      aria-label="批量分配商家和品牌"
+    >
+      <Button
+        :disabled="busy || selectedProducts.length === preview.products.length"
+        @click="selectAllProducts"
+      >
+        全选整批（{{ preview.products.length }} 件）
+      </Button>
+      <span class="text-muted-foreground tabular-nums" role="status">
+        已选 {{ selectedProducts.length }} 件
+      </span>
+      <Button
+        v-if="selectedProducts.length"
+        type="link"
+        :disabled="busy"
+        @click="selectedProducts = []"
+      >
+        清空勾选
+      </Button>
+      <Select
+        :value="bulkAssignment.merchantId"
+        class="w-44"
+        aria-label="批量目标商家"
+        :options="merchants"
+        :field-names="{ label: 'name', value: 'id' }"
+        :disabled="busy"
+        placeholder="批量选择商家"
+        show-search
+        option-filter-prop="name"
+        @change="setBulkMerchant(String($event))"
+      />
+      <Select
+        v-model:value="bulkAssignment.brandId"
+        class="w-44"
+        aria-label="批量品牌"
+        :options="brandsByMerchant[bulkAssignment.merchantId ?? ''] ?? []"
+        :disabled="busy || !bulkAssignment.merchantId"
+        :loading="brandsLoading[bulkAssignment.merchantId ?? '']"
+        :placeholder="
+          brandsByMerchant[bulkAssignment.merchantId ?? '']?.length === 0
+            ? '该商家暂无启用品牌'
+            : '批量选择品牌'
+        "
+        show-search
+        option-filter-prop="label"
+      />
+      <Button
+        v-if="
+          bulkAssignment.merchantId &&
+          !brandsLoading[bulkAssignment.merchantId] &&
+          (brandErrors[bulkAssignment.merchantId] ||
+            brandsByMerchant[bulkAssignment.merchantId]?.length === 0)
+        "
+        type="link"
+        :disabled="busy"
+        @click="loadBrands(bulkAssignment.merchantId!)"
+      >
+        {{
+          brandErrors[bulkAssignment.merchantId]
+            ? '重新加载品牌'
+            : '刷新品牌列表'
+        }}
+      </Button>
+      <Button :disabled="!canApplyBulk" @click="applyBulkAssignment">
+        应用到所选商品
+      </Button>
+    </div>
     <Table
       :data-source="preview.products"
+      :row-selection="rowSelection"
       row-key="product"
       size="small"
       :scroll="{ x: 900 }"
@@ -234,7 +350,15 @@ onMounted(loadMerchants);
               []
             "
             :disabled="!assignments[record.product]?.merchantId"
-            placeholder="选择该商家的已有品牌"
+            :loading="
+              brandsLoading[assignments[record.product]?.merchantId ?? '']
+            "
+            :placeholder="
+              brandsByMerchant[assignments[record.product]?.merchantId ?? '']
+                ?.length === 0
+                ? '该商家暂无启用品牌'
+                : '选择该商家的已有品牌'
+            "
             show-search
             option-filter-prop="label"
             @change="setBrand(record.product, $event as string | number)"
@@ -242,12 +366,19 @@ onMounted(loadMerchants);
           <Button
             v-if="
               assignments[record.product]?.merchantId &&
-              brandErrors[assignments[record.product]!.merchantId!]
+              !brandsLoading[assignments[record.product]!.merchantId!] &&
+              (brandErrors[assignments[record.product]!.merchantId!] ||
+                brandsByMerchant[assignments[record.product]!.merchantId!]
+                  ?.length === 0)
             "
             type="link"
             @click="loadBrands(assignments[record.product]!.merchantId!)"
           >
-            重新加载品牌
+            {{
+              brandErrors[assignments[record.product]!.merchantId!]
+                ? '重新加载品牌'
+                : '刷新品牌列表'
+            }}
           </Button>
         </template>
       </Table.Column>
@@ -303,9 +434,11 @@ onMounted(loadMerchants);
       <Table.Column title="匹配结果">
         <template #default="{ record }">
           {{ record.action === 'MATCH' ? '匹配到现有分类' : '请选择现有分类' }}
-          <span v-if="record.candidates.length">（{{
-              record.candidates.map((id: number) => `#${id}`).join('、')
-            }}）</span>
+          {{
+            record.candidates.length
+              ? `（${record.candidates.map((id: number) => `#${id}`).join('、')}）`
+              : ''
+          }}
         </template>
       </Table.Column>
       <Table.Column title="目标分类">

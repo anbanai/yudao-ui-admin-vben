@@ -3,8 +3,9 @@ import type {
   MigrationProgress,
 } from '#/api/mall/product/youzan-import';
 
-import { createApp, nextTick } from 'vue';
+import { createApp, h, nextTick } from 'vue';
 
+import { ConfigProvider } from 'ant-design-vue';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { getSimpleBrandList } from '#/api/mall/product/brand';
@@ -58,12 +59,20 @@ let app: ReturnType<typeof createApp>;
 function mount(canCreate = true) {
   const host = document.createElement('div');
   document.body.append(host);
-  app = createApp(MigrationPanel, {
-    batchId: 'batch',
-    eligible: true,
-    canCreate,
-    disabled: false,
-    onEdit: edit,
+  app = createApp({
+    render: () =>
+      h(
+        ConfigProvider,
+        { getPopupContainer: (trigger) => trigger?.parentElement ?? host },
+        () =>
+          h(MigrationPanel, {
+            batchId: 'batch',
+            eligible: true,
+            canCreate,
+            disabled: false,
+            onEdit: edit,
+          }),
+      ),
   });
   app.mount(host);
   return host;
@@ -78,23 +87,26 @@ async function select(id: string, label: string) {
     expect(document.querySelector(id), `未找到控件 ${id}`).not.toBeNull(),
   );
   const select = document.querySelector(id)!.closest('.ant-select')!;
+  const input = select.querySelector('input')!;
+  await vi.waitFor(() => {
+    expect(select.classList.contains('ant-select-disabled')).toBe(false);
+    expect(select.classList.contains('ant-select-loading')).toBe(false);
+  });
+  input.focus();
   select
     .querySelector('.ant-select-selector')!
     .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-  const findOption = () => {
-    const dropdowns = [
-      ...document.querySelectorAll<HTMLElement>('.ant-select-dropdown'),
-    ].filter(
-      (dropdown) => !dropdown.classList.contains('ant-select-dropdown-hidden'),
-    );
-    return [
-      ...(dropdowns
-        .at(-1)
-        ?.querySelectorAll<HTMLElement>('.ant-select-item-option') ?? []),
+  const findOption = () =>
+    [
+      ...select.querySelectorAll<HTMLElement>(
+        '.ant-select-dropdown .ant-select-item-option',
+      ),
     ].find((item) => item.textContent === label);
-  };
-  await vi.waitFor(() => expect(findOption()).toBeDefined());
+  await vi.waitFor(() =>
+    expect(findOption(), `未找到选项 ${label}（${id}）`).toBeDefined(),
+  );
   findOption()!.click();
+  input.blur();
   await nextTick();
 }
 afterEach(() => {
@@ -157,7 +169,7 @@ it('按商品选择不同商家品牌并分别配置配送，分类只允许匹�
   );
   await select('[aria-label="品牌 点心"]', '点心品牌');
   const deliveryChoices = host.querySelectorAll<HTMLInputElement>(
-    'input[type=checkbox]',
+    '.ant-checkbox-group input[type=checkbox]',
   );
   deliveryChoices[0]!.click();
   deliveryChoices[3]!.click();
@@ -181,6 +193,142 @@ it('按商品选择不同商家品牌并分别配置配送，分类只允许匹�
     }),
   );
   await vi.waitFor(() => expect(host.textContent).toContain('创建中 1 件'));
+});
+
+it('跨页批量分配商家和品牌，只更新勾选的商品', async () => {
+  vi.mocked(api.getMigrationProgress).mockResolvedValue(idle);
+  vi.mocked(api.getMigrationPreview).mockResolvedValue({
+    categories: [{ id: 7, name: '茶', parentId: null }],
+    paths: [{ path: '饮品/茶', name: '茶', action: 'CHOOSE', candidates: [7] }],
+    disabledGroups: [],
+    products: Array.from({ length: 11 }, (_, index) => ({
+      product: `P${index + 1}`,
+      name: `商品 ${index + 1}`,
+    })),
+  });
+  vi.mocked(api.getAuthorizedYouzanProductMerchants).mockResolvedValue([
+    { id: merchantId, name: '茶铺' },
+    { id: secondMerchantId, name: '点心铺' },
+  ]);
+  vi.mocked(getSimpleBrandList).mockImplementation(
+    async ({ merchantId: id } = {}) => [
+      id === merchantId
+        ? { id: 2, name: '茶品牌', picUrl: '', status: 0 }
+        : { id: 3, name: '点心品牌', picUrl: '', status: 0 },
+    ],
+  );
+  vi.mocked(api.startMigration).mockResolvedValue(status('RUNNING'));
+  const host = mount();
+  const row = (product: string) =>
+    host.querySelector(`tr[data-row-key="${product}"]`);
+  const check = (product: string, label: string) =>
+    row(product)?.querySelector<HTMLInputElement>(
+      `input[aria-label="${label}"]`,
+    );
+  const goToPage = async (page: number) => {
+    host.querySelector<HTMLElement>(`.ant-pagination-item-${page}`)!.click();
+    await nextTick();
+  };
+  await select('[aria-label="目标商家 商品 2"]', '点心铺');
+  await select('[aria-label="品牌 商品 2"]', '点心品牌');
+  expect(button('应用到所选商品')?.disabled).toBe(true);
+  expect(check('P1', '选择商品 1（P1）')).toBeTruthy();
+  check('P1', '选择商品 1（P1）')!.click();
+  await goToPage(2);
+  check('P11', '选择商品 11（P11）')!.click();
+  await nextTick();
+  expect(host.textContent).toContain('已选 2 件');
+
+  await select('[aria-label="批量目标商家"]', '茶铺');
+  expect(button('应用到所选商品').disabled).toBe(true);
+  await select('[aria-label="批量品牌"]', '茶品牌');
+  button('应用到所选商品').click();
+  await nextTick();
+  expect(row('P11')?.textContent).toContain('茶品牌');
+  await goToPage(1);
+  expect(row('P1')?.textContent).toContain('茶品牌');
+  expect(row('P2')?.textContent).toContain('点心品牌');
+  expect(row('P3')?.textContent).toContain('选择已有商家');
+
+  button('全选整批（11 件）').click();
+  await nextTick();
+  expect(host.textContent).toContain('已选 11 件');
+  button('应用到所选商品').click();
+  await nextTick();
+  expect(row('P3')?.textContent).toContain('茶品牌');
+  await goToPage(2);
+  expect(row('P11')?.textContent).toContain('茶品牌');
+  await select('[aria-label="目标商家 商品 11"]', '点心铺');
+  await select('[aria-label="品牌 商品 11"]', '点心品牌');
+  const pickupChoices = [
+    ...host.querySelectorAll('.ant-checkbox-group label'),
+  ].filter((item) => item.textContent?.includes('到店自提'));
+  expect(pickupChoices).toHaveLength(2);
+  for (const choice of pickupChoices) choice.querySelector('input')!.click();
+  await select('[aria-label="目标分类 饮品/茶"]', '茶（#7）');
+  await vi.waitFor(() =>
+    expect(button('创建商品并保持下架').disabled).toBe(false),
+  );
+  button('创建商品并保持下架').click();
+  await vi.waitFor(() => expect(api.startMigration).toHaveBeenCalledOnce());
+  const [, options] = vi.mocked(api.startMigration).mock.calls[0]!;
+  expect(options.products).toEqual({
+    ...Object.fromEntries(
+      Array.from({ length: 10 }, (_, index) => [
+        `P${index + 1}`,
+        { merchantId, brandId: 2 },
+      ]),
+    ),
+    P11: { merchantId: secondMerchantId, brandId: 3 },
+  });
+  expect(options.merchants).toEqual({
+    [merchantId]: { deliveryTypes: [2], deliveryTemplateId: undefined },
+    [secondMerchantId]: { deliveryTypes: [2], deliveryTemplateId: undefined },
+  });
+  expect(options.categoryOverrides).toEqual({ '饮品/茶': 7 });
+});
+
+it('重新加载失败或为空的品牌列表，切换商家时重置批量品牌', async () => {
+  vi.mocked(api.getMigrationProgress).mockResolvedValue(idle);
+  vi.mocked(api.getMigrationPreview).mockResolvedValue({
+    categories: [],
+    paths: [],
+    disabledGroups: [],
+    products: [{ product: 'P1', name: '茶叶' }],
+  });
+  vi.mocked(api.getAuthorizedYouzanProductMerchants).mockResolvedValue([
+    { id: merchantId, name: '茶铺' },
+    { id: secondMerchantId, name: '点心铺' },
+  ]);
+  vi.mocked(getSimpleBrandList)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([{ id: 2, name: '茶品牌', picUrl: '', status: 0 }])
+    .mockResolvedValueOnce([
+      { id: 3, name: '点心品牌', picUrl: '', status: 0 },
+    ]);
+  const host = mount();
+  await select('[aria-label="批量目标商家"]', '茶铺');
+  button('全选整批（1 件）').click();
+  await vi.waitFor(() => expect(button('重新加载品牌')).toBeDefined());
+  button('重新加载品牌').click();
+  await vi.waitFor(() =>
+    expect(host.textContent).toContain('该商家暂无启用品牌'),
+  );
+  button('刷新品牌列表').click();
+  await vi.waitFor(() =>
+    expect(host.textContent).not.toContain('该商家暂无启用品牌'),
+  );
+  await select('[aria-label="批量品牌"]', '茶品牌');
+  expect(button('应用到所选商品').disabled).toBe(false);
+  await select('[aria-label="批量目标商家"]', '点心铺');
+  expect(button('应用到所选商品').disabled).toBe(true);
+  await select('[aria-label="批量品牌"]', '点心品牌');
+  button('应用到所选商品').click();
+  await nextTick();
+  expect(host.querySelector('tr[data-row-key="P1"]')?.textContent).toContain(
+    '点心品牌',
+  );
 });
 
 it('轮询后展示逐件异常，支持人工编辑以及请求失败后重新处理', async () => {
