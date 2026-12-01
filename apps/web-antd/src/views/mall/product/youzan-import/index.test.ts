@@ -131,7 +131,7 @@ it('saves a product batch without a merchant and reopens it directly as an edita
 });
 
 it.each(['ERROR', 'CONFLICT'])(
-  '预览含 %s 行时提示重新上传并禁用整批迁移',
+  '预览含 %s 行时提示重新上传并禁用批量创建',
   async (action) => {
     permissions.add('product:spu:create');
     vi.mocked(api.preview).mockResolvedValue({
@@ -172,7 +172,7 @@ it.each(['ERROR', 'CONFLICT'])(
       );
       expect(
         [...host.querySelectorAll('button')].find(
-          (item) => item.textContent?.trim() === '开始迁移为下架商品',
+          (item) => item.textContent?.trim() === '创建商品并保持下架',
         ),
       ).toBeUndefined();
     } finally {

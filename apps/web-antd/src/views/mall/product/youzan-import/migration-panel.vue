@@ -60,10 +60,10 @@ const counts = computed(() => {
   return result;
 });
 const labels = {
-  DONE: '已建档',
+  DONE: '已创建',
   DRAFT: '待人工处理',
   QUEUED: '排队中',
-  RUNNING: '迁移中',
+  RUNNING: '创建中',
 };
 const colors = {
   DONE: 'green',
@@ -95,7 +95,7 @@ async function refresh() {
       preview.value = await getMigrationPreview(props.batchId);
     error.value = '';
   } catch {
-    if (!busy.value) error.value = '迁移数据加载失败，请刷新重试。';
+    if (!busy.value) error.value = '批量创建数据加载失败，请刷新重试。';
   } finally {
     refreshing.value = false;
     schedule();
@@ -114,7 +114,7 @@ async function submit(options?: MigrationOptions, item?: MigrationItem) {
       progress.value = await retryMigrationItem(props.batchId, item.product);
     error.value = '';
   } catch {
-    error.value = '迁移请求失败，请刷新进度后重试。';
+    error.value = '批量处理请求失败，请刷新进度后重试。';
   } finally {
     busy.value = false;
     if (mounted) emit('state', !!progress.value?.started, false);
@@ -146,7 +146,7 @@ onBeforeUnmount(() => {
 <template>
   <Card
     v-if="canCreate || progress?.started || error"
-    :title="progress?.started ? '批量迁移进度' : '批量迁移为下架商品'"
+    :title="progress?.started ? '批量创建进度' : '批量创建为下架商品'"
   >
     <template #extra>
       <Button
@@ -166,8 +166,8 @@ onBeforeUnmount(() => {
             ? `共 ${progress.merchantIds.length} 个商家`
             : `商家 #${progress.merchantId}`
         }}
-        · 共 {{ progress.items.length }} 件 · 已建档 {{ counts.DONE }} 件 ·
-        待人工处理 {{ counts.DRAFT }} 件 · 迁移中 {{ counts.RUNNING }} 件 · 排队
+        · 共 {{ progress.items.length }} 件 · 已创建 {{ counts.DONE }} 件 ·
+        待人工处理 {{ counts.DRAFT }} 件 · 创建中 {{ counts.RUNNING }} 件 · 排队
         {{ counts.QUEUED }} 件
       </p>
       <Progress
@@ -194,7 +194,7 @@ onBeforeUnmount(() => {
         <Table.Column title="品牌">
           <template #default="{ record }">{{ record.brandId ?? '—' }}</template>
         </Table.Column>
-        <Table.Column title="图片数" data-index="imageCount" />
+        <Table.Column title="已转存图片数" data-index="imageCount" />
         <Table.Column title="状态">
           <template #default="{ record }">
             <Tag :color="colors[record.status as keyof typeof colors]">
@@ -229,7 +229,7 @@ onBeforeUnmount(() => {
                 :disabled="busy || disabled || refreshing"
                 @click="submit(undefined, record as MigrationItem)"
               >
-                重试迁移
+                重新处理
               </Button>
             </Space>
           </template>

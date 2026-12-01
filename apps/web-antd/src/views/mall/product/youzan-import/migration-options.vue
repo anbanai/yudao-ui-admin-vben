@@ -340,7 +340,7 @@ onMounted(loadMerchants);
       :disabled="!ready"
       @click="start"
     >
-      开始迁移为下架商品
+      创建商品并保持下架
     </Button>
   </Form>
 </template>

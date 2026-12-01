@@ -145,7 +145,7 @@ it('按商品选择不同商家品牌并分别配置配送，分类只允许匹�
   vi.mocked(api.startMigration).mockResolvedValue(status('RUNNING'));
   const host = mount();
   await vi.waitFor(() => expect(host.textContent).toContain('旧分组'));
-  const start = button('开始迁移为下架商品');
+  const start = button('创建商品并保持下架');
   expect(start.disabled).toBe(true);
   await select('[aria-label="目标商家 茶叶"]', '茶铺');
   await select('[aria-label="品牌 茶叶"]', '茶品牌');
@@ -180,10 +180,10 @@ it('按商品选择不同商家品牌并分别配置配送，分类只允许匹�
       categoryOverrides: { '饮品/茶': 7, 礼盒: 7 },
     }),
   );
-  await vi.waitFor(() => expect(host.textContent).toContain('迁移中 1 件'));
+  await vi.waitFor(() => expect(host.textContent).toContain('创建中 1 件'));
 });
 
-it('轮询后展示逐件异常，支持人工编辑以及请求失败后重新迁移', async () => {
+it('轮询后展示逐件异常，支持人工编辑以及请求失败后重新处理', async () => {
   vi.mocked(api.getMigrationProgress)
     .mockResolvedValueOnce(status('QUEUED'))
     .mockResolvedValue(status('DRAFT'));
@@ -198,13 +198,15 @@ it('轮询后展示逐件异常，支持人工编辑以及请求失败后重新�
   expect(host.textContent).toContain('待人工处理 1 件');
   button('编辑草稿').click();
   expect(edit).toHaveBeenCalledWith('P1');
-  button('重试迁移').click();
-  await vi.waitFor(() => expect(host.textContent).toContain('迁移请求失败'));
-  button('重试迁移').click();
+  button('重新处理').click();
+  await vi.waitFor(() =>
+    expect(host.textContent).toContain('批量处理请求失败'),
+  );
+  button('重新处理').click();
   await vi.waitFor(() => expect(host.textContent).toContain('商品 #123'));
   expect(api.retryMigrationItem).toHaveBeenCalledWith('batch', 'P1');
-  expect(host.textContent).toContain('已建档 1 件');
-  expect(button('重试迁移')).toBeUndefined();
+  expect(host.textContent).toContain('已创建 1 件');
+  expect(button('重新处理')).toBeUndefined();
   expect(host.textContent).not.toContain('上架');
 });
 
@@ -214,11 +216,11 @@ it('只有导入权限时，进度请求失败仍可手动刷新并补资料', a
     .mockResolvedValueOnce(status('DRAFT'));
   const host = mount(false);
   await vi.waitFor(() =>
-    expect(host.textContent).toContain('迁移数据加载失败'),
+    expect(host.textContent).toContain('批量创建数据加载失败'),
   );
   button('刷新进度').click();
   await vi.waitFor(() => expect(host.textContent).toContain('主图下载失败'));
-  expect(button('重试迁移')).toBeUndefined();
+  expect(button('重新处理')).toBeUndefined();
   button('编辑草稿').click();
   expect(edit).toHaveBeenCalledWith('P1');
 });

@@ -158,7 +158,7 @@ onActivated(() => {
 <template>
   <Page
     title="有赞商品导入"
-    description="上传商品表格后，可保存草稿或批量建为下架商品。"
+    description="保存草稿后可继续编辑。批量创建会在所选商家名下新增商品，初始状态为下架。核对后可在「商品列表 → 仓库中」手动上架。"
   >
     <template #extra>
       <Space wrap>
@@ -191,7 +191,7 @@ onActivated(() => {
           hasMigrationErrors
         "
         type="warning"
-        message="请修正表格中的错误或冲突行后重新上传，才能开始整批迁移。"
+        message="请修正表格中的错误或冲突行后重新上传，才能批量创建商品。"
         show-icon
       />
       <MigrationPanel
@@ -235,7 +235,7 @@ onActivated(() => {
         </template>
         <p class="mb-3">
           批次 {{ batch.batchId }} · {{ rows.length }} 个来源行 ·
-          {{ migrationStarted ? '迁移结果见上方进度' : batchSummary }}
+          {{ migrationStarted ? '创建结果见上方进度' : batchSummary }}
         </p>
         <Table
           :data-source="rows"
