@@ -79,6 +79,10 @@ function setupAccessGuard(router: Router) {
       if (to.path === LOGIN_PATH || !isMerchantPathAllowed(to.path)) {
         return merchantHome;
       }
+      // 商品和品牌接口已停用，旧链接和缓存标签页回到入驻申请。
+      if (/^\/merchant\/products(?:\/|$)/i.test(to.path)) {
+        return { path: merchantHome, replace: true };
+      }
     }
 
     // 基本路由，这些路由不需要进入权限拦截

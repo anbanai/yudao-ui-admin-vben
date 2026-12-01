@@ -308,6 +308,34 @@ describe('authentication lifecycle', () => {
     );
   });
 
+  it('omits the disabled product and brand page for approved merchants', async () => {
+    const { menus } = await useAuthStore().fetchUserInfo();
+
+    expect(menus[0]?.children?.map((item) => item.path)).toEqual([
+      'workbench',
+      'orders',
+      'sf-settings',
+      'profile',
+    ]);
+  });
+
+  it('redirects an old product and brand link before loading the page', async () => {
+    useMerchantSessionStore().setAccessToken('merchant-access');
+    mocks.access.isAccessChecked = true;
+    const loadProducts = vi.fn(async () => ({}));
+    mocks.router.addRoute({
+      component: loadProducts,
+      name: 'MerchantProducts',
+      path: '/merchant/products',
+    });
+    createRouterGuard(mocks.router);
+
+    await mocks.router.push('/merchant/products?source=bookmark');
+
+    expect(mocks.router.currentRoute.value.path).toBe('/merchant/workbench');
+    expect(loadProducts).not.toHaveBeenCalled();
+  });
+
   it('keeps the current menu and routes when approval status is unchanged', async () => {
     const auth = useAuthStore();
     await auth.fetchUserInfo();

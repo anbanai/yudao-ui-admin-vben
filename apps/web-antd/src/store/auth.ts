@@ -287,16 +287,6 @@ export const useAuthStore = defineStore('auth', () => {
         ...(canAccessMerchantOperations(merchantApplication)
           ? [
               {
-                id: -102,
-                name: '商品与品牌',
-                path: 'products',
-                component: 'mall/merchant/operations',
-                parentId: -100,
-                visible: true,
-                keepAlive: true,
-                sort: 10,
-              },
-              {
                 id: -105,
                 name: '订单发货',
                 path: 'orders',
