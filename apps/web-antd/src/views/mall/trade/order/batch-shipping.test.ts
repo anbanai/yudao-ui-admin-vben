@@ -5,9 +5,9 @@ import { DeliveryTypeEnum, TradeOrderStatusEnum } from '@vben/constants';
 
 import { describe, expect, it } from 'vitest';
 
+import { getDeviceConnectionState } from '../logistics/sf/devices/setup-state';
 import { orderAfterSaleLabel, shippableSubOrders } from './after-sale-status';
 import {
-  getDeviceConnectionState,
   isBatchSfOrderSelectable,
   isBatchSizeValid,
   summarizeBatchResults,
@@ -129,6 +129,9 @@ describe('order batch SF shipping helpers', () => {
         now,
       ),
     ).toBe('offline');
+    expect(getDeviceConnectionState({ lastPollTime: now - 10_000 }, now)).toBe(
+      'online',
+    );
     expect(getDeviceConnectionState({}, now)).toBe('unconnected');
   });
 

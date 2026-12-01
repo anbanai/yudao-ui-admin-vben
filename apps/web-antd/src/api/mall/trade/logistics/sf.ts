@@ -22,7 +22,7 @@ export namespace MallSfLogisticsApi {
     defaultFlag: boolean;
     status: number;
     version?: string;
-    lastPollTime?: string;
+    lastPollTime?: number | string;
     configFile?: string;
   }
 

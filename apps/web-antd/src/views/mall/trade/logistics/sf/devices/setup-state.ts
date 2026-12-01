@@ -1,11 +1,27 @@
+import type { MallSfLogisticsApi } from '#/api/mall/trade/logistics/sf';
+
+type DeviceConnectionState = 'offline' | 'online' | 'unconnected';
+
 type SetupDevice = {
   defaultFlag?: boolean;
   id?: number;
-  lastPollTime?: string;
+  lastPollTime?: number | string;
   pending?: boolean;
   printerName?: string;
   status: number;
 };
+
+export function getDeviceConnectionState(
+  device: Pick<MallSfLogisticsApi.Device, 'lastPollTime'>,
+  now = Date.now(),
+): DeviceConnectionState {
+  if (!device.lastPollTime) return 'unconnected';
+  const lastPollTime = new Date(device.lastPollTime).getTime();
+  if (Number.isNaN(lastPollTime)) return 'offline';
+  return now - lastPollTime <= 60_000 && now >= lastPollTime
+    ? 'online'
+    : 'offline';
+}
 
 export type DeviceSetupState = {
   description: string;
@@ -47,7 +63,7 @@ export function getDeviceSetupState(devices: SetupDevice[]): DeviceSetupState {
     };
   }
   return {
-    description: '正式面单将发送到已绑定的 Windows 打印机。',
+    description: '正式面单将发送到已绑定的打印机。',
     key: 'ready',
     title: '打印设备已就绪',
     type: 'success',

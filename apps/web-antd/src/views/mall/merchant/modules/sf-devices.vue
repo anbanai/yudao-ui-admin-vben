@@ -8,6 +8,7 @@ import type { MallSfLogisticsApi } from '#/api/mall/trade/logistics/sf';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { IconifyIcon } from '@vben/icons';
+import { formatDateTime } from '@vben/utils';
 
 import {
   Alert,
@@ -30,6 +31,7 @@ import {
 } from '#/api/merchant/workbench';
 
 import {
+  getDeviceConnectionState,
   getDeviceSetupState,
   isEnrollmentExpired,
 } from '../../trade/logistics/sf/devices/setup-state';
@@ -89,10 +91,11 @@ const canDetectLocal = computed(
     (boundDevices.value.length === 1 || onSelectedWorkstation.value),
 );
 
-function isOnline(device?: MallSfLogisticsApi.Device) {
-  if (!device?.lastPollTime) return false;
-  return Date.now() - new Date(device.lastPollTime).getTime() < 60_000;
-}
+const selectedDeviceOnline = computed(
+  () =>
+    selectedDevice.value &&
+    getDeviceConnectionState(selectedDevice.value) === 'online',
+);
 
 function selectCurrentDevice() {
   if (
@@ -355,7 +358,9 @@ onBeforeUnmount(() => {
             class="w-64"
             :options="
               boundDevices.map((device) => ({
-                label: device.deviceName,
+                label: device.deviceCode
+                  ? `${device.deviceName} (${device.deviceCode})`
+                  : device.deviceName,
                 value: device.id,
               }))
             "
@@ -386,16 +391,19 @@ onBeforeUnmount(() => {
           <Descriptions.Item label="设备">
             {{ selectedDevice.deviceName }}
           </Descriptions.Item>
+          <Descriptions.Item label="设备 ID">
+            {{ selectedDevice.deviceCode }}
+          </Descriptions.Item>
           <Descriptions.Item label="连接状态">
-            <Tag :color="isOnline(selectedDevice) ? 'green' : 'default'">
-              {{ isOnline(selectedDevice) ? '在线' : '离线' }}
+            <Tag :color="selectedDeviceOnline ? 'green' : 'default'">
+              {{ selectedDeviceOnline ? '在线' : '离线' }}
             </Tag>
           </Descriptions.Item>
-          <Descriptions.Item label="Windows 打印机">
+          <Descriptions.Item label="打印机">
             {{ selectedDevice.printerName || '待检测' }}
           </Descriptions.Item>
           <Descriptions.Item label="最近连接">
-            {{ selectedDevice.lastPollTime || '-' }}
+            {{ formatDateTime(selectedDevice.lastPollTime) || '暂无连接记录' }}
           </Descriptions.Item>
         </Descriptions>
       </section>
