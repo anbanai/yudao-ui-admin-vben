@@ -20,6 +20,18 @@ describe('merchant SF settings', () => {
     ).toBeUndefined();
   });
 
+  it('defaults new stores to self-shipping and saves opt-in and withdrawal', () => {
+    const config = { configured: false, supportedPaperSpecs: [] };
+    const form = createSettingsForm(config);
+    expect(settingsPayload(form).delegateEnabled).toBe(false);
+    form.delegateEnabled = true;
+    expect(settingsPayload(form).delegateEnabled).toBe(true);
+    const reopened = createSettingsForm({ ...config, delegateEnabled: true });
+    expect(reopened.delegateEnabled).toBe(true);
+    reopened.delegateEnabled = false;
+    expect(settingsPayload(reopened).delegateEnabled).toBe(false);
+  });
+
   it('sends independent return details only when selected', () => {
     const form = createSettingsForm({
       configured: true,

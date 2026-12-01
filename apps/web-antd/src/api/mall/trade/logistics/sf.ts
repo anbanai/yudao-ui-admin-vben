@@ -103,10 +103,15 @@ export const getMerchantSfConfig = (merchantId: number) =>
   requestClient.get<MerchantSfConfig>(
     `${baseUrl}/merchant-config/get?merchantId=${merchantId}`,
   );
+export const getSfDelegateMerchants = () =>
+  requestClient.get<Record<string, string>>(
+    `${baseUrl}/merchant-config/delegates`,
+  );
 export const getPrintDevices = () =>
   requestClient.get<MallSfLogisticsApi.Device[]>(`${baseUrl}/devices`);
 export const createSfWaybill = (data: {
   orderId: number;
+  sfDelegateMerchantId?: number;
   subOrderId: number;
 }) =>
   requestClient.post<MallSfLogisticsApi.Waybill>(

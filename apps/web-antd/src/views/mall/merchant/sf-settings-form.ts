@@ -20,6 +20,7 @@ export function createSettingsForm(config: MerchantWorkbenchApi.SfConfig) {
     hasUnavailableSavedPaper:
       hasSavedPaper && !paperOptions.some((spec) => spec === savedPaper),
     monthlyCard: '',
+    delegateEnabled: config.delegateEnabled ?? false,
     serviceCode: config.serviceCode ?? '1',
     defaultWeightKg: config.defaultWeightKg ?? 1,
     paperSpec: hasSavedPaper ? savedPaper?.value : paperOptions[0]?.value,

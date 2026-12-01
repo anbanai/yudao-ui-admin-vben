@@ -194,6 +194,11 @@ onMounted(load);
               </Form.Item>
             </div>
             <Divider />
+            <Form.Item label="平台代发">
+              <Checkbox v-model:checked="form.delegateEnabled">
+                允许平台使用本店月结卡、发件地址和默认打印机，为其他店铺发货
+              </Checkbox>
+            </Form.Item>
             <h3 class="mb-4 text-base font-medium">发件信息</h3>
             <div class="grid gap-x-5 md:grid-cols-2">
               <Form.Item

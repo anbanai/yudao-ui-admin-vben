@@ -76,6 +76,7 @@ export namespace MerchantWorkbenchApi {
   }
 
   export interface SfConfigUpdate {
+    delegateEnabled?: boolean;
     monthlyCard?: string;
     serviceCode?: string;
     defaultWeightKg?: number;
