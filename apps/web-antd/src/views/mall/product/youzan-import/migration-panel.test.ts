@@ -156,7 +156,8 @@ it('按商品选择不同商家品牌并分别配置配送，分类只允许匹�
   ]);
   vi.mocked(api.startMigration).mockResolvedValue(status('RUNNING'));
   const host = mount();
-  await vi.waitFor(() => expect(host.textContent).toContain('旧分组'));
+  await vi.waitFor(() => expect(host.textContent).toContain('茶叶'));
+  expect(host.textContent).not.toContain('旧分组');
   const start = button('创建商品并保持下架');
   expect(start.disabled).toBe(true);
   await select('[aria-label="目标商家 茶叶"]', '茶铺');

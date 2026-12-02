@@ -1,6 +1,10 @@
 <script lang="ts" setup>
 import type { MallSpuApi } from '#/api/mall/product/spu';
-import type { DraftInput, ImportItem } from '#/api/mall/product/youzan-import';
+import type {
+  DraftInput,
+  ImportItem,
+  ProductDraft,
+} from '#/api/mall/product/youzan-import';
 import type {
   PropertyAndValues,
   RuleConfig,
@@ -99,6 +103,17 @@ const specVersion = ref(0);
 const skuDraftVersion = ref(0);
 const skuListRef = ref(); // 商品属性列表 Ref
 
+function otherSettings(form?: ProductDraft['form']) {
+  return {
+    buyLimit: form?.buyLimit ?? 0,
+    buyLimitLevel: form?.buyLimitLevel ?? ('ALL' as const),
+    giveIntegral: form?.giveIntegral ?? 0,
+    pointDiscountRate: form?.pointDiscountRate ?? 0,
+    sort: form?.sort ?? 0,
+    virtualSalesCount: form?.virtualSalesCount ?? 0,
+  };
+}
+
 const formData = ref<MallSpuApi.Spu>({
   name: '',
   categoryId: undefined,
@@ -114,9 +129,7 @@ const formData = ref<MallSpuApi.Spu>({
   subCommissionType: false,
   isPreSale: false,
   deliveryDays: undefined,
-  buyLimit: 0,
-  buyLimitLevel: 'ALL',
-  pointDiscountRate: 0,
+  ...otherSettings(),
   skus: [
     {
       name: '', // SKU 名称，提交时会自动使用 SPU 名称
@@ -133,9 +146,6 @@ const formData = ref<MallSpuApi.Spu>({
     },
   ],
   description: '',
-  sort: 0,
-  giveIntegral: 0,
-  virtualSalesCount: 0,
 }); // spu 表单数据
 const propertyList = ref<PropertyAndValues[]>([]); // 商品属性列表
 const ruleConfig: RuleConfig[] = [
@@ -184,10 +194,11 @@ const [InfoForm, infoFormApi] = useVbenForm({
       isDetail.value ||
       submitLoading.value ||
       savedMerchantId.value !== undefined,
-    linkedBrand,
+    { importMode, linkedBrand },
   ).filter(
     ({ fieldName }) =>
-      !draftMode || (fieldName !== 'merchantId' && fieldName !== 'brandId'),
+      !(importMode && fieldName === 'groupIds') &&
+      (!draftMode || (fieldName !== 'merchantId' && fieldName !== 'brandId')),
   ),
   showDefaultActions: false,
   handleValuesChange: (values, fields) => {
@@ -327,6 +338,7 @@ function prepareSubmissionValues(values: ProductFormValues): MallSpuApi.Spu {
       typeof item === 'object' ? item.url : item,
     ),
   };
+  if (importMode) delete preparedValues.groupIds;
   return preparedValues;
 }
 
@@ -581,10 +593,8 @@ async function getDetail() {
     legacySingleSpec.value = res.specType === false;
     const normalizedRes: MallSpuApi.Spu = {
       ...res,
-      buyLimit: res.buyLimit ?? 0,
-      buyLimitLevel: res.buyLimitLevel ?? 'ALL',
+      ...otherSettings(res),
       isPreSale: res.isPreSale ?? false,
-      pointDiscountRate: res.pointDiscountRate ?? 0,
       specType: res.specType ?? true,
     };
     initializingForm.value = true;
@@ -826,6 +836,7 @@ async function initialize() {
             formData.value = {
               ...formData.value,
               ...draft.form,
+              ...otherSettings(draft.form),
               specType: draft.form.specType ?? true,
               skus: editableSkus(draft.form.skus) ?? formData.value.skus,
             };

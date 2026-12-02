@@ -9,11 +9,12 @@ import { getCategoryList } from '#/api/mall/product/category';
 import { getSelectableGroupList } from '#/api/mall/product/group';
 import { getSimpleMerchantList } from '#/api/mall/product/merchant';
 import { getSimpleTemplateList } from '#/api/mall/trade/delivery/expressTemplate';
+import { getSimpleLevelList } from '#/api/member/level';
 
 /** 基础设置的表单 */
 export function useInfoFormSchema(
   isMerchantDisabled = () => false,
-  linkedBrand = true,
+  { importMode = false, linkedBrand = true } = {},
 ): VbenFormSchema[] {
   return [
     {
@@ -129,7 +130,7 @@ export function useInfoFormSchema(
       componentProps: {
         placeholder: '请输入商品关键字',
       },
-      rules: 'required',
+      rules: importMode ? undefined : 'required',
     },
     {
       fieldName: 'introduction',
@@ -142,7 +143,7 @@ export function useInfoFormSchema(
         maxlength: 128,
         allowClear: true,
       },
-      rules: 'required',
+      rules: importMode ? undefined : 'required',
     },
     {
       fieldName: 'picUrl',
@@ -363,6 +364,7 @@ export function useDescriptionFormSchema(
 
 /** 其它设置的表单 */
 export function useOtherFormSchema(): VbenFormSchema[] {
+  const allLevels = { label: '全部', value: 'ALL' };
   return [
     {
       fieldName: 'id',
@@ -414,15 +416,19 @@ export function useOtherFormSchema(): VbenFormSchema[] {
     {
       fieldName: 'buyLimitLevel',
       label: '等级限购',
-      component: 'Select',
+      component: 'ApiSelect',
       componentProps: {
-        options: [
-          { label: '全部', value: 'ALL' },
-          { label: 'L0', value: 'L0' },
-          { label: 'L1', value: 'L1' },
-          { label: 'L2', value: 'L2' },
-          { label: 'L3', value: 'L3' },
-        ],
+        options: [allLevels],
+        api: async () => {
+          const levels = await getSimpleLevelList();
+          return [
+            allLevels,
+            ...levels.map(({ level, name }) => ({
+              label: name,
+              value: `L${level}`,
+            })),
+          ];
+        },
       },
       rules: 'required',
     },

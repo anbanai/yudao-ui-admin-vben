@@ -47,8 +47,22 @@ export interface DraftInput {
   sourceByProperties: Record<string, string>;
 }
 
+type OtherSetting = keyof Pick<
+  MallSpuApi.Spu,
+  | 'buyLimit'
+  | 'buyLimitLevel'
+  | 'giveIntegral'
+  | 'pointDiscountRate'
+  | 'sort'
+  | 'virtualSalesCount'
+>;
+
 export interface ProductDraft {
-  form: MallSpuApi.Spu | null;
+  form:
+    | null
+    | (Omit<MallSpuApi.Spu, OtherSetting> & {
+        [K in OtherSetting]?: MallSpuApi.Spu[K] | null;
+      });
   sourceByProperties: Record<string, string>;
   merchantId: null | string;
   spuId: null | string;

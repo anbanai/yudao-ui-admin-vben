@@ -11,7 +11,6 @@ import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { DeliveryTypeEnum } from '@vben/constants';
 
 import {
-  Alert,
   Button,
   CheckboxGroup,
   Form,
@@ -458,14 +457,6 @@ onMounted(loadMerchants);
         </template>
       </Table.Column>
     </Table>
-    <Alert
-      v-if="preview.disabledGroups.length"
-      class="my-3"
-      type="warning"
-      show-icon
-      message="以下商品分组已停用"
-      :description="preview.disabledGroups.join('、')"
-    />
     <Button
       type="primary"
       class="mt-3"

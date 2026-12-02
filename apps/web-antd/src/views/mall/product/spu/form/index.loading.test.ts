@@ -516,6 +516,56 @@ describe('商品 SPU 详情加载', () => {
     expect(spu.updateSpu).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [null, null, null, 0, 'ALL', 0],
+    [4, 'L12', 0.35, 4, 'L12', 0.35],
+  ] as const)(
+    '有赞草稿回填并保存其它设置 (%s, %s, %s)',
+    async (
+      buyLimit,
+      buyLimitLevel,
+      pointDiscountRate,
+      quantity,
+      tier,
+      rate,
+    ) => {
+      const api = await import('#/api/mall/product/youzan-import');
+      productFormTestState.route = {
+        name: 'ProductSpuAdd',
+        params: {},
+        query: { yzProduct: 'P', yzBatch: 'batch' },
+      };
+      vi.mocked(api.result).mockResolvedValueOnce(unassigned);
+      vi.mocked(api.getProductDraft).mockResolvedValueOnce({
+        form: {
+          name: '旧草稿',
+          groupIds: [99],
+          buyLimit,
+          buyLimitLevel,
+          pointDiscountRate,
+        },
+        sourceByProperties: {},
+        merchantId: null,
+        spuId: null,
+      });
+      const page = await openForm();
+      await vi.waitFor(() => expect(page.textContent).toContain('旧草稿'));
+      await formInstance.handleSubmit();
+      expect(
+        vi.mocked(api.saveProductDraft).mock.calls[0]?.[0].form,
+      ).not.toHaveProperty('groupIds');
+      expect(api.saveProductDraft).toHaveBeenCalledWith(
+        expect.objectContaining({
+          form: expect.objectContaining({
+            buyLimit: quantity,
+            buyLimitLevel: tier,
+            pointDiscountRate: rate,
+          }),
+        }),
+      );
+    },
+  );
+
   it('只在单件建为下架商品时加载商家和品牌，显式确认后创建', async () => {
     const api = await import('#/api/mall/product/youzan-import');
     const { getSimpleBrandList } = await import('#/api/mall/product/brand');

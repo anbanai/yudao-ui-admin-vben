@@ -2,6 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { getCategoryList } from '#/api/mall/product/category';
 
+vi.mock('#/api/member/level', () => ({
+  getSimpleLevelList: async () => [{ id: 91, level: 12, name: '品鉴会员' }],
+}));
+
 vi.mock('#/api/mall/product/brand', () => ({
   getSimpleBrandList: vi.fn(),
 }));
@@ -112,6 +116,22 @@ describe('商品基础信息表单', () => {
     ).toBeDefined();
   });
 
+  it('有赞导入时商品关键字和简介可选，商品名称仍必填', async () => {
+    const { useInfoFormSchema } = await import('./data');
+    const schema = useInfoFormSchema(undefined, { importMode: true });
+    for (const fieldName of ['keyword', 'introduction']) {
+      expect(schema.find((item) => item.fieldName === fieldName)).toMatchObject(
+        {
+          fieldName,
+          rules: undefined,
+        },
+      );
+    }
+    expect(schema.find((item) => item.fieldName === 'name')?.rules).toBe(
+      'required',
+    );
+  });
+
   it('主图和轮播图限制为 3MB 的 JPG、PNG、BMP', async () => {
     const { useInfoFormSchema } = await import('./data');
     const schema = useInfoFormSchema();
@@ -188,11 +208,13 @@ describe('商品其它设置表单', () => {
     expect(schema.find((item) => item.fieldName === 'buyLimit')).toMatchObject({
       component: 'InputNumber',
     });
-    expect(
-      schema.find((item) => item.fieldName === 'buyLimitLevel'),
-    ).toMatchObject({
-      component: 'Select',
-    });
+    const tier = schema.find((item) => item.fieldName === 'buyLimitLevel');
+    expect(tier?.component).toBe('ApiSelect');
+    const props = tier?.componentProps as { api: () => Promise<unknown> };
+    expect(await props.api()).toEqual([
+      { label: '全部', value: 'ALL' },
+      { label: '品鉴会员', value: 'L12' },
+    ]);
     expect(
       schema.find((item) => item.fieldName === 'pointDiscountRate'),
     ).toMatchObject({

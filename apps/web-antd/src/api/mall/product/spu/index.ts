@@ -24,7 +24,7 @@ export namespace MallSpuApi {
     isPreSale?: boolean; // 是否预售
     deliveryDays?: number; // 付款后发货天数
     buyLimit?: number; // 限购数量，0 表示不限购
-    buyLimitLevel?: 'ALL' | 'L0' | 'L1' | 'L2' | 'L3'; // 等级限购
+    buyLimitLevel?: 'ALL' | `L${number}`; // 等级限购
     pointDiscountRate?: number; // 积分抵扣比例，范围 0-1
     skus?: Sku[]; // sku数组
     description?: string; // 商品详情
