@@ -145,6 +145,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
               type: 'link',
               icon: ACTION_ICON.ADD,
               auth: ['product:category:create'],
+              ifShow: Number(row.parentId) === 0,
               onClick: handleAppend.bind(null, row),
             },
             {
