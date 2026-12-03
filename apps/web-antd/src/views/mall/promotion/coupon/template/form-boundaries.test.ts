@@ -6,6 +6,7 @@ import { createApp, defineComponent, h, nextTick } from 'vue';
 import { globalShareState } from '@vben/common-ui';
 import { PromotionProductScopeEnum } from '@vben/constants';
 
+import { Switch } from 'ant-design-vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -62,6 +63,7 @@ const Input = defineComponent({
 const originalComponents = globalShareState.getComponents();
 const originalRadio = COMPONENT_MAP.RadioGroup;
 const originalInput = COMPONENT_MAP.Input;
+const originalSwitch = COMPONENT_MAP.Switch;
 const originalRadioEvent = COMPONENT_BIND_EVENT_MAP.RadioGroup;
 const originalInputEvent = COMPONENT_BIND_EVENT_MAP.Input;
 
@@ -74,6 +76,7 @@ describe('coupon template real form boundaries', () => {
     globalShareState.setComponents(originalComponents);
     COMPONENT_MAP.RadioGroup = originalRadio as Component;
     COMPONENT_MAP.Input = originalInput as Component;
+    COMPONENT_MAP.Switch = originalSwitch as Component;
     COMPONENT_BIND_EVENT_MAP.RadioGroup = originalRadioEvent;
     COMPONENT_BIND_EVENT_MAP.Input = originalInputEvent;
     document.body.innerHTML = '';
@@ -132,6 +135,38 @@ describe('coupon template real form boundaries', () => {
     await Promise.resolve();
     await nextTick();
   }
+
+  it('saves the homepage newcomer switch for direct claims only', async () => {
+    globalShareState.setComponents({ RadioGroup, Switch });
+    await initSetupVbenForm();
+    const schema = useFormSchema().filter(({ fieldName }) =>
+      ['newcomerOnly', 'takeType'].includes(fieldName),
+    );
+    const [Form, formApi] = useVbenForm({ schema, showDefaultActions: false });
+    const host = document.createElement('div');
+    document.body.append(host);
+    const app = createApp({ render: () => h(Form) });
+    apps.push(app);
+    app.mount(host);
+    await formApi.setFieldValue('takeType', 1);
+    await nextTick();
+    const toggle = host.querySelector<HTMLButtonElement>('[role="switch"]');
+    expect(toggle).toBeTruthy();
+    expect(toggle!.getAttribute('aria-checked')).toBe('false');
+    toggle!.click();
+    await nextTick();
+    expect(processCouponSubmitData(await formApi.getValues())).toMatchObject({
+      takeType: 1,
+      newcomerOnly: true,
+    });
+
+    await formApi.setFieldValue('takeType', 3);
+    await nextTick();
+    expect(processCouponSubmitData(await formApi.getValues())).toMatchObject({
+      takeType: 3,
+      newcomerOnly: false,
+    });
+  });
 
   it('uses Ant RadioChangeEvent and updates real form visibility and payload', async () => {
     const { formApi, host } = await mountScopeForm();
@@ -279,6 +314,7 @@ describe('coupon template real form boundaries', () => {
       discountLimitPrice: 650,
       discountPercent: 85,
       discountPrice: 1234,
+      newcomerOnly: false,
       productCategoryIds: undefined,
       productScope: PromotionProductScopeEnum.SPU.scope,
       productScopeValues: [1, 2],

@@ -148,6 +148,9 @@ export function processCouponSubmitData(
 ): MallCouponTemplateApi.CouponTemplate {
   return {
     ...formValues,
+    newcomerOnly:
+      formValues.takeType === CouponTemplateTakeTypeEnum.USER.type &&
+      formValues.newcomerOnly === true,
     productScopeValues: getProductScopeValues(formValues),
     discountPrice: convertToInteger(formValues.discountPrice),
     discountPercent:
@@ -430,6 +433,21 @@ export function useFormSchema(
       },
       rules: 'required',
       defaultValue: CouponTemplateTakeTypeEnum.USER.type,
+    },
+    {
+      fieldName: 'newcomerOnly',
+      label: '首页新人券',
+      component: 'Switch',
+      defaultValue: false,
+      help: '开启后，首页新人券组件可选用此模板。包括领券中心在内的所有主动领取入口仅限新客领取。',
+      dependencies: {
+        triggerFields: ['takeType'],
+        resolve({ values }) {
+          return {
+            show: values.takeType === CouponTemplateTakeTypeEnum.USER.type,
+          };
+        },
+      },
     },
     {
       fieldName: 'totalCount',
