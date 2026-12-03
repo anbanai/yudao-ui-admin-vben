@@ -104,6 +104,10 @@ export const getMerchantSfConfig = (merchantId: number) =>
   requestClient.get<MerchantSfConfig>(
     `${baseUrl}/merchant-config/get?merchantId=${merchantId}`,
   );
+export const getMerchantSfSupportedPaperSpecs = () =>
+  requestClient.get<string[]>(
+    `${baseUrl}/merchant-config/supported-paper-specs`,
+  );
 export const getSfDelegateMerchants = () =>
   requestClient.get<Record<string, string>>(
     `${baseUrl}/merchant-config/delegates`,

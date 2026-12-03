@@ -11,6 +11,7 @@ vi.mock('@vben/common-ui', () => ({
 }));
 vi.mock('#/api/mall/trade/logistics/sf', () => ({
   enrollPrintDevice: vi.fn(),
+  getMerchantSfSupportedPaperSpecs: async () => ['SF_100_150'],
   getPrintDevices: async () => [
     {
       id: 1,

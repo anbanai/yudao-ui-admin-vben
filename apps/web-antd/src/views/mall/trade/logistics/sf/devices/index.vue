@@ -13,7 +13,7 @@ import { Alert, Button, message, Select, Space, Table } from 'ant-design-vue';
 import { getSimpleMerchantList } from '#/api/mall/product/merchant';
 import {
   enrollPrintDevice,
-  getMerchantSfConfig,
+  getMerchantSfSupportedPaperSpecs,
   getPrintDevices,
   testPrintDevice,
 } from '#/api/mall/trade/logistics/sf';
@@ -52,11 +52,11 @@ async function loadMerchantConfig(id?: number) {
   supportedPaperSpecs.value = [];
   paperSpec.value = undefined;
   if (!id) return;
-  const config = await getMerchantSfConfig(id);
+  const paperSpecs = await getMerchantSfSupportedPaperSpecs();
   if (id !== merchantId.value) return;
-  supportedPaperSpecs.value = config.supportedPaperSpecs ?? [];
+  supportedPaperSpecs.value = paperSpecs;
   paperSpec.value = SF_PAPER_SPEC_OPTIONS.find((spec) =>
-    config.supportedPaperSpecs?.includes(spec.value),
+    paperSpecs.includes(spec.value),
   )?.value;
 }
 function downloadConfig(configFile: string) {
