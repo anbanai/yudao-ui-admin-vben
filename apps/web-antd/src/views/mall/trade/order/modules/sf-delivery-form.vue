@@ -56,10 +56,23 @@ const subOrderOptions = computed(() =>
   shippableSubOrders(order.value)
     .filter((item) => item.id !== undefined)
     .map((item) => ({
-      label: `${item.merchantName || `商家 #${item.merchantId}`} · ${item.no || item.id}`,
+      label: `${item.merchantName || (item.merchantId ? `商家 #${item.merchantId}` : '商家信息缺失')} · ${item.no || item.id}`,
       value: item.id,
     })),
 );
+
+const unavailableReason = computed(() => {
+  if (!order.value?.id) return '订单信息不完整，请刷新订单后重试。';
+  if (!order.value.subOrders?.length)
+    return '此订单没有商家履约单，无法创建顺丰运单。';
+  if (subOrderOptions.value.length === 0)
+    return '没有可发货的履约单，请在订单详情核对发货和售后状态。';
+  if (!selectedSubOrder.value) return '请选择本次发货的商家履约单。';
+  if (!selectedSubOrder.value.merchantId)
+    return '所选履约单缺少商家信息，无法确定寄件商家。';
+  if (!shippingMerchantId.value) return '请选择寄件商家。';
+  return '';
+});
 
 const shippingOptions = computed(() => {
   const owner = selectedSubOrder.value;
@@ -112,8 +125,10 @@ function handleSubOrderChange(value: unknown) {
 const [Modal, modalApi] = useVbenModal({
   confirmText: '创建顺丰运单',
   async onConfirm() {
-    if (!order.value?.id || !subOrderId.value || !shippingMerchantId.value)
+    if (!order.value?.id || !subOrderId.value || !shippingMerchantId.value) {
+      message.warning(unavailableReason.value);
       return;
+    }
     modalApi.lock();
     try {
       result.value = await createSfWaybill({
@@ -158,7 +173,11 @@ const [Modal, modalApi] = useVbenModal({
 </script>
 
 <template>
-  <Modal title="顺丰打单发货" class="w-[560px]">
+  <Modal
+    title="顺丰打单发货"
+    class="w-[560px]"
+    :confirm-disabled="Boolean(unavailableReason)"
+  >
     <Descriptions v-if="order" :column="1" bordered size="small">
       <Descriptions.Item label="订单号">{{ order.no }}</Descriptions.Item>
       <Descriptions.Item label="收件人">
@@ -173,13 +192,20 @@ const [Modal, modalApi] = useVbenModal({
         <Form.Item label="商家履约单" required>
           <Select
             v-model:value="subOrderId"
+            :disabled="!subOrderOptions.length"
+            placeholder="请选择履约单"
             :options="subOrderOptions"
             @change="handleSubOrderChange"
           />
         </Form.Item>
-        <Form.Item label="寄件店铺" required>
+        <Form.Item
+          label="寄件商家"
+          extra="默认由履约商家寄件，委托其他商家代发时可切换。"
+        >
           <Select
             :value="shippingMerchantId"
+            :disabled="!shippingOptions.length"
+            placeholder="请先选择有效的履约单"
             :options="shippingOptions"
             show-search
             option-filter-prop="label"
@@ -187,21 +213,27 @@ const [Modal, modalApi] = useVbenModal({
           />
         </Form.Item>
       </div>
-      <div v-if="delegateError">代发店铺列表加载失败，请重新打开打单窗口。</div>
+      <div v-if="delegateError">代发商家列表加载失败，请重新打开打单窗口。</div>
       <div
         v-if="
           shippingMerchantId &&
           shippingMerchantId !== selectedSubOrder?.merchantId
         "
       >
-        运费计入所选店铺的月结卡，使用该店的发件地址和默认打印机。
+        运费计入寄件商家的月结卡，并使用该商家的发件地址和默认打印机。
       </div>
       <div v-if="merchantCardMessage" class="text-sm text-gray-500">
         商家月结卡：{{ merchantCardMessage }}
       </div>
     </Form>
     <Alert
-      v-if="!result"
+      v-if="unavailableReason"
+      type="warning"
+      show-icon
+      :message="unavailableReason"
+    />
+    <Alert
+      v-else-if="!result"
       type="info"
       show-icon
       message="设备回报打印成功后，系统会自动确认所选履约单发货。"

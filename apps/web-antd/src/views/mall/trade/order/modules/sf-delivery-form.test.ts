@@ -1,10 +1,12 @@
-import { createApp, defineComponent, nextTick } from 'vue';
+import { createApp, defineComponent, h, nextTick } from 'vue';
 
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import SfDeliveryForm from './sf-delivery-form.vue';
 
 const api = vi.hoisted(() => ({
+  close: vi.fn(),
+  getData: vi.fn(),
   createSfWaybill: vi.fn(),
   getMerchantSfConfig: vi.fn(),
   getSfDelegateMerchants: vi.fn(),
@@ -18,26 +20,24 @@ vi.mock('@vben/common-ui', () => ({
   useVbenModal: (options: typeof modal) => {
     modal = options;
     return [
-      defineComponent(
-        (_, { slots }) =>
+      defineComponent({
+        props: { confirmDisabled: Boolean },
+        setup:
+          (props, { slots }) =>
           () =>
-            slots.default?.(),
-      ),
+            h('div', [
+              slots.default?.(),
+              h('button', {
+                disabled: props.confirmDisabled,
+                onClick: options.onConfirm,
+              }),
+            ]),
+      }),
       {
+        close: api.close,
         lock: vi.fn(),
         unlock: vi.fn(),
-        getData: () => ({
-          id: 10,
-          subOrders: [
-            {
-              id: 12,
-              merchantId: 20,
-              refundStatus: 0,
-              status: 10,
-            },
-            { id: 13, merchantId: 21, refundStatus: 0, status: 10 },
-          ],
-        }),
+        getData: api.getData,
       },
     ];
   },
@@ -45,6 +45,18 @@ vi.mock('@vben/common-ui', () => ({
 
 beforeEach(() => {
   vi.resetAllMocks();
+  api.getData.mockReturnValue({
+    id: 10,
+    subOrders: [
+      {
+        id: 12,
+        merchantId: 20,
+        refundStatus: 0,
+        status: 10,
+      },
+      { id: 13, merchantId: 21, refundStatus: 0, status: 10 },
+    ],
+  });
   api.getSfDelegateMerchants.mockResolvedValue({});
 });
 
@@ -127,7 +139,7 @@ it('bills the selected delegate while keeping the original sub-order', async () 
     api.getSfDelegateMerchants.mockRejectedValueOnce(new Error('offline'));
     await modal.onOpenChange(true);
     await nextTick();
-    expect(host.textContent).toContain('代发店铺列表加载失败');
+    expect(host.textContent).toContain('代发商家列表加载失败');
     await modal.onConfirm();
     expect(api.createSfWaybill).toHaveBeenLastCalledWith({
       orderId: 10,
@@ -139,6 +151,46 @@ it('bills the selected delegate while keeping the original sub-order', async () 
     host.remove();
   }
 });
+
+it.each([
+  [[], '此订单没有商家履约单'],
+  [
+    [{ id: 12, merchantId: 20, status: 20, refundStatus: 0 }],
+    '没有可发货的履约单',
+  ],
+  [[{ id: 12, status: 10, refundStatus: 0 }], '所选履约单缺少商家信息'],
+] as const)(
+  'explains why shipping is unavailable for %j',
+  async (subOrders, reason) => {
+    api.getData.mockReturnValueOnce({ id: 10, subOrders });
+    const host = document.createElement('div');
+    const app = createApp(SfDeliveryForm);
+    app.mount(host);
+    try {
+      await modal.onOpenChange(true);
+      await nextTick();
+      expect(host.textContent).toContain(reason);
+      expect(host.querySelector('button')?.disabled).toBe(true);
+      await modal.onConfirm();
+      expect(api.createSfWaybill).not.toHaveBeenCalled();
+      await modal.onOpenChange(false);
+      await modal.onOpenChange(true);
+      await nextTick();
+      expect(host.querySelector('button')?.disabled).toBe(false);
+      expect(host.textContent).not.toContain(reason);
+      api.createSfWaybill.mockResolvedValueOnce({ printStatus: 'PENDING' });
+      host.querySelector('button')!.click();
+      await vi.waitFor(() => expect(api.close).toHaveBeenCalledOnce());
+      expect(api.createSfWaybill).toHaveBeenCalledExactlyOnceWith({
+        orderId: 10,
+        subOrderId: 12,
+        sfDelegateMerchantId: undefined,
+      });
+    } finally {
+      app.unmount();
+    }
+  },
+);
 
 async function selectOption(host: HTMLElement, index: number, label: string) {
   const selector = host.querySelectorAll('.ant-select-selector').item(index);
