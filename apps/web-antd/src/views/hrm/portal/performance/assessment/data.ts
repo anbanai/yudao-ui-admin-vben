@@ -274,10 +274,7 @@ export function useHandleFormSchema(
       fieldName: 'reviewStageIds',
       label: '退回评分节点',
       component: 'CheckboxGroup',
-      dependencies: {
-        triggerFields: [''],
-        show: () => mode === 'result-audit',
-      },
+      hide: mode !== 'result-audit',
       componentProps: { options: [] },
     },
     {
@@ -300,7 +297,7 @@ export function useAppealFormSchema(fileUpload: Component): VbenFormSchema[] {
     {
       fieldName: 'assessmentId',
       component: 'Input',
-      dependencies: { triggerFields: [''], show: () => false },
+      hide: true,
     },
     {
       fieldName: 'reviewStageIds',

@@ -18,7 +18,7 @@ export function useFormSchema(): VbenFormSchema[] {
     {
       fieldName: 'id',
       component: 'Input',
-      dependencies: { triggerFields: [''], show: () => false },
+      hide: true,
     },
     {
       fieldName: 'name',
@@ -44,7 +44,9 @@ export function useFormSchema(): VbenFormSchema[] {
       rules: z.boolean().default(true),
       dependencies: {
         triggerFields: ['type'],
-        disabled: (values) => values.type === HrmSalaryTaxType.NONE,
+        resolve: ({ values }) => ({
+          disabled: values.type === HrmSalaryTaxType.NONE,
+        }),
       },
     },
     {
@@ -55,11 +57,15 @@ export function useFormSchema(): VbenFormSchema[] {
       componentProps: { min: 0, precision: 2 },
       dependencies: {
         triggerFields: ['type'],
-        show: (values) => values.type !== HrmSalaryTaxType.NONE,
-        rules: (values) =>
-          values.type === HrmSalaryTaxType.NONE
-            ? z.number().optional()
-            : z.number().min(0, { message: '起征点不能小于 0' }),
+        resolve({ values }) {
+          const taxable = values.type !== HrmSalaryTaxType.NONE;
+          return {
+            show: taxable,
+            rules: taxable
+              ? z.number().min(0, { message: '起征点不能小于 0' })
+              : z.number().optional(),
+          };
+        },
       },
     },
     {
@@ -70,11 +76,13 @@ export function useFormSchema(): VbenFormSchema[] {
       componentProps: { max: 4, min: 0 },
       dependencies: {
         triggerFields: ['type'],
-        show: (values) => values.type !== HrmSalaryTaxType.NONE,
-        rules: (values) =>
-          values.type === HrmSalaryTaxType.NONE
-            ? z.number().optional()
-            : z.number().min(0).max(4),
+        resolve({ values }) {
+          const taxable = values.type !== HrmSalaryTaxType.NONE;
+          return {
+            show: taxable,
+            rules: taxable ? z.number().min(0).max(4) : z.number().optional(),
+          };
+        },
       },
     },
     {
@@ -84,11 +92,15 @@ export function useFormSchema(): VbenFormSchema[] {
       componentProps: { options: HrmSalaryTaxCycleTypeOptions },
       dependencies: {
         triggerFields: ['type'],
-        show: (values) => values.type === HrmSalaryTaxType.SALARY,
-        rules: (values) =>
-          values.type === HrmSalaryTaxType.SALARY
-            ? z.number().default(HrmSalaryTaxCycleType.JANUARY_TO_DECEMBER)
-            : z.number().optional(),
+        resolve({ values }) {
+          const salary = values.type === HrmSalaryTaxType.SALARY;
+          return {
+            show: salary,
+            rules: salary
+              ? z.number().default(HrmSalaryTaxCycleType.JANUARY_TO_DECEMBER)
+              : z.number().optional(),
+          };
+        },
       },
     },
   ];

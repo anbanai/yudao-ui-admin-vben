@@ -48,9 +48,9 @@ export function useLeaveFormSchema(): VbenFormSchema[] {
         valueFormat: 'x',
       },
       dependencies: {
-        triggerFields: ['startTime', 'endTime'],
-        rules(values) {
-          return z
+        triggerFields: ['startTime'],
+        resolve: ({ values }) => ({
+          rules: z
             .any()
             .refine(
               (value) => value !== null && value !== undefined && value !== '',
@@ -66,8 +66,8 @@ export function useLeaveFormSchema(): VbenFormSchema[] {
                 values.startTime === '' ||
                 dayjs(Number(value)).isAfter(dayjs(Number(values.startTime))),
               '结束时间必须晚于开始时间',
-            );
-        },
+            ),
+        }),
       },
     },
     {

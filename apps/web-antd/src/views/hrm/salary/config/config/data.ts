@@ -28,11 +28,8 @@ export function useFormSchema(initialized: boolean): VbenFormSchema[] {
       label: '薪资启用月份',
       component: 'DatePicker',
       componentProps: { picker: 'month', valueFormat: 'YYYY-MM' },
-      dependencies: {
-        triggerFields: [''],
-        show: () => !initialized,
-        rules: () => (initialized ? z.string().optional() : z.string()),
-      },
+      hide: initialized,
+      rules: initialized ? z.string().optional() : z.string(),
     },
     {
       fieldName: 'socialSecurityMonthType',

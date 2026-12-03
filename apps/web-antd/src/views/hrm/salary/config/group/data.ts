@@ -18,7 +18,7 @@ export function useFormSchema(): VbenFormSchema[] {
     {
       fieldName: 'id',
       component: 'Input',
-      dependencies: { triggerFields: [''], show: () => false },
+      hide: true,
     },
     {
       fieldName: 'name',
@@ -57,8 +57,8 @@ export function useFormSchema(): VbenFormSchema[] {
       },
       dependencies: {
         triggerFields: ['deptIds'],
-        rules: (values) =>
-          z
+        resolve: ({ values }) => ({
+          rules: z
             .array(z.number())
             .optional()
             .refine(
@@ -66,6 +66,7 @@ export function useFormSchema(): VbenFormSchema[] {
                 !!values.deptIds?.length || !!employeeIds?.length,
               { message: '适用部门和适用员工不能同时为空' },
             ),
+        }),
       },
     },
   ];
