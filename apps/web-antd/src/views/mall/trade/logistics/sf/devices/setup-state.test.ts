@@ -15,43 +15,29 @@ describe('getDeviceSetupState', () => {
     );
     expect(
       getDeviceSetupState([
-        {
-          lastPollTime: '2026-09-03T01:00:00',
-          pending: false,
-          printerName: undefined,
-          status: 0,
-        },
-      ]).key,
-    ).toBe('printer-required');
-    expect(
-      getDeviceSetupState([
-        { pending: false, printerName: 'Deli GS050DY', status: 0 },
+        { lastPollTime: '2026-09-03T01:00:00', pending: false, status: 0 },
       ]).key,
     ).toBe('ready');
   });
 
   it('ignores disabled devices when calculating readiness', () => {
-    expect(
-      getDeviceSetupState([
-        { pending: false, printerName: 'Deli GS050DY', status: 1 },
-      ]).key,
-    ).toBe('not-configured');
+    expect(getDeviceSetupState([{ pending: false, status: 1 }]).key).toBe(
+      'not-configured',
+    );
   });
 
-  it('only routes orders to connected devices with a selected printer', () => {
+  it('routes orders to connected workstations without requiring a saved printer', () => {
     expect(isReadyPrintDevice({ pending: true, status: 0 })).toBe(false);
-    expect(isReadyPrintDevice({ pending: false, status: 0 })).toBe(false);
+    expect(isReadyPrintDevice({ pending: false, status: 0 })).toBe(true);
     expect(
       isReadyPrintDevice({
         pending: false,
-        printerName: 'Deli GS050DY',
         status: 0,
       }),
     ).toBe(true);
     expect(
       isReadyPrintDevice({
         pending: false,
-        printerName: 'Deli GS050DY',
         status: 1,
       }),
     ).toBe(false);
@@ -79,7 +65,6 @@ describe('getDeviceSetupState', () => {
         id: 2,
         defaultFlag: false,
         pending: false,
-        printerName: 'Deli GS050DY',
         status: 0,
       },
     ];

@@ -7,7 +7,6 @@ type SetupDevice = {
   id?: number;
   lastPollTime?: number | string;
   pending?: boolean;
-  printerName?: string;
   status: number;
 };
 
@@ -25,7 +24,7 @@ export function getDeviceConnectionState(
 
 export type DeviceSetupState = {
   description: string;
-  key: 'not-configured' | 'printer-required' | 'ready' | 'waiting-connection';
+  key: 'not-configured' | 'ready' | 'waiting-connection';
   title: string;
   type: 'info' | 'success' | 'warning';
 };
@@ -33,14 +32,13 @@ export type DeviceSetupState = {
 export function getDeviceSetupState(devices: SetupDevice[]): DeviceSetupState {
   const enabled = devices.filter(
     (device) =>
-      device.status === 0 &&
-      (device.pending || !!device.lastPollTime || !!device.printerName?.trim()),
+      device.status === 0 && (device.pending || !!device.lastPollTime),
   );
   if (enabled.length === 0) {
     return {
-      description: '下载配置文件并导入 PrintBridge。',
+      description: '下载配置文件并在工作站导入 PrintBridge。',
       key: 'not-configured',
-      title: '尚未配置打印设备',
+      title: '尚未配置打印工作站',
       type: 'info',
     };
   }
@@ -48,30 +46,20 @@ export function getDeviceSetupState(devices: SetupDevice[]): DeviceSetupState {
     return {
       description: '导入配置后保持 PrintBridge 运行，设备会自动连接。',
       key: 'waiting-connection',
-      title: '等待 PrintBridge 首次连接',
-      type: 'warning',
-    };
-  }
-  if (
-    enabled.some((device) => !device.pending && !device.printerName?.trim())
-  ) {
-    return {
-      description: '填写工作站上的打印机名称，或在该工作站检测打印机后绑定。',
-      key: 'printer-required',
-      title: '设备已连接，尚未选择打印机',
+      title: '等待工作站首次连接',
       type: 'warning',
     };
   }
   return {
-    description: '正式面单将发送到已绑定的打印机。',
+    description: '打印任务将使用 PrintBridge 当前配置的默认打印机。',
     key: 'ready',
-    title: '打印设备已就绪',
+    title: '打印工作站已就绪',
     type: 'success',
   };
 }
 
 export function isReadyPrintDevice(device: SetupDevice) {
-  return device.status === 0 && !device.pending && !!device.printerName?.trim();
+  return device.status === 0 && !device.pending;
 }
 
 export function selectReadyPrintDeviceId(

@@ -110,7 +110,7 @@ const [Modal, modalApi] = useVbenModal({
       v-if="results.length === 0"
       status="info"
       title="确认后将为所有选中订单自动取号并加入打印队列"
-      sub-title="每个履约子单使用所属商家的寄件设置和默认打印设备，打印成功后自动确认发货。"
+      sub-title="每个履约子单使用所属商家的寄件设置和 PrintBridge 当前配置的默认打印机，打印成功后自动确认发货。"
     />
     <template v-else>
       <div class="mb-3 flex flex-wrap items-center gap-2">

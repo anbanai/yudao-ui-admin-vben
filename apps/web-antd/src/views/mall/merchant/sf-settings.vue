@@ -196,7 +196,7 @@ onMounted(load);
             <Divider />
             <Form.Item label="平台代发">
               <Checkbox v-model:checked="form.delegateEnabled">
-                允许平台使用本店月结卡、发件地址和默认打印机，为其他店铺发货
+                允许平台使用本店月结卡和发件地址，为其他店铺发货
               </Checkbox>
             </Form.Item>
             <h3 class="mb-4 text-base font-medium">发件信息</h3>
@@ -259,7 +259,7 @@ onMounted(load);
             </div>
           </Form>
         </Tabs.TabPane>
-        <Tabs.TabPane key="devices" tab="打印设备">
+        <Tabs.TabPane key="devices" tab="打印工作站">
           <SfDevices
             v-if="tab === 'devices'"
             :supported-paper-specs="config.supportedPaperSpecs"

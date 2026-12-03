@@ -220,7 +220,8 @@ const [Modal, modalApi] = useVbenModal({
           shippingMerchantId !== selectedSubOrder?.merchantId
         "
       >
-        运费计入寄件商家的月结卡，并使用该商家的发件地址和默认打印机。
+        运费计入寄件商家的月结卡，并使用该商家的发件地址和 PrintBridge
+        当前配置的默认打印机。
       </div>
       <div v-if="merchantCardMessage" class="text-sm text-gray-500">
         商家月结卡：{{ merchantCardMessage }}

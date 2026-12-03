@@ -1,20 +1,16 @@
 <script lang="ts" setup>
-import type { PrintBridgeClient as PrintBridgeClientType } from 'print-bridge-sdk';
-
 import type { SfPaperSpecValue } from '../../trade/logistics/sf/paper-spec';
 
 import type { MallSfLogisticsApi } from '#/api/mall/trade/logistics/sf';
 
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 import { IconifyIcon } from '@vben/icons';
 import { formatDateTime } from '@vben/utils';
 
 import {
   Alert,
-  AutoComplete,
   Button,
-  Checkbox,
   Descriptions,
   Divider,
   message,
@@ -26,7 +22,6 @@ import {
 import {
   enrollMerchantPrintDevice,
   getMerchantPrintDevices,
-  saveMerchantPrintDevice,
   testMerchantPrintDevice,
 } from '#/api/merchant/workbench';
 
@@ -40,34 +35,23 @@ import {
   SF_PAPER_SPEC_OPTIONS,
 } from '../../trade/logistics/sf/paper-spec';
 
-type LocalPrinter = { isDefault?: boolean; name: string };
-
 const props = defineProps<{ supportedPaperSpecs: string[] }>();
 const devices = ref<MallSfLogisticsApi.Device[]>([]);
 const enrolling = ref(false);
 const loading = ref(false);
-const detecting = ref(false);
-const localPrinters = ref<LocalPrinter[]>([]);
-const selectedPrinter = ref<string>();
 const selectedDeviceId = ref<number>();
-const onSelectedWorkstation = ref(false);
 const diagnosticPaperSpec = ref<SfPaperSpecValue | undefined>(
   SF_PAPER_SPEC_OPTIONS.find((spec) =>
     props.supportedPaperSpecs.includes(spec.value),
   )?.value,
 );
 const diagnosticStatus = ref('');
-const bindingPrinter = ref(false);
 const testing = ref(false);
-let client: PrintBridgeClientType | undefined;
 let refreshTimer: ReturnType<typeof setInterval> | undefined;
-let workstationVersion = 0;
 
 const managedDevices = computed(() =>
   devices.value.filter(
-    (device) =>
-      device.status === 0 &&
-      (device.pending || device.lastPollTime || device.printerName),
+    (device) => device.status === 0 && (device.pending || device.lastPollTime),
   ),
 );
 const setupState = computed(() => getDeviceSetupState(managedDevices.value));
@@ -85,12 +69,6 @@ const boundDevices = computed(() =>
 const selectedDevice = computed(() =>
   boundDevices.value.find((device) => device.id === selectedDeviceId.value),
 );
-const canDetectLocal = computed(
-  () =>
-    selectedDevice.value &&
-    (boundDevices.value.length === 1 || onSelectedWorkstation.value),
-);
-
 const selectedDeviceOnline = computed(
   () =>
     selectedDevice.value &&
@@ -108,18 +86,6 @@ function selectCurrentDevice() {
     boundDevices.value.find((device) => device.defaultFlag)?.id ??
     boundDevices.value[0]?.id;
 }
-
-watch(
-  selectedDeviceId,
-  () => {
-    workstationVersion++;
-    onSelectedWorkstation.value = false;
-    selectedPrinter.value = selectedDevice.value?.printerName;
-    localPrinters.value = [];
-    diagnosticStatus.value = '';
-  },
-  { flush: 'sync' },
-);
 
 async function load(silent = false) {
   if (!silent) loading.value = true;
@@ -158,99 +124,10 @@ async function enroll() {
   }
 }
 
-async function bindPrinter(printerName: unknown) {
-  if (
-    bindingPrinter.value ||
-    !selectedDevice.value?.id ||
-    typeof printerName !== 'string' ||
-    !printerName
-  ) {
-    return;
-  }
-  bindingPrinter.value = true;
-  try {
-    await saveMerchantPrintDevice({
-      id: selectedDevice.value.id,
-      defaultFlag: selectedDevice.value.defaultFlag,
-      status: selectedDevice.value.status,
-      printerName,
-    });
-    message.success('打印机已绑定');
-    await load();
-  } finally {
-    bindingPrinter.value = false;
-  }
-}
-
-async function setDefaultDevice() {
-  const device = selectedDevice.value;
-  if (!device?.id || !device.printerName || bindingPrinter.value) return;
-  bindingPrinter.value = true;
-  try {
-    await saveMerchantPrintDevice({
-      id: device.id,
-      defaultFlag: true,
-      printerName: device.printerName,
-      status: device.status,
-    });
-    await load();
-    message.success('已设为本店默认打印设备');
-  } finally {
-    bindingPrinter.value = false;
-  }
-}
-
-async function detectLocal() {
-  if (detecting.value || !canDetectLocal.value) return;
-  const version = workstationVersion;
-  const printerBeforeDetection = selectedPrinter.value;
-  detecting.value = true;
-  diagnosticStatus.value = '';
-  try {
-    const { PrintBridgeClient } = await import('print-bridge-sdk');
-    if (version !== workstationVersion || !canDetectLocal.value) return;
-    client = new PrintBridgeClient({
-      ip: '127.0.0.1',
-      port: 17_890,
-      connectTimeoutMs: 3000,
-      requestTimeoutMs: 5000,
-    });
-    await client.connect();
-    await client.ping();
-    const printers = await client.getPrintersList();
-    if (version !== workstationVersion || !canDetectLocal.value) return;
-    localPrinters.value = printers;
-    if (printers.length === 0) {
-      message.error('本机未检测到打印机');
-      return;
-    }
-    if (selectedPrinter.value !== printerBeforeDetection) return;
-    const savedPrinter = selectedDevice.value?.printerName;
-    selectedPrinter.value =
-      printers.find((item) => item.name === savedPrinter)?.name ??
-      printers.find((item) => item.isDefault)?.name ??
-      printers[0]?.name;
-  } catch {
-    if (version === workstationVersion && canDetectLocal.value) {
-      localPrinters.value = [];
-      message.error('未连接到 PrintBridge，请确认软件已启动');
-    }
-  } finally {
-    client?.disconnect();
-    client = undefined;
-    detecting.value = false;
-  }
-}
-
 async function testPrint() {
   const device = selectedDevice.value;
   const paper = diagnosticPaperSpec.value;
-  if (
-    !device?.id ||
-    !device.printerName ||
-    !paper ||
-    !props.supportedPaperSpecs.includes(paper)
-  )
+  if (!device?.id || !paper || !props.supportedPaperSpecs.includes(paper))
     return;
   testing.value = true;
   diagnosticStatus.value = '';
@@ -265,11 +142,7 @@ async function testPrint() {
   } catch (error) {
     const detail = error instanceof Error ? error.message : '打印失败';
     diagnosticStatus.value = detail;
-    message.error(
-      detail.includes('printer not configured')
-        ? '打印机尚未绑定，请重新检测'
-        : detail,
-    );
+    message.error(detail);
   } finally {
     testing.value = false;
   }
@@ -283,8 +156,6 @@ onMounted(() => {
   );
 });
 onBeforeUnmount(() => {
-  workstationVersion++;
-  client?.disconnect();
   if (refreshTimer) clearInterval(refreshTimer);
 });
 </script>
@@ -325,18 +196,6 @@ onBeforeUnmount(() => {
               : '下载 PrintBridge 配置'
         }}
       </Button>
-      <Button
-        v-if="boundDevices.length > 0"
-        type="primary"
-        :loading="detecting"
-        :disabled="!canDetectLocal"
-        @click="detectLocal"
-      >
-        <template #icon>
-          <IconifyIcon icon="lucide:scan-line" />
-        </template>
-        检测本机打印机
-      </Button>
       <Button :loading="loading" @click="load()">
         <template #icon>
           <IconifyIcon icon="lucide:refresh-cw" />
@@ -351,7 +210,7 @@ onBeforeUnmount(() => {
 
       <section class="max-w-5xl">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h3 class="m-0 text-base font-medium">当前工作站</h3>
+          <h3 class="m-0 text-base font-medium">打印工作站</h3>
           <Select
             v-if="boundDevices.length > 1"
             v-model:value="selectedDeviceId"
@@ -367,26 +226,12 @@ onBeforeUnmount(() => {
           />
         </div>
 
-        <Checkbox
-          v-if="boundDevices.length > 1"
-          v-model:checked="onSelectedWorkstation"
-          class="mb-4"
-        >
-          当前浏览器正在 {{ selectedDevice.deviceName }} 上运行
-        </Checkbox>
-
         <Descriptions bordered size="small" :column="{ xs: 1, sm: 2 }">
-          <Descriptions.Item label="本店默认设备">
-            <Tag v-if="selectedDevice.defaultFlag" color="green">默认</Tag>
-            <Button
-              v-else
-              type="link"
-              :disabled="!selectedDevice.printerName"
-              :loading="bindingPrinter"
-              @click="setDefaultDevice"
-            >
-              设为默认
-            </Button>
+          <Descriptions.Item label="派发工作站">
+            <Tag v-if="selectedDevice.defaultFlag" color="green">
+              默认工作站
+            </Tag>
+            <span v-else>可用工作站</span>
           </Descriptions.Item>
           <Descriptions.Item label="设备">
             {{ selectedDevice.deviceName }}
@@ -400,7 +245,7 @@ onBeforeUnmount(() => {
             </Tag>
           </Descriptions.Item>
           <Descriptions.Item label="打印机">
-            {{ selectedDevice.printerName || '待检测' }}
+            使用 PrintBridge 当前配置的默认打印机
           </Descriptions.Item>
           <Descriptions.Item label="最近连接">
             {{ formatDateTime(selectedDevice.lastPollTime) || '暂无连接记录' }}
@@ -411,26 +256,7 @@ onBeforeUnmount(() => {
       <Divider />
 
       <section class="max-w-5xl">
-        <h3 class="mb-4 text-base font-medium">打印校准</h3>
-        <div class="mb-4 flex flex-wrap items-center gap-3">
-          <AutoComplete
-            v-model:value="selectedPrinter"
-            class="w-72"
-            placeholder="输入所选工作站的打印机名称，或在本机检测"
-            :maxlength="128"
-            :options="localPrinters.map((printer) => ({ value: printer.name }))"
-          />
-          <Button
-            :disabled="
-              !selectedPrinter?.trim() ||
-              selectedPrinter === selectedDevice.printerName
-            "
-            :loading="bindingPrinter"
-            @click="bindPrinter(selectedPrinter?.trim())"
-          >
-            绑定打印机
-          </Button>
-        </div>
+        <h3 class="mb-4 text-base font-medium">测试打印</h3>
         <div class="flex flex-wrap items-center gap-3">
           <Select
             v-model:value="diagnosticPaperSpec"
@@ -443,7 +269,6 @@ onBeforeUnmount(() => {
           />
           <Button
             :disabled="
-              !selectedDevice.printerName ||
               !diagnosticPaperSpec ||
               !supportedPaperSpecs.includes(diagnosticPaperSpec)
             "

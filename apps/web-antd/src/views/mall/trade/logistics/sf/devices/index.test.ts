@@ -28,6 +28,7 @@ it('distinguishes same-name workstations and formats each last connection', asyn
   app.mount(host);
   try {
     await vi.waitFor(() => expect(host.textContent).toContain('Rick'));
+    expect(host.textContent).toContain('PrintBridge 当前配置的默认打印机');
     const rows = [...host.querySelectorAll('tbody tr')].map(
       (row) => row.textContent,
     );

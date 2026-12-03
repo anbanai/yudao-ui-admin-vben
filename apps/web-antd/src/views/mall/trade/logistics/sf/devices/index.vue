@@ -16,7 +16,7 @@ const columns = [
   { title: '商家编号', key: 'merchant' },
   { title: '设备名称', dataIndex: 'deviceName' },
   { title: '设备 ID', dataIndex: 'deviceCode' },
-  { title: '打印机', dataIndex: 'printerName' },
+  { title: '打印机选择', key: 'printer' },
   { title: '状态', key: 'status' },
   { title: '最近连接', dataIndex: 'lastPollTime' },
 ];
@@ -47,6 +47,9 @@ onMounted(load);
         </template>
         <template v-else-if="column.dataIndex === 'lastPollTime'">
           {{ formatDateTime(record.lastPollTime) || '暂无连接记录' }}
+        </template>
+        <template v-else-if="column.key === 'printer'">
+          PrintBridge 当前配置的默认打印机
         </template>
         <template v-else-if="column.key === 'status'">
           {{
