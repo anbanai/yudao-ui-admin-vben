@@ -98,6 +98,7 @@ export interface MerchantSfConfig {
   merchantId?: number;
   configured: boolean;
   monthlyCardMasked?: string;
+  supportedPaperSpecs?: string[];
 }
 export const getMerchantSfConfig = (merchantId: number) =>
   requestClient.get<MerchantSfConfig>(
@@ -109,6 +110,19 @@ export const getSfDelegateMerchants = () =>
   );
 export const getPrintDevices = () =>
   requestClient.get<MallSfLogisticsApi.Device[]>(`${baseUrl}/devices`);
+export const enrollPrintDevice = (merchantId: number) =>
+  requestClient.post<MallSfLogisticsApi.Device>(
+    `${baseUrl}/devices/enroll?merchantId=${merchantId}`,
+  );
+export const testPrintDevice = (
+  merchantId: number,
+  deviceId: number,
+  data: { paperHeightMm: number; paperWidthMm: number },
+) =>
+  requestClient.post<MallSfLogisticsApi.PrintTask>(
+    `${baseUrl}/devices/${deviceId}/test-print?merchantId=${merchantId}`,
+    data,
+  );
 export const createSfWaybill = (data: {
   orderId: number;
   sfDelegateMerchantId?: number;

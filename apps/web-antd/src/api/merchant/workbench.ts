@@ -288,40 +288,6 @@ export function updateMerchantSfConfig(
   return merchantRequestClient.put(`${sfBase}-config`, data);
 }
 
-export function getMerchantPrintDevices() {
-  return merchantRequestClient.get<MallSfLogisticsApi.Device[]>(
-    `${sfBase}/devices`,
-  );
-}
-
-export function enrollMerchantPrintDevice() {
-  return merchantRequestClient.post<MallSfLogisticsApi.Device>(
-    `${sfBase}/devices/enroll`,
-  );
-}
-
-export function saveMerchantPrintDevice(
-  data: Pick<
-    MallSfLogisticsApi.Device,
-    'defaultFlag' | 'id' | 'printerName' | 'status'
-  >,
-) {
-  return merchantRequestClient.post<MallSfLogisticsApi.Device>(
-    `${sfBase}/devices`,
-    data,
-  );
-}
-
-export function testMerchantPrintDevice(
-  deviceId: number,
-  paper: { paperHeightMm: number; paperWidthMm: number },
-) {
-  return merchantRequestClient.post<MallSfLogisticsApi.PrintTask>(
-    `${sfBase}/devices/${deviceId}/test-print`,
-    paper,
-  );
-}
-
 export function createMerchantSfWaybill(data: { subOrderId: number }) {
   return merchantRequestClient.post<MallSfLogisticsApi.Waybill>(
     `${sfBase}/waybill/create`,

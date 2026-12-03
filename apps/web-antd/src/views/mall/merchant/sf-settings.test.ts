@@ -21,10 +21,6 @@ vi.mock('#/api/merchant/workbench', () => ({
   updateMerchantSfConfig: vi.fn(),
 }));
 
-vi.mock('./modules/sf-devices.vue', () => ({
-  default: { render: () => null },
-}));
-
 let app: ReturnType<typeof createApp>;
 let host: HTMLDivElement;
 
@@ -70,4 +66,14 @@ it('marks saved paper unavailable when the platform no longer supports it', asyn
 
   expect(host.textContent).toContain('顺丰发货设置尚未完成');
   expect(host.textContent).toContain('100×150 mm（已停用）');
+});
+
+it('keeps workstation registration in platform settings', async () => {
+  await mountSettings({
+    configured: true,
+    supportedPaperSpecs: ['76x130'],
+  });
+
+  expect(host.textContent).not.toContain('打印工作站');
+  expect(host.textContent).toContain('顺丰月结卡号');
 });
