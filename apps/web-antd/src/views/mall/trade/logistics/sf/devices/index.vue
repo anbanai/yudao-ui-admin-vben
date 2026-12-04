@@ -41,7 +41,7 @@ const paperSpec = ref<SfPaperSpecValue>();
 const testingDeviceId = ref<number>();
 let fetchingDevices = false;
 const columns = [
-  { title: '商家编号', key: 'merchant' },
+  { title: '商家名称', key: 'merchant' },
   { title: '设备名称', dataIndex: 'deviceName' },
   { title: '设备 ID', dataIndex: 'deviceCode' },
   { title: '打印机选择', key: 'printer' },
@@ -62,6 +62,11 @@ async function load() {
 }
 async function loadMerchants() {
   merchants.value = await getSimpleMerchantList();
+}
+function getMerchantName(id?: number | null) {
+  if (id === undefined || id === null) return '未关联商家';
+  const merchant = merchants.value.find((item) => item.id === id);
+  return merchant?.storeName || merchant?.name || `商家 ${id}`;
 }
 async function loadMerchantConfig(id?: number) {
   supportedPaperSpecs.value = [];
@@ -180,7 +185,7 @@ onMounted(() => {
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'merchant'">
-          {{ record.merchantId ?? '未关联商家' }}
+          {{ getMerchantName(record.merchantId) }}
         </template>
         <template v-else-if="column.dataIndex === 'lastPollTime'">
           {{ formatDateTime(record.lastPollTime) || '暂无连接记录' }}
