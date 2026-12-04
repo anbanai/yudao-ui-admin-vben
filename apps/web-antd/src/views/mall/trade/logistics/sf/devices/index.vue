@@ -8,7 +8,16 @@ import { onMounted, ref, watch } from 'vue';
 import { Page } from '@vben/common-ui';
 import { formatDateTime } from '@vben/utils';
 
-import { Alert, Button, message, Select, Space, Table } from 'ant-design-vue';
+import { useNow } from '@vueuse/core';
+import {
+  Alert,
+  Button,
+  message,
+  Select,
+  Space,
+  Table,
+  Tag,
+} from 'ant-design-vue';
 
 import { getSimpleMerchantList } from '#/api/mall/product/merchant';
 import {
@@ -19,15 +28,18 @@ import {
 } from '#/api/mall/trade/logistics/sf';
 
 import { getSfPaperSpec, SF_PAPER_SPEC_OPTIONS } from '../paper-spec';
+import { getDeviceConnectionState } from './setup-state';
 
 const loading = ref(false);
 const devices = ref<MallSfLogisticsApi.Device[]>([]);
+const now = useNow();
 const merchants = ref<{ id: number; name: string; storeName?: string }[]>([]);
 const merchantId = ref<number>();
 const enrolling = ref(false);
 const supportedPaperSpecs = ref<string[]>([]);
 const paperSpec = ref<SfPaperSpecValue>();
 const testingDeviceId = ref<number>();
+let fetchingDevices = false;
 const columns = [
   { title: '商家编号', key: 'merchant' },
   { title: '设备名称', dataIndex: 'deviceName' },
@@ -38,10 +50,13 @@ const columns = [
   { title: '操作', key: 'action' },
 ];
 async function load() {
+  if (fetchingDevices) return;
+  fetchingDevices = true;
   loading.value = true;
   try {
     devices.value = await getPrintDevices();
   } finally {
+    fetchingDevices = false;
     loading.value = false;
   }
 }
@@ -120,7 +135,7 @@ onMounted(() => {
       <Select
         v-model:value="merchantId"
         class="w-72"
-        placeholder="选择寄件商家"
+        placeholder="绑定寄件商家"
         :options="
           merchants.map((merchant) => ({
             label: merchant.storeName || merchant.name,
@@ -134,7 +149,7 @@ onMounted(() => {
         :disabled="!merchantId"
         @click="enroll"
       >
-        下载并注册工作站
+        平台下载配置并注册工作站
       </Button>
       <Select
         v-model:value="paperSpec"
@@ -147,14 +162,14 @@ onMounted(() => {
           )
         "
       />
-      <Button :loading="loading" @click="load">刷新</Button>
+      <Button :loading="loading" @click="load()">刷新</Button>
     </Space>
     <Alert
       class="mb-4"
       type="info"
       show-icon
-      message="工作站由平台统一注册"
-      description="选择寄件商家后下载配置文件，在对应电脑的 PrintBridge 中导入。打印任务会使用工作站当前系统默认打印机，换机时重新注册即可。"
+      message="工作站由平台统一管理"
+      description="平台管理员在此下载并注册工作站配置。注册时绑定寄件商家，系统才能将该商家的顺丰运单发送到对应工作站；无需进入商家工作台操作。下载后在对应电脑的 PrintBridge 中导入，打印任务使用该电脑当前的系统默认打印机。"
     />
     <Table
       row-key="id"
@@ -174,9 +189,15 @@ onMounted(() => {
           PrintBridge 当前配置的默认打印机
         </template>
         <template v-else-if="column.key === 'status'">
-          {{
-            record.status === 0 ? (record.pending ? '待连接' : '启用') : '停用'
-          }}
+          <Tag v-if="record.status !== 0">停用</Tag>
+          <template
+            v-else-if="
+              getDeviceConnectionState(record, now.getTime()) === 'online'
+            "
+          >
+            <Tag color="success">在线</Tag>
+          </template>
+          <Tag v-else color="error">离线</Tag>
         </template>
         <template v-else-if="column.key === 'action'">
           <Button

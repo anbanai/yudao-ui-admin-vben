@@ -1,11 +1,30 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  getDeviceConnectionState,
   getDeviceSetupState,
   isEnrollmentExpired,
   isReadyPrintDevice,
   selectReadyPrintDeviceId,
 } from './setup-state';
+
+describe('getDeviceConnectionState', () => {
+  it('treats a heartbeat within 60 seconds as online', () => {
+    expect(getDeviceConnectionState({ lastPollTime: 40_000 }, 100_000)).toBe(
+      'online',
+    );
+  });
+
+  it('treats a missing, stale, or future heartbeat as offline or unconnected', () => {
+    expect(getDeviceConnectionState({}, 100_000)).toBe('unconnected');
+    expect(getDeviceConnectionState({ lastPollTime: 39_999 }, 100_000)).toBe(
+      'offline',
+    );
+    expect(getDeviceConnectionState({ lastPollTime: 100_001 }, 100_000)).toBe(
+      'offline',
+    );
+  });
+});
 
 describe('getDeviceSetupState', () => {
   it('guides the user through enrollment without exposing protocol fields', () => {
