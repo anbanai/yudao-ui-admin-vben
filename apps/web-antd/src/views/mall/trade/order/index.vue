@@ -5,7 +5,7 @@ import type { MallOrderApi } from '#/api/mall/trade/order';
 import { onActivated, onDeactivated, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
-import { DocAlert, Page, SummaryCard, useVbenModal } from '@vben/common-ui';
+import { DocAlert, Page, useVbenModal } from '@vben/common-ui';
 import {
   DeliveryTypeEnum,
   DICT_TYPE,
@@ -13,15 +13,10 @@ import {
 } from '@vben/constants';
 import { downloadFileFromBlobPart, fenToYuan } from '@vben/utils';
 
-import { Card, Image, List, message, Tag } from 'ant-design-vue';
+import { Image, List, message, Tag } from 'ant-design-vue';
 
 import { ACTION_ICON, TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
-import {
-  exportOrder,
-  getOrder,
-  getOrderPage,
-  getOrderSummary,
-} from '#/api/mall/trade/order';
+import { exportOrder, getOrder, getOrderPage } from '#/api/mall/trade/order';
 import { DictTag } from '#/components/dict-tag';
 import { $t } from '#/locales';
 
@@ -57,8 +52,6 @@ const [SfBatchDeliveryFormModal, sfBatchDeliveryFormModalApi] = useVbenModal({
 });
 
 const selectedOrders = ref<MallOrderApi.Order[]>([]);
-const summary = ref<MallOrderApi.OrderSummaryRespVO>();
-let summaryRequestId = 0;
 
 /** 刷新表格 */
 function handleRefresh() {
@@ -127,22 +120,11 @@ const [Grid, gridApi] = useVbenVxeGrid({
           selectedOrders.value = [];
           await gridApi.grid?.clearCheckboxRow();
           const query = { ...formValues };
-          const requestId = ++summaryRequestId;
-          const pageResult = await getOrderPage({
+          return getOrderPage({
             pageNo: page.currentPage,
             pageSize: page.pageSize,
             ...query,
           });
-          void getOrderSummary(query)
-            .then((result) => {
-              if (requestId === summaryRequestId) {
-                summary.value = result;
-              }
-            })
-            .catch((error) => {
-              console.error('Failed to load order summary:', error);
-            });
-          return pageResult;
         },
       },
     },
@@ -189,44 +171,6 @@ onActivated(() => {
     <SfDeliveryFormModal @success="handleRefresh" />
     <SfBatchDeliveryFormModal @success="handleRefresh" />
     <RemarkFormModal @success="handleRefresh" />
-    <Card class="mb-2">
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <SummaryCard
-          class="min-w-0"
-          title="订单数量"
-          icon="icon-park-outline:transaction-order"
-          icon-color="bg-blue-100"
-          icon-bg-color="text-blue-500"
-          :value="summary?.orderCount || 0"
-        />
-        <SummaryCard
-          class="min-w-0"
-          title="商品销量"
-          icon="lucide:shopping-cart"
-          icon-color="bg-green-100"
-          icon-bg-color="text-green-500"
-          :value="summary?.productCount || 0"
-        />
-        <SummaryCard
-          class="min-w-0"
-          title="订单金额"
-          icon="streamline:money-cash-file-dollar-common-money-currency-cash-file"
-          icon-color="bg-purple-100"
-          icon-bg-color="text-purple-500"
-          prefix="￥"
-          :decimals="2"
-          :value="Number(fenToYuan(summary?.orderPayPrice || 0))"
-        />
-        <SummaryCard
-          class="min-w-0"
-          title="退款单数"
-          icon="heroicons:receipt-refundAfterSale"
-          icon-color="bg-yellow-100"
-          icon-bg-color="text-yellow-500"
-          :value="summary?.afterSaleCount || 0"
-        />
-      </div>
-    </Card>
     <Grid class="min-h-0 flex-1" table-title="订单列表">
       <template #toolbar-tools>
         <TableAction
