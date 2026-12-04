@@ -50,6 +50,7 @@ import {
   updateMerchantProductStatus,
   uploadMerchantProductImage,
 } from '#/api/merchant/workbench';
+import { getProductImageValidationError } from '#/components/upload/policy';
 
 import { isPrintTaskQueued } from '../trade/logistics/sf/delivery-status';
 import MerchantOrderDetail from './modules/order-detail.vue';
@@ -238,12 +239,9 @@ async function openProduct(row?: MerchantWorkbenchApi.Product) {
 }
 
 function beforeProductImageUpload(file: File) {
-  if (!/\.(jpe?g|png|bmp)$/i.test(file.name)) {
-    message.error('商品图片仅支持 JPG、PNG 或 BMP');
-    return Upload.LIST_IGNORE;
-  }
-  if (file.size > 3 * 1024 * 1024) {
-    message.error('商品图片不能超过 3MB');
+  const validationError = getProductImageValidationError(file.name, file.size);
+  if (validationError) {
+    message.error(validationError);
     return Upload.LIST_IGNORE;
   }
   return true;

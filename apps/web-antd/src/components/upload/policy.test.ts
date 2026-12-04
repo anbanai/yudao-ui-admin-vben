@@ -17,6 +17,7 @@ describe('product image upload policy', () => {
     ).toBeNull();
     expect(getProductImageValidationError('product.png', 1)).toBeNull();
     expect(getProductImageValidationError('product.bmp', 1)).toBeNull();
+    expect(getProductImageValidationError('product.webp', 1)).toBeNull();
   });
 
   it('rejects GIF and images larger than 3MB', () => {

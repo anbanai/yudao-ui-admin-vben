@@ -140,7 +140,7 @@ describe('商品基础信息表单', () => {
         schema.find((item) => item.fieldName === fieldName)?.componentProps,
       ).toMatchObject({
         maxSize: 3,
-        accept: ['jpg', 'jpeg', 'png', 'bmp'],
+        accept: ['jpg', 'jpeg', 'png', 'bmp', 'webp'],
         scene: 'product',
       });
     }

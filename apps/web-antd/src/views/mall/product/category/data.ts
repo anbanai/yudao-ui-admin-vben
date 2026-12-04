@@ -55,7 +55,7 @@ export function useFormSchema(): VbenFormSchema[] {
       componentProps: {
         placeholder: '请上传移动端分类图',
         maxSize: 3,
-        accept: ['jpg', 'jpeg', 'png', 'bmp'],
+        accept: ['jpg', 'jpeg', 'png', 'bmp', 'webp'],
         scene: 'product',
       },
       rules: 'required',

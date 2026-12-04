@@ -151,7 +151,7 @@ export function useInfoFormSchema(
       component: 'ImageUpload',
       componentProps: {
         maxSize: 3,
-        accept: ['jpg', 'jpeg', 'png', 'bmp'],
+        accept: ['jpg', 'jpeg', 'png', 'bmp', 'webp'],
         scene: 'product',
       },
       rules: 'required',
@@ -164,7 +164,7 @@ export function useInfoFormSchema(
         maxNumber: 10,
         multiple: true,
         maxSize: 3,
-        accept: ['jpg', 'jpeg', 'png', 'bmp'],
+        accept: ['jpg', 'jpeg', 'png', 'bmp', 'webp'],
         scene: 'product',
         sortable: true,
       },

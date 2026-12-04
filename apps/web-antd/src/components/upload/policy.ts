@@ -1,4 +1,10 @@
-export const PRODUCT_IMAGE_ACCEPT = ['jpg', 'jpeg', 'png', 'bmp'] as const;
+export const PRODUCT_IMAGE_ACCEPT = [
+  'jpg',
+  'jpeg',
+  'png',
+  'bmp',
+  'webp',
+] as const;
 export const PRODUCT_IMAGE_MAX_SIZE_BYTES = 3 * 1024 * 1024;
 export const MATERIAL_IMAGE_ACCEPT = [
   'gif',
@@ -15,7 +21,7 @@ export function getProductImageValidationError(
 ): null | string {
   const extension = fileName.split('.').pop()?.toLowerCase();
   if (!extension || !PRODUCT_IMAGE_ACCEPT.some((item) => item === extension)) {
-    return '商品图片仅支持 JPG、PNG、BMP 格式';
+    return '商品图片仅支持 JPG、PNG、BMP、WebP 格式';
   }
   if (fileSize > PRODUCT_IMAGE_MAX_SIZE_BYTES) {
     return '商品图片大小不能超过 3MB，请压缩后再上传';

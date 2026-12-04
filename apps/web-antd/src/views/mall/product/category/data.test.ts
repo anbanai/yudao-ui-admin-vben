@@ -17,7 +17,7 @@ describe('商品分类配置', () => {
 
     expect(picUrl?.componentProps).toMatchObject({
       maxSize: 3,
-      accept: ['jpg', 'jpeg', 'png', 'bmp'],
+      accept: ['jpg', 'jpeg', 'png', 'bmp', 'webp'],
       scene: 'product',
     });
   });

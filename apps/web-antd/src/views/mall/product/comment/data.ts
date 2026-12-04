@@ -85,7 +85,7 @@ export function useFormSchema(): VbenFormSchema[] {
       componentProps: {
         maxNumber: 9,
         maxSize: 3,
-        accept: ['jpg', 'jpeg', 'png', 'bmp'],
+        accept: ['jpg', 'jpeg', 'png', 'bmp', 'webp'],
         scene: 'product',
         placeholder: '请上传评论图片',
       },

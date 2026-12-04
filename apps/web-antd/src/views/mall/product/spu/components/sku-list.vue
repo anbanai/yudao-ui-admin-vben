@@ -179,7 +179,7 @@ defineExpose({
             v-model:value="row.picUrl"
             :max-number="1"
             :max-size="3"
-            :accept="['jpg', 'jpeg', 'png', 'bmp']"
+            :accept="['jpg', 'jpeg', 'png', 'bmp', 'webp']"
             scene="product"
             :show-description="false"
           />

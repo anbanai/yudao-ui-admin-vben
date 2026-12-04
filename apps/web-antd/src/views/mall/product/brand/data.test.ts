@@ -17,7 +17,7 @@ describe('商品品牌表单图片上传策略', () => {
 
     expect(picUrl?.componentProps).toMatchObject({
       maxSize: 3,
-      accept: ['jpg', 'jpeg', 'png', 'bmp'],
+      accept: ['jpg', 'jpeg', 'png', 'bmp', 'webp'],
       scene: 'product',
     });
   });

@@ -10,7 +10,7 @@ describe('商品评价表单图片上传策略', () => {
 
     expect(picUrls?.componentProps).toMatchObject({
       maxSize: 3,
-      accept: ['jpg', 'jpeg', 'png', 'bmp'],
+      accept: ['jpg', 'jpeg', 'png', 'bmp', 'webp'],
       scene: 'product',
     });
   });

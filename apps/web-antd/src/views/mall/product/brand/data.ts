@@ -46,7 +46,7 @@ export function useFormSchema(): VbenFormSchema[] {
       componentProps: {
         placeholder: '请上传品牌图片',
         maxSize: 3,
-        accept: ['jpg', 'jpeg', 'png', 'bmp'],
+        accept: ['jpg', 'jpeg', 'png', 'bmp', 'webp'],
         scene: 'product',
       },
       rules: 'required',
