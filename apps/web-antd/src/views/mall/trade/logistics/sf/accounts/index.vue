@@ -14,6 +14,7 @@ import {
   Form,
   Input,
   message,
+  Select,
   Switch,
   Table,
   Tag,
@@ -34,6 +35,7 @@ function createDefaultForm(): MallSfLogisticsApi.Account {
     name: '顺丰开放平台',
     defaultFlag: true,
     status: 0,
+    signingMode: 'STANDARD_MD5',
   };
 }
 
@@ -41,6 +43,7 @@ const form = reactive<MallSfLogisticsApi.Account>(createDefaultForm());
 const columns = [
   { title: '配置名称', dataIndex: 'name' },
   { title: 'Partner ID', dataIndex: 'partnerIdMasked' },
+  { title: '数字签名', dataIndex: 'signingMode' },
   { title: '状态', key: 'status' },
   { title: '操作', key: 'actions', width: 88 },
 ];
@@ -58,6 +61,7 @@ function editRecord(record: Record<string, any>) {
     defaultFlag: record.status === 0 && record.defaultFlag,
     partnerId: '',
     checkWord: '',
+    signingMode: record.signingMode || 'STANDARD_MD5',
   });
 }
 
@@ -81,6 +85,7 @@ async function save() {
       name: form.name.trim(),
       partnerId: form.partnerId?.trim() || undefined,
       checkWord: form.checkWord || undefined,
+      signingMode: form.signingMode,
       defaultFlag: form.status === 0 && form.defaultFlag,
       status: form.status,
     });
@@ -152,6 +157,15 @@ onMounted(load);
               :placeholder="form.id ? '已配置，留空则不修改' : ''"
             />
           </Form.Item>
+          <Form.Item label="数字签名" name="signingMode">
+            <Select
+              v-model:value="form.signingMode"
+              :options="[
+                { label: '标准 MD5', value: 'STANDARD_MD5' },
+                { label: '简易 MD5', value: 'SIMPLE_MD5' },
+              ]"
+            />
+          </Form.Item>
         </div>
       </section>
 
@@ -195,6 +209,9 @@ onMounted(load);
           <Tag v-if="record.status === 0 && record.defaultFlag" color="blue">
             默认
           </Tag>
+        </template>
+        <template v-else-if="column.dataIndex === 'signingMode'">
+          {{ record.signingMode === 'SIMPLE_MD5' ? '简易 MD5' : '标准 MD5' }}
         </template>
         <template v-else-if="column.key === 'actions'">
           <Button type="link" @click="editRecord(record)">编辑</Button>

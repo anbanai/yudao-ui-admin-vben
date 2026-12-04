@@ -7,6 +7,7 @@ export namespace MallSfLogisticsApi {
     partnerId?: string;
     partnerIdMasked?: string;
     checkWord?: string;
+    signingMode: 'SIMPLE_MD5' | 'STANDARD_MD5';
     defaultFlag: boolean;
     status: number;
   }
