@@ -45,23 +45,23 @@ async function render() {
 }
 
 describe('youzan import upload form', () => {
-  it('previews a file without a merchant or a grant lookup', async () => {
+  it('previews a CSV file without a merchant or a grant lookup', async () => {
     const { chooseFile, preview, submit } = await render();
     expect(host?.querySelector('.ant-select')).toBeNull();
     expect(submit.disabled).toBe(true);
-    const selected = new File(['synthetic'], '客户.xlsx');
+    const selected = new File(['synthetic'], '客户.csv');
     await chooseFile(selected);
     await vi.waitFor(() => expect(submit.disabled).toBe(false));
     submit.click();
     expect(preview).toHaveReturnedWith(selected);
   });
 
-  it('clears the previous Excel selection when a replacement is invalid', async () => {
+  it('clears the previous CSV selection when an Excel replacement is invalid', async () => {
     const { chooseFile, submit } = await render();
-    await chooseFile(new File(['synthetic'], '商品.xlsx'));
+    await chooseFile(new File(['synthetic'], '客户.csv'));
     await vi.waitFor(() => expect(submit.disabled).toBe(false));
-    await chooseFile(new File(['synthetic'], '商品.csv'));
+    await chooseFile(new File(['synthetic'], '客户.xlsx'));
     await vi.waitFor(() => expect(submit.disabled).toBe(true));
-    expect(host?.textContent).not.toContain('商品.xlsx');
+    expect(host?.textContent).not.toContain('客户.csv');
   });
 });

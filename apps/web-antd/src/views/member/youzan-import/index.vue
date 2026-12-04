@@ -73,7 +73,7 @@ watch(file, () => {
 
 async function download() {
   downloadFileFromBlobPart({
-    fileName: '有赞客户积分模板.xlsx',
+    fileName: '有赞客户积分模板.csv',
     source: await downloadYouzanCustomerImportTemplate(),
   });
 }
@@ -139,7 +139,7 @@ function handleConfirm() {
 <template>
   <Page
     title="有赞客户积分导入"
-    description="上传 Excel 核对积分和等级。确认后，会员可在小程序验证手机号领取。"
+    description="上传有赞导出的客户 CSV 核对积分和等级。确认后，会员可在小程序验证手机号领取。"
   >
     <template #extra>
       <Space v-if="canQuery || canImport" wrap>

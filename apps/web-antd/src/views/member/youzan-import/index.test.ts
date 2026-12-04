@@ -68,7 +68,7 @@ it('shows the points and membership level for each preview row after a file is c
   const app = createApp(MemberImport);
   try {
     app.mount(host);
-    const file = new File(['fixture'], '客户.xlsx');
+    const file = new File(['fixture'], '客户.csv');
     const input = host.querySelector<HTMLInputElement>('input[type=file]')!;
     Object.defineProperty(input, 'files', { value: [file] });
     input.dispatchEvent(new Event('change', { bubbles: true }));
