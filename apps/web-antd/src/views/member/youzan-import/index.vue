@@ -153,6 +153,7 @@ function handleConfirm() {
     <div class="flex flex-col gap-4">
       <ImportUploadCard
         v-if="canImport"
+        file-type="csv"
         :busy="loading"
         :file="file"
         @file="file = $event"

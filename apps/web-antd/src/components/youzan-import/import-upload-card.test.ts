@@ -12,7 +12,7 @@ afterEach(() => {
   host?.remove();
 });
 
-async function render() {
+async function render(fileType: 'csv' | 'xlsx' = 'xlsx') {
   const file = ref<File>();
   const preview = vi.fn(() => file.value);
   host = document.createElement('div');
@@ -22,6 +22,7 @@ async function render() {
       h(ImportUploadCard, {
         busy: false,
         file: file.value,
+        fileType,
         onFile: (selected) => {
           file.value = selected;
         },
@@ -45,19 +46,25 @@ async function render() {
 }
 
 describe('youzan import upload form', () => {
-  it('previews a CSV file without a merchant or a grant lookup', async () => {
+  it('keeps Excel uploads as the default for product imports', async () => {
     const { chooseFile, preview, submit } = await render();
     expect(host?.querySelector('.ant-select')).toBeNull();
+    expect(
+      host?.querySelector('input[type=file]')?.getAttribute('accept'),
+    ).toBe('.xlsx');
     expect(submit.disabled).toBe(true);
-    const selected = new File(['synthetic'], '客户.csv');
+    const selected = new File(['synthetic'], '商品.xlsx');
     await chooseFile(selected);
     await vi.waitFor(() => expect(submit.disabled).toBe(false));
     submit.click();
     expect(preview).toHaveReturnedWith(selected);
   });
 
-  it('clears the previous CSV selection when an Excel replacement is invalid', async () => {
-    const { chooseFile, submit } = await render();
+  it('accepts only CSV for the explicitly configured member import', async () => {
+    const { chooseFile, submit } = await render('csv');
+    expect(
+      host?.querySelector('input[type=file]')?.getAttribute('accept'),
+    ).toBe('.csv');
     await chooseFile(new File(['synthetic'], '客户.csv'));
     await vi.waitFor(() => expect(submit.disabled).toBe(false));
     await chooseFile(new File(['synthetic'], '客户.xlsx'));

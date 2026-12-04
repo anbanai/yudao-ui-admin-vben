@@ -3,10 +3,17 @@ import { ref } from 'vue';
 
 import { Button, Card, Form, FormItem, Upload } from 'ant-design-vue';
 
-defineProps<{
-  busy: boolean;
-  file?: File;
-}>();
+const props = withDefaults(
+  defineProps<{
+    busy: boolean;
+    file?: File;
+    fileType?: 'csv' | 'xlsx';
+  }>(),
+  {
+    file: undefined,
+    fileType: 'xlsx',
+  },
+);
 
 const emit = defineEmits<{
   file: [file?: File];
@@ -16,7 +23,7 @@ const invalidFile = ref(false);
 
 function selectFile(file: File) {
   invalidFile.value =
-    !file.name.toLowerCase().endsWith('.csv') ||
+    !file.name.toLowerCase().endsWith(`.${props.fileType}`) ||
     file.size > 4_000_000 ||
     file.size === 0;
   emit('file', invalidFile.value ? undefined : file);
@@ -25,20 +32,25 @@ function selectFile(file: File) {
 </script>
 
 <template>
-  <Card title="上传有赞客户 CSV" class="max-w-4xl">
+  <Card
+    :title="fileType === 'csv' ? '上传有赞客户 CSV' : '上传 Excel'"
+    class="max-w-4xl"
+  >
     <Form layout="vertical">
       <FormItem
-        label="有赞导出 CSV 文件"
+        :label="fileType === 'csv' ? '有赞导出 CSV 文件' : 'Excel 文件'"
         :help="
           invalidFile
-            ? '请选择不超过 4 MB 的非空 .csv 文件'
-            : '仅支持有赞导出的 .csv 文件，最大 4 MB'
+            ? `请选择不超过 4 MB 的非空 .${fileType} 文件`
+            : fileType === 'csv'
+              ? '仅支持有赞导出的 .csv 文件，最大 4 MB'
+              : '仅支持 .xlsx，最大 4 MB'
         "
         :validate-status="invalidFile ? 'error' : undefined"
       >
         <div class="flex flex-wrap items-center gap-3">
           <Upload
-            accept=".csv"
+            :accept="`.${fileType}`"
             :before-upload="selectFile"
             :disabled="busy"
             :show-upload-list="false"
