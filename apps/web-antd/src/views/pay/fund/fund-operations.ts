@@ -95,13 +95,7 @@ export function mayRetryRefund(
     details?.some(
       (detail) =>
         detail.refundStatus !== undefined &&
-        [0, 20, 26].includes(detail.refundStatus) &&
-        detail.divideBackStatus !== undefined &&
-        [0, 10, 20, 26].includes(detail.divideBackStatus) &&
-        (detail.refundStatus === 20 ||
-          detail.refundStatus === 26 ||
-          detail.divideBackStatus === 20 ||
-          detail.divideBackStatus === 26),
+        [20, 26].includes(detail.refundStatus),
     ) ?? false
   );
 }

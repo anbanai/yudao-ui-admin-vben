@@ -1,33 +1,38 @@
 import type { VbenFormSchema } from '#/adapter/form';
 
 /**
- * 易宝渠道只保存平台级配置和密钥引用。
- * 私钥、公钥、证书正文以及商家子商户资料均不应从后台表单提交。
+ * 易宝渠道只保存平台级配置；密钥字段按易宝提供的原文填写。
  */
 export function createYeepayChannelFormSchema(): VbenFormSchema[] {
   return [
     {
-      label: 'AppKey 引用',
+      label: 'AppKey',
       fieldName: 'config.appKeyRef',
       component: 'Input',
       rules: 'required',
-      help: '填写 env:// 或 sys:// 引用，例如 env://YEEPAY_APP_KEY。',
-      componentProps: { placeholder: 'env://YEEPAY_APP_KEY' },
+      help: '填写易宝提供的 AppKey 原文。',
+      componentProps: { placeholder: '请输入 AppKey 原文' },
     },
     {
-      label: '平台私钥引用',
+      label: '平台私钥',
       fieldName: 'config.privateKeyRef',
-      component: 'Input',
+      component: 'Textarea',
       rules: 'required',
-      help: '仅保存密钥引用，禁止填写私钥正文。',
-      componentProps: { placeholder: 'env://YEEPAY_PRIVATE_KEY' },
+      help: '填写平台商户私钥原文。',
+      componentProps: {
+        placeholder: '请输入平台私钥原文',
+        rows: 5,
+      },
     },
     {
-      label: '易宝公钥引用',
+      label: '易宝平台公钥',
       fieldName: 'config.publicKeyRef',
-      component: 'Input',
-      help: '公钥引用和证书引用二选一。',
-      componentProps: { placeholder: 'env://YEEPAY_PLATFORM_PUBLIC_KEY' },
+      component: 'Textarea',
+      help: '填写易宝平台公钥原文，与平台证书二选一。',
+      componentProps: {
+        placeholder: '请输入易宝平台公钥原文',
+        rows: 5,
+      },
     },
     {
       label: '易宝证书引用',
@@ -105,18 +110,11 @@ export function createYeepayChannelFormSchema(): VbenFormSchema[] {
       componentProps: { placeholder: '请输入易宝平台主商编' },
     },
     {
-      label: '平台收款商编',
-      fieldName: 'config.collectionMerchantNo',
-      component: 'Input',
-      rules: 'required',
-      help: '整单收款主体，不能填写商品商家的商编。',
-      componentProps: { placeholder: '请输入固定平台收款商编' },
-    },
-    {
       label: '微信小程序 AppID',
       fieldName: 'config.appId',
       component: 'Input',
       rules: 'required',
+      help: '仅配置平台商；下级商户绑定茶引力小程序 AppID 后使用同一 AppID 拉起支付。',
       componentProps: { placeholder: '请输入平台统一微信小程序 AppID' },
     },
     {
@@ -129,6 +127,14 @@ export function createYeepayChannelFormSchema(): VbenFormSchema[] {
         buttonStyle: 'solid',
         optionType: 'button',
       },
+    },
+    {
+      label: '平台技术服务费比例（%）',
+      fieldName: 'config.platformDivideProportion',
+      component: 'InputNumber',
+      rules: 'required',
+      help: '按比例分账给平台；默认 1%，例如填写 0.6 表示 0.6%。',
+      componentProps: { class: '!w-full', min: 0.01, max: 100, precision: 2 },
     },
     {
       label: '入网角色',
@@ -253,6 +259,7 @@ export function createYeepayChannelDefaults(): Record<string, unknown> {
     collectionMerchantNo: undefined,
     appId: undefined,
     fundProcessType: 'DELAY_SETTLE',
+    platformDivideProportion: 1,
     businessRole: 'SETTLED_MERCHANT',
     sharePermission: 'SHARE',
     divideBackPermission: 'EASYSHARE_BACK_MERCHANT',

@@ -14,7 +14,7 @@ describe('yeePay channel configuration', () => {
     });
   });
 
-  it('provides platform-level fields without merchant secrets', () => {
+  it('provides platform-level fields and accepts credential source text', () => {
     const schema = createYeepayChannelFormSchema();
     const fieldNames = schema.map((field) => field.fieldName);
 
@@ -24,9 +24,9 @@ describe('yeePay channel configuration', () => {
         'config.privateKeyRef',
         'config.publicKeyRef',
         'config.parentMerchantNo',
-        'config.collectionMerchantNo',
         'config.appId',
         'config.fundProcessType',
+        'config.platformDivideProportion',
         'config.fullAmountDivideConfirmed',
         'config.feeBearerMode',
         'config.platformCertSerialNo',
@@ -37,6 +37,28 @@ describe('yeePay channel configuration', () => {
     );
     expect(fieldNames).not.toContain('config.merchantNo');
     expect(fieldNames).not.toContain('config.privateKey');
+    expect(fieldNames).not.toContain('config.collectionMerchantNo');
+    expect(
+      schema.find((field) => field.fieldName === 'config.appKeyRef')?.help,
+    ).toContain('原文');
+    expect(
+      schema.find((field) => field.fieldName === 'config.privateKeyRef')?.help,
+    ).toContain('原文');
+    expect(
+      schema.find((field) => field.fieldName === 'config.publicKeyRef')?.help,
+    ).toContain('原文');
+    expect(
+      schema.find((field) => field.fieldName === 'config.privateKeyRef')
+        ?.component,
+    ).toBe('Textarea');
+    expect(
+      schema.find((field) => field.fieldName === 'config.appId')?.help,
+    ).toContain('仅配置平台商');
+    expect(
+      schema.find(
+        (field) => field.fieldName === 'config.platformDivideProportion',
+      )?.componentProps,
+    ).toMatchObject({ min: 0.01, max: 100, precision: 2 });
   });
 
   it('uses safe production defaults and only shows conditional fields when relevant', () => {
@@ -44,6 +66,7 @@ describe('yeePay channel configuration', () => {
     expect(defaults).toMatchObject({
       sdkEnv: 'prod',
       fundProcessType: 'DELAY_SETTLE',
+      platformDivideProportion: 1,
       maxDivideRecipients: 5,
       fullAmountDivideConfirmed: false,
       connectTimeoutSeconds: 5,

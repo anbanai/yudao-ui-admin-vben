@@ -120,7 +120,7 @@ const limits = computed(() =>
 );
 const manualTitles = {
   divide: '重试清算 / 分账处理',
-  refund: '重试退款 / 分账归还',
+  refund: '重试退款处理',
   resolve: '处理对账差异',
   reconcile: '重新执行日账单对账',
 };
@@ -163,7 +163,7 @@ const refundColumns = [
   { title: '售后单', dataIndex: 'afterSaleId', width: 110 },
   { title: '商户', dataIndex: 'merchantId', width: 110 },
   { title: '金额（元）', key: 'amount', width: 110 },
-  { title: '分账归还状态', key: 'divideBackStatus', width: 150 },
+  { title: '历史分账归还状态', key: 'divideBackStatus', width: 150 },
   { title: '退款状态', key: 'refundStatus', width: 130 },
   { title: '下次重试', dataIndex: 'nextRetryTime', width: 180 },
 ];
@@ -652,14 +652,14 @@ onMounted(loadOrders);
                 :disabled="saving"
                 @click="openRefundRetry"
               >
-                重试退款 / 归还
+                重试退款
               </Button>
             </Space>
             <Alert
               v-if="refund.details?.some((row) => row.lastError)"
               class="mb-4"
               type="warning"
-              message="退款或分账归还未完成，请核对渠道处理结果与原请求凭证。"
+              message="合单退款未完成，请核对易宝退款处理结果与原请求凭证。"
             />
             <Table
               :columns="refundColumns"
