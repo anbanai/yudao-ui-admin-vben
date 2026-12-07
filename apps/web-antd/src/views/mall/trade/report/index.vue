@@ -289,8 +289,8 @@ async function handlePrint(history = false) {
   printOpen.value = true;
   await nextTick();
   await Promise.all(
-    [...document.querySelectorAll('.report-print-area img')].map((image) =>
-      image.decode().catch(() => undefined),
+    [...document.querySelectorAll<HTMLImageElement>('.report-print-area img')].map(
+      (image) => image.decode().catch(() => undefined),
     ),
   );
   const cleanup = () => {
