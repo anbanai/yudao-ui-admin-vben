@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { useGridFormSchema } from './data';
+import { getSimpleDeliveryExpressList } from '#/api/mall/trade/delivery/express';
+
+import { useDeliveryFormSchema, useGridFormSchema } from './data';
 
 vi.mock('@vben/hooks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@vben/hooks')>()),
@@ -32,5 +34,30 @@ describe('trade order search form', () => {
     expect(productNameField?.componentProps).toMatchObject({
       placeholder: '请输入商品名称',
     });
+  });
+});
+
+describe('trade order manual delivery form', () => {
+  it('excludes SF because SF orders require the automatic waybill workflow', async () => {
+    const getExpressList = vi.mocked(getSimpleDeliveryExpressList);
+    getExpressList.mockResolvedValue([
+      { code: 'SF', id: 1, name: '顺丰速运', logo: '', sort: 1, status: 0 },
+      { code: 'YTO', id: 2, name: '圆通速递', logo: '', sort: 2, status: 0 },
+    ]);
+
+    const logisticsField = useDeliveryFormSchema().find(
+      (field) => field.fieldName === 'logisticsId',
+    );
+    if (!logisticsField) {
+      throw new Error('Logistics company field is missing');
+    }
+    const componentProps = logisticsField.componentProps as unknown as {
+      api: () => Promise<Array<{ code: string; id: number; name: string }>>;
+    };
+    const loadOptions = componentProps.api;
+
+    await expect(loadOptions()).resolves.toEqual([
+      { code: 'YTO', id: 2, name: '圆通速递', logo: '', sort: 2, status: 0 },
+    ]);
   });
 });

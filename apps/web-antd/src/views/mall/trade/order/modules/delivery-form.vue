@@ -5,7 +5,7 @@ import { ref } from 'vue';
 
 import { useVbenModal } from '@vben/common-ui';
 
-import { Select } from 'ant-design-vue';
+import { Alert, Select } from 'ant-design-vue';
 
 import { useVbenForm } from '#/adapter/form';
 import { deliveryOrder } from '#/api/mall/trade/order';
@@ -95,6 +95,12 @@ const [Modal, modalApi] = useVbenModal({
 
 <template>
   <Modal title="发货" class="w-1/3">
+    <Alert
+      class="mx-4 mb-4"
+      message="顺丰请使用“顺丰打单发货”，运单需通过顺丰接口创建并自动打印。"
+      type="info"
+      show-icon
+    />
     <label v-if="hasSubOrders" class="mx-4 mb-4 block">
       履约订单
       <Select
