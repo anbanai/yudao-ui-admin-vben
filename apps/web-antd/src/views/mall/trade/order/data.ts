@@ -462,12 +462,7 @@ export function useDeliveryFormSchema(): VbenFormSchema[] {
       label: '物流公司',
       component: 'ApiSelect',
       componentProps: {
-        api: async () => {
-          const expressList = await getSimpleDeliveryExpressList();
-          return expressList.filter(
-            (express) => express.code.toUpperCase() !== 'SF',
-          );
-        },
+        api: getSimpleDeliveryExpressList,
         labelField: 'name',
         valueField: 'id',
         placeholder: '请选择物流公司',

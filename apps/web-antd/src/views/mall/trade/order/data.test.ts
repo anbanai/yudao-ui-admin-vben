@@ -38,7 +38,7 @@ describe('trade order search form', () => {
 });
 
 describe('trade order manual delivery form', () => {
-  it('excludes SF because SF orders require the automatic waybill workflow', async () => {
+  it('keeps SF available alongside other carriers for manual delivery', async () => {
     const getExpressList = vi.mocked(getSimpleDeliveryExpressList);
     getExpressList.mockResolvedValue([
       { code: 'SF', id: 1, name: '顺丰速运', logo: '', sort: 1, status: 0 },
@@ -57,6 +57,7 @@ describe('trade order manual delivery form', () => {
     const loadOptions = componentProps.api;
 
     await expect(loadOptions()).resolves.toEqual([
+      { code: 'SF', id: 1, name: '顺丰速运', logo: '', sort: 1, status: 0 },
       { code: 'YTO', id: 2, name: '圆通速递', logo: '', sort: 2, status: 0 },
     ]);
   });
