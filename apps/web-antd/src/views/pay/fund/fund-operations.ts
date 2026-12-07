@@ -111,8 +111,9 @@ export function mayRetryRefund(
   return (
     details?.some(
       (detail) =>
-        detail.refundStatus !== undefined &&
-        [20, 26].includes(detail.refundStatus),
+        (detail.refundStatus === 0 && detail.divideBackStatus === 10) ||
+        (detail.refundStatus !== undefined &&
+          [20, 26].includes(detail.refundStatus)),
     ) ?? false
   );
 }

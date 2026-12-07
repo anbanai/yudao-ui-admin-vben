@@ -161,16 +161,19 @@ describe('financial state presentation', () => {
     }
   });
 
-  it('allows only failed/manual refund tasks regardless of historical return state', () => {
-    expect(
-      mayRetryRefund([{ refundStatus: 20, divideBackStatus: 10 }]),
-    ).toBe(true);
-    expect(
-      mayRetryRefund([{ refundStatus: 26, divideBackStatus: 20 }]),
-    ).toBe(true);
-    expect(
-      mayRetryRefund([{ refundStatus: 0, divideBackStatus: 26 }]),
-    ).toBe(false);
+  it('allows pending refunds with completed return preparation and failed/manual refunds', () => {
+    expect(mayRetryRefund([{ refundStatus: 0, divideBackStatus: 10 }])).toBe(
+      true,
+    );
+    expect(mayRetryRefund([{ refundStatus: 20, divideBackStatus: 10 }])).toBe(
+      true,
+    );
+    expect(mayRetryRefund([{ refundStatus: 26, divideBackStatus: 20 }])).toBe(
+      true,
+    );
+    expect(mayRetryRefund([{ refundStatus: 0, divideBackStatus: 26 }])).toBe(
+      false,
+    );
     for (const refundStatus of [5, 10, 25, 30, 999]) {
       expect(mayRetryRefund([{ refundStatus, divideBackStatus: 26 }])).toBe(
         false,
