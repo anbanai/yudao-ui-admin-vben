@@ -36,7 +36,10 @@ import {
   isNavigationBarShowType,
   component as NAVIGATION_BAR_COMPONENT,
 } from './components/mobile/navigation-bar/config';
-import { component as PAGE_CONFIG_COMPONENT } from './components/mobile/page-config/config';
+import {
+  normalizeMemberCenter,
+  component as PAGE_CONFIG_COMPONENT,
+} from './components/mobile/page-config/config';
 import {
   clampProductCategoryPageSize,
   getProductCategoryValidationError,
@@ -143,9 +146,15 @@ watch(
         : props.modelValue;
     const modelValue = normalizeMallDiyAssetUrls(parsedModelValue);
     // noinspection SuspiciousTypeOfGuard
-    pageConfigComponent.value.property =
+    const pageProperty =
       (typeof modelValue !== 'string' && modelValue?.page) ||
       PAGE_CONFIG_COMPONENT.property;
+    pageConfigComponent.value.property = props.memberCenter
+      ? {
+          ...pageProperty,
+          memberCenter: normalizeMemberCenter(pageProperty.memberCenter),
+        }
+      : pageProperty;
     // noinspection SuspiciousTypeOfGuard
     navigationBarComponent.value.property = normalizeNavigationBarProperty(
       (typeof modelValue !== 'string' && modelValue?.navigationBar) ||
@@ -588,7 +597,10 @@ onMounted(() => {
             <div
               class="relative my-0 min-h-full w-full items-center justify-center bg-auto bg-no-repeat"
             >
-              <MemberCenterPreview v-if="memberCenter" />
+              <MemberCenterPreview
+                v-if="memberCenter"
+                :settings="pageConfigComponent.property.memberCenter"
+              />
               <draggable
                 v-model="pageComponents"
                 :animation="200"
@@ -712,7 +724,9 @@ onMounted(() => {
           class="flex-1 overflow-auto"
           :style="getPageBackgroundStyle(pageConfigComponent.property)"
         >
-          <MemberCenterPreview />
+          <MemberCenterPreview
+            :settings="pageConfigComponent.property.memberCenter"
+          />
           <template v-for="(block, index) in pageComponents" :key="index">
             <ComponentContainer
               v-if="!block.position || block.position === 'center'"

@@ -1,24 +1,36 @@
 <script setup lang="ts">
+import { computed } from 'vue';
+
 import { IconifyIcon } from '@vben/icons';
 
 import { MALL_DIY_ASSETS, mallStaticAsset } from '../static-assets';
+import { DEFAULT_MEMBER_CENTER } from './mobile/page-config/config';
 
-const shortcuts = [
-  ['waiting-payment', '待付款'],
-  ['waiting-shipment', '待发货'],
-  ['waiting-receipt', '待收货'],
-  ['review', '待/已评价'],
-  ['refund', '退款/售后'],
-  ['group-buy', '我的团购'],
-  ['footprints', '我的足迹'],
-  ['points', '我的积分'],
-  ['address', '收货地址'],
-  ['profile', '个人信息'],
-];
+const props = withDefaults(
+  defineProps<{ settings?: typeof DEFAULT_MEMBER_CENTER }>(),
+  {
+    settings: () => ({
+      ...DEFAULT_MEMBER_CENTER,
+      shortcuts: DEFAULT_MEMBER_CENTER.shortcuts.map((item) => ({ ...item })),
+    }),
+  },
+);
+const shortcuts = computed(() =>
+  props.settings.shortcuts.filter((item) => item.visible !== false),
+);
+const memberShortcuts = computed(() =>
+  shortcuts.value.filter((item) => item.section === 'member'),
+);
+const orderShortcuts = computed(() =>
+  shortcuts.value.filter((item) => item.section === 'order'),
+);
+const appShortcuts = computed(() =>
+  shortcuts.value.filter((item) => item.section === 'app'),
+);
 </script>
 
 <template>
-  <section aria-label="会员中心游客预览" class="member-preview">
+  <section aria-label="个人中心游客预览" class="member-preview">
     <header
       class="relative flex h-11 items-center justify-center bg-white text-base"
     >
@@ -26,19 +38,21 @@ const shortcuts = [
         icon="lucide:house"
         class="absolute left-2 size-7 rounded-full border p-1"
       />
-      会员中心
+      个人中心
       <img
         alt=""
         :src="MALL_DIY_ASSETS.appNavBarMp"
         class="absolute right-1.5 h-[30px] w-[86px]"
       />
     </header>
-    <div class="relative">
-      <img
-        alt="签到"
-        :src="mallStaticAsset('member-center/profile-header.jpg')"
-        class="block w-full"
-      />
+    <div
+      class="relative profile-header"
+      :style="
+        settings.profileBackground
+          ? { backgroundImage: `url(${settings.profileBackground})` }
+          : undefined
+      "
+    >
       <div class="profile">
         <img
           alt=""
@@ -48,13 +62,32 @@ const shortcuts = [
         <span>游客1782886...</span>
       </div>
     </div>
-    <div class="relative">
-      <img
-        alt="注册会员 尊享权益，限时专属新人礼 | 新人专属积分 | 15项会员权益"
-        :src="mallStaticAsset('member-center/member-promo.jpg')"
-        class="block w-full"
-      />
+    <div
+      class="relative member-promo"
+      :style="
+        settings.registerBanner
+          ? { backgroundImage: `url(${settings.registerBanner})` }
+          : undefined
+      "
+    >
+      <div class="promo-copy">
+        <strong>注册会员 尊享权益</strong>
+        <span>限时专属新人礼 | 新人专属积分 | 15项会员权益</span>
+      </div>
       <span class="register">去注册 <b>›</b></span>
+    </div>
+    <div v-if="memberShortcuts.length" class="shortcut-panel member-shortcuts">
+      <div class="shortcuts four-columns">
+        <div
+          v-for="item in memberShortcuts"
+          :key="item.key"
+          class="shortcut-item"
+        >
+          <img v-if="item.icon" alt="" :src="item.icon" />
+          <span v-else class="icon-placeholder"></span>
+          {{ item.title }}
+        </div>
+      </div>
     </div>
     <div class="orders">
       <div class="flex items-center justify-between">
@@ -62,15 +95,27 @@ const shortcuts = [
       </div>
       <div class="shortcuts">
         <div
-          v-for="[icon, title] in shortcuts"
-          :key="icon"
+          v-for="item in orderShortcuts"
+          :key="item.key"
           class="flex flex-col items-center justify-center"
         >
-          <img
-            alt=""
-            :src="mallStaticAsset(`member-center/icons/${ icon }.png`)"
-          />
-          {{ title }}
+          <img v-if="item.icon" alt="" :src="item.icon" />
+          <span v-else class="icon-placeholder"></span>
+          {{ item.title }}
+        </div>
+      </div>
+    </div>
+    <div v-if="appShortcuts.length" class="orders app-shortcuts">
+      <div class="section-heading">我的应用</div>
+      <div class="shortcuts">
+        <div
+          v-for="item in appShortcuts"
+          :key="item.key"
+          class="flex flex-col items-center justify-center"
+        >
+          <img v-if="item.icon" alt="" :src="item.icon" />
+          <span v-else class="icon-placeholder"></span>
+          {{ item.title }}
         </div>
       </div>
     </div>
@@ -104,6 +149,13 @@ const shortcuts = [
   font-size: 5.33cqw;
 }
 
+.profile-header {
+  height: 24.2cqw;
+  background: #f4eadc;
+  background-position: center;
+  background-size: cover;
+}
+
 .avatar {
   width: 14.4cqw;
   height: 14.4cqw;
@@ -131,6 +183,31 @@ const shortcuts = [
   border-radius: 50%;
 }
 
+.member-promo {
+  position: relative;
+  height: 20.3cqw;
+  margin: 0 6cqw;
+  overflow: hidden;
+  color: #765035;
+  background-color: #f6c58e;
+  background-position: center;
+  background-size: cover;
+  border-radius: 3.2cqw;
+}
+
+.promo-copy {
+  position: absolute;
+  top: 2.8cqw;
+  left: 4cqw;
+  display: grid;
+  gap: 1.2cqw;
+  font-size: 3cqw;
+}
+
+.promo-copy strong {
+  font-size: 4.2cqw;
+}
+
 .orders {
   padding: 2.67cqw 3.73cqw 3.2cqw;
   margin: 0 2.67cqw;
@@ -138,6 +215,22 @@ const shortcuts = [
   background: white;
   border-radius: 3.73cqw;
   box-shadow: 0 2px 6px rgb(63 48 29 / 9%);
+}
+
+.shortcut-panel {
+  padding: 2.67cqw 3.73cqw;
+  margin: 2.67cqw;
+  background: white;
+  border-radius: 3.73cqw;
+}
+
+.app-shortcuts {
+  margin-top: 2.67cqw;
+}
+
+.section-heading {
+  margin-bottom: 2cqw;
+  font-size: 3.73cqw;
 }
 
 .shortcuts {
@@ -153,6 +246,18 @@ const shortcuts = [
   width: 9.87cqw;
   height: 9.87cqw;
   object-fit: contain;
+}
+
+.four-columns {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.icon-placeholder {
+  width: 9.87cqw;
+  height: 9.87cqw;
+  margin-bottom: 1cqw;
+  background: #fff1df;
+  border-radius: 2cqw;
 }
 
 .member-level {

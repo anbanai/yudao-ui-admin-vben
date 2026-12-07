@@ -152,7 +152,7 @@ describe('diy editor', () => {
       await nextTick();
       const canvas = host.querySelector('.editor-center')!;
       expect(
-        canvas.querySelector('[aria-label="会员中心游客预览"]'),
+        canvas.querySelector('[aria-label="个人中心游客预览"]'),
       ).toBeTruthy();
       expect(canvas.textContent).toContain('个人信息');
       expect(canvas.textContent).toContain('好茶引力');
