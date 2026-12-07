@@ -42,8 +42,7 @@ const testingDeviceId = ref<number>();
 let fetchingDevices = false;
 const columns = [
   { title: '商家名称', key: 'merchant' },
-  { title: '设备名称', dataIndex: 'deviceName' },
-  { title: '设备 ID', dataIndex: 'deviceCode' },
+  { title: '设备', dataIndex: 'deviceName' },
   { title: '打印机选择', key: 'printer' },
   { title: '状态', key: 'status' },
   { title: '最近连接', dataIndex: 'lastPollTime' },
@@ -54,7 +53,11 @@ async function load() {
   fetchingDevices = true;
   loading.value = true;
   try {
-    devices.value = await getPrintDevices();
+    const nextDevices = await getPrintDevices();
+    devices.value = nextDevices.map((device) => ({
+      ...device,
+      deviceName: device.deviceName || String(device.id ?? ''),
+    }));
   } finally {
     fetchingDevices = false;
     loading.value = false;
@@ -63,7 +66,7 @@ async function load() {
 async function loadMerchants() {
   merchants.value = await getSimpleMerchantList();
 }
-function getMerchantName(id?: number | null) {
+function getMerchantName(id?: null | number) {
   if (id === undefined || id === null) return '未关联商家';
   const merchant = merchants.value.find((item) => item.id === id);
   return merchant?.storeName || merchant?.name || `商家 ${id}`;

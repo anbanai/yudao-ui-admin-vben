@@ -8,16 +8,17 @@ import { Page } from '@vben/common-ui';
 
 import { Button, Table, Tag } from 'ant-design-vue';
 
-import { getPrintTasks } from '#/api/mall/trade/logistics/sf';
+import { getPrintDevices, getPrintTasks } from '#/api/mall/trade/logistics/sf';
 
 import { getTradeOrderDetailRoute } from '../../order-navigation';
 
 const tasks = ref<MallSfLogisticsApi.PrintTask[]>([]);
+const deviceNames = ref(new Map<number, string>());
 const { push } = useRouter();
 const columns = [
   { title: 'Job ID', dataIndex: 'jobId' },
   { title: '订单', dataIndex: 'orderId' },
-  { title: '设备', dataIndex: 'deviceId' },
+  { title: '设备', key: 'device' },
   { title: '状态', key: 'status' },
   { title: '纸张', key: 'paper' },
   { title: '租约到期', dataIndex: 'leaseExpireTime' },
@@ -25,7 +26,14 @@ const columns = [
   { title: '创建时间', dataIndex: 'createTime' },
 ];
 async function load() {
-  tasks.value = await getPrintTasks();
+  const nextTasks = await getPrintTasks();
+  tasks.value = nextTasks;
+  const devices = await getPrintDevices().catch(() => []);
+  deviceNames.value = new Map(
+    devices
+      .filter((device) => device.id !== undefined)
+      .map((device) => [device.id!, device.deviceName || String(device.id)]),
+  );
 }
 function color(status: string) {
   if (status === 'SUCCESS') return 'green';
@@ -66,6 +74,9 @@ onMounted(load);
         <template v-else-if="column.key === 'paper'">
           {{ record.paperWidthMm }}×{{ record.paperHeightMm }} mm /
           {{ record.dpi }} DPI
+        </template>
+        <template v-else-if="column.key === 'device'">
+          {{ deviceNames.get(record.deviceId) || record.deviceId }}
         </template>
       </template>
     </Table>

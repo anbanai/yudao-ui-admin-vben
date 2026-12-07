@@ -74,19 +74,19 @@ it('distinguishes same-name workstations and formats each last connection', asyn
     const rows = [...host.querySelectorAll('tbody tr')].map(
       (row) => row.textContent,
     );
-    expect(rows.find((row) => row?.includes('ws-1'))).toContain('甲的店铺');
-    expect(rows.find((row) => row?.includes('ws-1'))).not.toContain('41');
-    expect(rows.find((row) => row?.includes('ws-2'))).toContain('商家 99');
+    const firstDeviceRow = rows.find((row) => row?.includes('Rick'));
+    expect(firstDeviceRow).toContain('甲的店铺');
+    expect(firstDeviceRow).not.toContain('41');
+    expect(host.textContent).not.toContain('ws-1');
+    expect(host.textContent).not.toContain('ws-2');
+    expect(rows.find((row) => row?.includes('商家 99'))).toContain('商家 99');
     expect(host.textContent).toContain('PrintBridge 当前配置的默认打印机');
     expect(host.textContent).toContain('平台下载配置并注册工作站');
     expect(host.textContent).toContain('工作站由平台统一管理');
     expect(host.textContent).toContain('无需进入商家工作台操作');
-    expect(rows.find((row) => row?.includes('ws-1'))).toContain(
-      formatDateTime(1_796_117_692_000),
-    );
-    expect(rows.find((row) => row?.includes('ws-2'))).toContain('暂无连接记录');
-    expect(rows.find((row) => row?.includes('ws-1'))).toContain('在线');
-    expect(rows.find((row) => row?.includes('ws-2'))).toContain('离线');
+    expect(firstDeviceRow).toContain(formatDateTime(1_796_117_692_000));
+    expect(firstDeviceRow).toContain('在线');
+    expect(rows.find((row) => row?.includes('离线'))).toContain('暂无连接记录');
   } finally {
     app.unmount();
     mocks.clockRefs.length = 0;

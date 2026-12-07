@@ -19,6 +19,7 @@ import {
 
 import {
   cancelSfWaybill,
+  getPrintDevices,
   getSfWaybills,
   getSfWaybillTrace,
   reprintSfWaybill,
@@ -28,6 +29,7 @@ import {
 import { getTradeOrderDetailRoute } from '../../order-navigation';
 
 const waybills = ref<MallSfLogisticsApi.Waybill[]>([]);
+const deviceNames = ref(new Map<number, string>());
 const traces = ref<MallSfLogisticsApi.Trace[]>([]);
 const traceOpen = ref(false);
 const { push } = useRouter();
@@ -37,12 +39,19 @@ const columns = [
   { title: '运单状态', key: 'status' },
   { title: '打印状态', key: 'printStatus' },
   { title: '发货状态', key: 'deliveryStatus' },
-  { title: '设备', dataIndex: 'deviceId' },
+  { title: '设备', key: 'device' },
   { title: '错误', dataIndex: 'errorMessage' },
   { title: '操作', key: 'actions', width: 220 },
 ];
 async function load() {
-  waybills.value = await getSfWaybills();
+  const nextWaybills = await getSfWaybills();
+  waybills.value = nextWaybills;
+  const devices = await getPrintDevices().catch(() => []);
+  deviceNames.value = new Map(
+    devices
+      .filter((device) => device.id !== undefined)
+      .map((device) => [device.id!, device.deviceName || String(device.id)]),
+  );
 }
 function color(status?: string) {
   if (status === 'SUCCESS' || status === 'CREATED' || status === 'DELIVERED') {
@@ -135,6 +144,9 @@ onMounted(load);
               <Button type="link" danger>取消</Button>
             </Popconfirm>
           </Space>
+        </template>
+        <template v-else-if="column.key === 'device'">
+          {{ deviceNames.get(record.deviceId) || record.deviceId || '-' }}
         </template>
       </template>
     </Table>
