@@ -48,6 +48,23 @@ export function statusColor(status: number | undefined) {
   return 'default';
 }
 
+export function fundControlStatusLabel(status?: string): string {
+  switch (status) {
+    case 'FROZEN': {
+      return '已冻结';
+    }
+    case 'INIT': {
+      return '管控处理中';
+    }
+    case 'UN_FROZEN': {
+      return '已解冻';
+    }
+    default: {
+      return status ? '待核实' : '—';
+    }
+  }
+}
+
 export function formatFen(amount: number | undefined): string {
   if (!Number.isSafeInteger(amount)) return '—';
   const absolute = Math.abs(amount!);

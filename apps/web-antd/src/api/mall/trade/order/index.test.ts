@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { exportOrder } from './index';
+import { exportOrder, retryWechatShipping } from './index';
 
 const requestClient = vi.hoisted(() => ({
   download: vi.fn(),
+  put: vi.fn(),
 }));
 
 vi.mock('#/api/request', () => ({ requestClient }));
@@ -11,6 +12,7 @@ vi.mock('#/api/request', () => ({ requestClient }));
 describe('mall trade order api', () => {
   beforeEach(() => {
     requestClient.download.mockReset();
+    requestClient.put.mockReset();
   });
 
   it('exports all orders matching the current filters', () => {
@@ -24,6 +26,24 @@ describe('mall trade order api', () => {
     expect(requestClient.download).toHaveBeenCalledWith(
       '/trade/order/export-excel',
       { params },
+    );
+  });
+
+  it('queues WeChat shipping retry for the selected fulfillment suborder', () => {
+    retryWechatShipping(10, 15);
+    retryWechatShipping(10);
+
+    expect(requestClient.put).toHaveBeenNthCalledWith(
+      1,
+      '/trade/order/retry-wechat-shipping',
+      undefined,
+      { params: { id: 10, subOrderId: 15 } },
+    );
+    expect(requestClient.put).toHaveBeenNthCalledWith(
+      2,
+      '/trade/order/retry-wechat-shipping',
+      undefined,
+      { params: { id: 10 } },
     );
   });
 });

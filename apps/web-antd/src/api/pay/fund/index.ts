@@ -12,7 +12,10 @@ export namespace PayFundApi {
     refundedAmount?: number;
     returnedAmount?: number;
     status?: number;
+    clearingStatus?: number;
     channelDetailNo?: string;
+    fundControlStatus?: string;
+    fundUnfrozenTime?: number | string;
   }
 
   export interface Order {
@@ -23,6 +26,8 @@ export namespace PayFundApi {
     refundPrice?: number;
     clearingStatus?: number;
     divideStatus?: number;
+    fundControlStatus?: string;
+    fundUnfrozenTime?: number | string;
     lastError?: string;
     nextRetryTime?: string;
     details?: OrderDetail[];

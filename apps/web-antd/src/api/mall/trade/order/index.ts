@@ -64,6 +64,7 @@ export namespace MallOrderApi {
     }; // 推广用户信息
     logs?: OrderLog[]; // 订单操作日志
     subOrders?: OrderSub[]; // 商家履约订单
+    wechatShipping?: WechatShipping;
   }
 
   /** 商家履约订单 */
@@ -90,6 +91,15 @@ export namespace MallOrderApi {
     receiveTime?: Date;
     refundStatus?: number;
     afterSaleStatus?: number;
+    wechatShipping?: WechatShipping;
+  }
+
+  export interface WechatShipping {
+    status: 'MANUAL_REQUIRED' | 'PENDING' | 'RETRY' | 'SYNCED';
+    attempts: number;
+    errorCode?: string;
+    nextRetryTime?: number | string;
+    retryable?: boolean;
   }
 
   /** 订单项 */
@@ -221,6 +231,15 @@ export function getExpressTrackList(id: number) {
 /** 订单发货 */
 export function deliveryOrder(data: MallOrderApi.OrderUpdateDeliveryReqVO) {
   return requestClient.put('/trade/order/delivery', data);
+}
+
+/** 重新排队同步微信发货信息 */
+export function retryWechatShipping(id: number, subOrderId?: number) {
+  return requestClient.put<boolean>(
+    '/trade/order/retry-wechat-shipping',
+    undefined,
+    { params: subOrderId === undefined ? { id } : { id, subOrderId } },
+  );
 }
 
 /** 订单备注 */

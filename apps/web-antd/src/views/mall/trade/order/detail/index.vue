@@ -25,6 +25,7 @@ import {
   getExpressTrackList,
   getOrder,
   pickUpOrder,
+  retryWechatShipping,
 } from '#/api/mall/trade/order';
 import { useDescription } from '#/components/description';
 import { DictTag } from '#/components/dict-tag';
@@ -47,6 +48,7 @@ import {
   useOrderStatusSchema,
   useProductColumns,
 } from './data';
+import WechatShippingStatus from './wechat-shipping-status.vue';
 
 defineOptions({ name: 'TradeOrderDetail' });
 
@@ -55,6 +57,7 @@ const router = useRouter();
 const tabs = useTabs();
 
 const loading = ref(false);
+const retryingWechatShipping = ref(false);
 const orderId = ref(0);
 const order = ref<MallOrderApi.Order>({
   logs: [],
@@ -253,6 +256,23 @@ const handleRefund = () => {
   refundFormModalApi.setData(order.value).open();
 };
 
+async function handleWechatShippingRetry(subOrderId?: number) {
+  const id = order.value.id;
+  if (id === undefined || retryingWechatShipping.value) {
+    return;
+  }
+  retryingWechatShipping.value = true;
+  try {
+    const queued = await retryWechatShipping(id, subOrderId);
+    if (queued) {
+      message.success('已提交微信发货同步');
+    }
+    await getDetail();
+  } finally {
+    retryingWechatShipping.value = false;
+  }
+}
+
 /** 核销 */
 const handlePickUp = async () => {
   await confirm('确认核销订单吗？');
@@ -391,6 +411,26 @@ onActivated(() => {
     <div class="mb-4">
       <OrderStatusDescriptions :data="order" />
     </div>
+    <Card
+      v-if="order.wechatShipping"
+      class="mb-4"
+      size="small"
+      title="微信发货同步"
+    >
+      <WechatShippingStatus :shipping="order.wechatShipping">
+        <TableAction
+          v-if="order.wechatShipping.retryable"
+          :actions="[
+            {
+              label: '重试同步',
+              auth: ['trade:order:update'],
+              disabled: retryingWechatShipping,
+              onClick: () => handleWechatShippingRetry(),
+            },
+          ]"
+        />
+      </WechatShippingStatus>
+    </Card>
     <!-- 商家履约订单 -->
     <div v-if="order.subOrders?.length" class="mb-4">
       <Card size="small" title="商家履约订单">
@@ -421,6 +461,23 @@ onActivated(() => {
                   formatDateTime(subOrder.deliveryTime) || '-'
                 }}</span>
             </div>
+            <WechatShippingStatus
+              v-if="subOrder.wechatShipping"
+              :shipping="subOrder.wechatShipping"
+              class="mt-2"
+            >
+              <TableAction
+                v-if="subOrder.wechatShipping.retryable && subOrder.id"
+                :actions="[
+                  {
+                    label: '重试同步',
+                    auth: ['trade:order:update'],
+                    disabled: retryingWechatShipping,
+                    onClick: () => handleWechatShippingRetry(subOrder.id),
+                  },
+                ]"
+              />
+            </WechatShippingStatus>
           </div>
         </div>
       </Card>

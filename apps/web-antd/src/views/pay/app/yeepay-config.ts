@@ -118,6 +118,23 @@ export function createYeepayChannelFormSchema(): VbenFormSchema[] {
       componentProps: { placeholder: '请输入平台统一微信小程序 AppID' },
     },
     {
+      label: '微信发货资金管控',
+      fieldName: 'config.orderShippingManaged',
+      component: 'Switch',
+      help: '在该支付渠道开通易宝订单发货资金管控后启用。',
+      componentProps: {
+        checkedChildren: '已启用',
+        unCheckedChildren: '已关闭',
+      },
+    },
+    {
+      label: '微信支付单号报文字段',
+      fieldName: 'config.wechatTransactionIdField',
+      component: 'Input',
+      help: '填写联调确认的易宝报文字段名，该字段应返回微信支付单号。',
+      componentProps: { placeholder: '请输入已核实的字段名' },
+    },
+    {
       label: '资金处理方式',
       fieldName: 'config.fundProcessType',
       component: 'RadioGroup',
@@ -258,6 +275,8 @@ export function createYeepayChannelDefaults(): Record<string, unknown> {
     parentMerchantNo: undefined,
     collectionMerchantNo: undefined,
     appId: undefined,
+    orderShippingManaged: false,
+    wechatTransactionIdField: undefined,
     fundProcessType: 'DELAY_SETTLE',
     platformDivideProportion: 1,
     businessRole: 'SETTLED_MERCHANT',
