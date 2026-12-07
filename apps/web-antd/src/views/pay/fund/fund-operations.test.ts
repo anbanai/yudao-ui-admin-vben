@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildManualCommand,
   formatFen,
+  fundControlStatusLabel,
   mayRetryDivide,
   mayRetryRefund,
   parsePositiveId,
@@ -10,6 +11,14 @@ import {
 } from './fund-operations';
 
 describe('financial operation commands', () => {
+  it('distinguishes controlled funds awaiting thaw from funds ready for clearing', () => {
+    expect(fundControlStatusLabel('INIT')).toBe('管控处理中');
+    expect(fundControlStatusLabel('FROZEN')).toBe('已冻结');
+    expect(fundControlStatusLabel('UN_FROZEN')).toBe('已解冻');
+    expect(fundControlStatusLabel(undefined)).toBe('—');
+    expect(fundControlStatusLabel('UNRECOGNIZED')).toBe('待核实');
+  });
+
   it('uses the fund order ID for divide retry and trims audit fields', () => {
     expect(
       buildManualCommand(

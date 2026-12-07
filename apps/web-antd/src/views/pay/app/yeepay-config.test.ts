@@ -7,6 +7,23 @@ import {
 } from './yeepay-config';
 
 describe('yeePay channel configuration', () => {
+  it('defaults WeChat shipping management to off and accepts the verified YeePay field name', () => {
+    const defaults = createYeepayChannelDefaults();
+    expect(defaults.orderShippingManaged).toBe(false);
+    expect(defaults.wechatTransactionIdField).toBeUndefined();
+
+    const schema = createYeepayChannelFormSchema();
+    expect(
+      schema.find((field) => field.fieldName === 'config.orderShippingManaged')
+        ?.component,
+    ).toBe('Switch');
+    expect(
+      schema.find(
+        (field) => field.fieldName === 'config.wechatTransactionIdField',
+      )?.component,
+    ).toBe('Input');
+  });
+
   it('exposes the aggregate mini-program channel alongside other channels', () => {
     expect(PayChannelEnum.YEEPAY_WX_LITE).toEqual({
       code: 'yeepay_wx_lite',

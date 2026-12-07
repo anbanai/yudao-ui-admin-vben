@@ -7,6 +7,7 @@ import { computed, onMounted, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { Page } from '@vben/common-ui';
+import { formatDateTime } from '@vben/utils';
 
 import {
   Alert,
@@ -47,6 +48,7 @@ import {
   auditLimits,
   buildManualCommand,
   formatFen,
+  fundControlStatusLabel,
   mayRetryDivide,
   mayRetryRefund,
   parsePositiveId,
@@ -155,6 +157,9 @@ const orderDetailColumns = [
   { title: '已退款（元）', key: 'refundedAmount', width: 120 },
   { title: '已归还（元）', key: 'returnedAmount', width: 120 },
   { title: '状态', key: 'status', width: 130 },
+  { title: '清算状态', key: 'clearingStatus', width: 120 },
+  { title: '资金管控', key: 'fundControlStatus', width: 115 },
+  { title: '解冻时间', key: 'fundUnfrozenTime', width: 175 },
   { title: '渠道明细号', dataIndex: 'channelDetailNo', width: 180 },
 ];
 const refundColumns = [
@@ -806,6 +811,12 @@ onMounted(loadOrders);
             <DescriptionsItem label="分账状态">
               {{ statusLabel(orderDetail.divideStatus) }}
             </DescriptionsItem>
+            <DescriptionsItem label="资金管控">
+              {{ fundControlStatusLabel(orderDetail.fundControlStatus) }}
+            </DescriptionsItem>
+            <DescriptionsItem label="解冻时间">
+              {{ formatDateTime(orderDetail.fundUnfrozenTime) || '—' }}
+            </DescriptionsItem>
             <DescriptionsItem label="已退款（元）">
               {{ formatFen(orderDetail.refundPrice) }}
             </DescriptionsItem>
@@ -833,7 +844,7 @@ onMounted(loadOrders);
             :columns="orderDetailColumns"
             :data-source="orderDetail.details ?? []"
             row-key="id"
-            :scroll="{ x: 1200 }"
+            :scroll="{ x: 1450 }"
             :pagination="false"
           >
             <template #bodyCell="{ column, record }">
@@ -843,6 +854,15 @@ onMounted(loadOrders);
               >
                 {{ statusLabel(record.status) }}
               </Tag>
+              <template v-else-if="column.key === 'fundControlStatus'">
+                {{ fundControlStatusLabel(record.fundControlStatus) }}
+              </template>
+              <template v-else-if="column.key === 'clearingStatus'">
+                {{ statusLabel(record.clearingStatus) }}
+              </template>
+              <template v-else-if="column.key === 'fundUnfrozenTime'">
+                {{ formatDateTime(record.fundUnfrozenTime) || '—' }}
+              </template>
               <template
                 v-else-if="
                   [
