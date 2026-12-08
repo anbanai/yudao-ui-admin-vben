@@ -14,7 +14,7 @@ export namespace MallSfLogisticsApi {
 
   export interface Device {
     id?: number;
-    merchantId?: number;
+    merchantId?: null | number;
     deviceCode: string;
     deviceName: string;
     printerName?: string;
@@ -115,9 +115,9 @@ export const getSfDelegateMerchants = () =>
   );
 export const getPrintDevices = () =>
   requestClient.get<MallSfLogisticsApi.Device[]>(`${baseUrl}/devices`);
-export const enrollPrintDevice = (merchantId: number) =>
+export const enrollPrintDevice = (merchantId?: number) =>
   requestClient.post<MallSfLogisticsApi.Device>(
-    `${baseUrl}/devices/enroll?merchantId=${merchantId}`,
+    `${baseUrl}/devices/enroll${merchantId === undefined ? '' : `?merchantId=${merchantId}`}`,
   );
 export const testPrintDevice = (
   merchantId: number,

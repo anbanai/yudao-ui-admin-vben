@@ -34,6 +34,7 @@ const loading = ref(false);
 const devices = ref<MallSfLogisticsApi.Device[]>([]);
 const now = useNow();
 const merchants = ref<{ id: number; name: string; storeName?: string }[]>([]);
+const deviceScope = ref<'all' | 'merchant'>('all');
 const merchantId = ref<number>();
 const enrolling = ref(false);
 const supportedPaperSpecs = ref<string[]>([]);
@@ -41,7 +42,7 @@ const paperSpec = ref<SfPaperSpecValue>();
 const testingDeviceId = ref<number>();
 let fetchingDevices = false;
 const columns = [
-  { title: '商家名称', key: 'merchant' },
+  { title: '商家范围', key: 'merchant' },
   { title: '设备', dataIndex: 'deviceName' },
   { title: '打印机选择', key: 'printer' },
   { title: '状态', key: 'status' },
@@ -67,7 +68,7 @@ async function loadMerchants() {
   merchants.value = await getSimpleMerchantList();
 }
 function getMerchantName(id?: null | number) {
-  if (id === undefined || id === null) return '未关联商家';
+  if (id === undefined || id === null) return '全部商家（当前租户）';
   const merchant = merchants.value.find((item) => item.id === id);
   return merchant?.storeName || merchant?.name || `商家 ${id}`;
 }
@@ -89,10 +90,16 @@ function downloadConfig(configFile: string) {
   });
 }
 async function enroll() {
-  if (!merchantId.value || enrolling.value) return;
+  if (
+    (deviceScope.value === 'merchant' && !merchantId.value) ||
+    enrolling.value
+  )
+    return;
   enrolling.value = true;
   try {
-    const result = await enrollPrintDevice(merchantId.value);
+    const result = await enrollPrintDevice(
+      deviceScope.value === 'merchant' ? merchantId.value : undefined,
+    );
     if (!result.configFile) throw new Error('服务端未生成配置文件');
     downloadConfig(result.configFile);
     message.success(
@@ -103,11 +110,13 @@ async function enroll() {
     enrolling.value = false;
   }
 }
-async function testPrint(deviceId?: number, deviceMerchantId?: number) {
+async function testPrint(deviceId?: number, deviceMerchantId?: null | number) {
   if (
     !merchantId.value ||
     !deviceId ||
-    deviceMerchantId !== merchantId.value ||
+    (deviceMerchantId !== undefined &&
+      deviceMerchantId !== null &&
+      deviceMerchantId !== merchantId.value) ||
     !paperSpec.value
   ) {
     return;
@@ -135,9 +144,19 @@ onMounted(() => {
   <Page title="打印设备" auto-content-height>
     <Space class="mb-4" wrap>
       <Select
+        v-model:value="deviceScope"
+        class="w-40"
+        :options="[
+          { label: '全部商家', value: 'all' },
+          { label: '指定商家', value: 'merchant' },
+        ]"
+      />
+      <Select
         v-model:value="merchantId"
         class="w-72"
-        placeholder="绑定寄件商家"
+        :placeholder="
+          deviceScope === 'merchant' ? '选择寄件商家' : '测试打印商家'
+        "
         :options="
           merchants.map((merchant) => ({
             label: merchant.storeName || merchant.name,
@@ -148,7 +167,7 @@ onMounted(() => {
       <Button
         type="primary"
         :loading="enrolling"
-        :disabled="!merchantId"
+        :disabled="deviceScope === 'merchant' && !merchantId"
         @click="enroll"
       >
         平台下载配置并注册工作站
@@ -171,7 +190,7 @@ onMounted(() => {
       type="info"
       show-icon
       message="工作站由平台统一管理"
-      description="平台管理员在此下载并注册工作站配置。注册时绑定寄件商家，系统才能将该商家的顺丰运单发送到对应工作站；无需进入商家工作台操作。下载后在对应电脑的 PrintBridge 中导入，打印任务使用该电脑当前的系统默认打印机。"
+      description="选择全部商家后，工作站可打印当前租户内所有商家的物流订单。选择指定商家后，工作站仅处理该商家的订单。下载配置后在对应电脑的 PrintBridge 中导入，打印任务使用该电脑当前的系统默认打印机。"
     />
     <Table
       row-key="id"
@@ -208,7 +227,10 @@ onMounted(() => {
             :disabled="
               record.pending ||
               record.status !== 0 ||
-              record.merchantId !== merchantId ||
+              (record.merchantId !== null &&
+                record.merchantId !== undefined &&
+                record.merchantId !== merchantId) ||
+              !merchantId ||
               !paperSpec
             "
             @click="testPrint(record.id, record.merchantId)"

@@ -96,7 +96,7 @@ it('distinguishes same-name workstations and formats each last connection', asyn
     expect(host.textContent).toContain('PrintBridge 当前配置的默认打印机');
     expect(host.textContent).toContain('平台下载配置并注册工作站');
     expect(host.textContent).toContain('工作站由平台统一管理');
-    expect(host.textContent).toContain('无需进入商家工作台操作');
+    expect(host.textContent).toContain('当前租户内所有商家的物流订单');
     expect(firstDeviceRow).toContain(formatDateTime(1_796_117_692_000));
     expect(firstDeviceRow).toContain('在线');
     expect(rows.find((row) => row?.includes('离线'))).toContain('暂无连接记录');
@@ -187,15 +187,57 @@ it('downloads regenerated workstation configuration after enrollment', async () 
       app as unknown as {
         _instance: {
           setupState: {
+            deviceScope: 'all' | 'merchant';
             enroll: () => Promise<void>;
             merchantId: number;
           };
         };
       }
     )._instance.setupState;
+    setupState.deviceScope = 'merchant';
     setupState.merchantId = 41;
     await setupState.enroll();
 
+    expect(enrollPrintDevice).toHaveBeenCalledWith(41);
+    expect(downloadFileFromBlobPart).toHaveBeenCalledWith({
+      fileName: 'printbridge-config.json',
+      source: expect.any(Blob),
+    });
+  } finally {
+    app.unmount();
+    vi.mocked(enrollPrintDevice).mockReset();
+    mocks.downloadFileFromBlobPart.mockReset();
+  }
+});
+
+it('registers a tenant-wide workstation without a merchant selection', async () => {
+  const host = document.createElement('div');
+  const app = createApp(Devices);
+  vi.mocked(enrollPrintDevice).mockResolvedValue({
+    configFile: '{"format":"printbridge-config-encrypted"}',
+    defaultFlag: true,
+    deviceCode: 'device-all',
+    deviceName: '共享工作站',
+    status: 0,
+  });
+  app.mount(host);
+
+  try {
+    const setupState = (
+      app as unknown as {
+        _instance: {
+          setupState: {
+            deviceScope: 'all' | 'merchant';
+            enroll: () => Promise<void>;
+            merchantId?: number;
+          };
+        };
+      }
+    )._instance.setupState;
+    await setupState.enroll();
+
+    expect(setupState.deviceScope).toBe('all');
+    expect(enrollPrintDevice).toHaveBeenCalledWith(undefined);
     expect(downloadFileFromBlobPart).toHaveBeenCalledWith({
       fileName: 'printbridge-config.json',
       source: expect.any(Blob),
