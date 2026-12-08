@@ -22,6 +22,21 @@ vi.mock('#/api/mall/trade/delivery/pickUpStore', () => ({
 }));
 
 describe('trade order search form', () => {
+  it('accepts only an integer member UID', () => {
+    const userIdField = useGridFormSchema().find(
+      (field) => field.fieldName === 'userId',
+    );
+
+    expect(userIdField).toMatchObject({
+      component: 'InputNumber',
+      label: '用户 UID',
+    });
+    expect(userIdField?.componentProps).toMatchObject({
+      min: 1,
+      precision: 0,
+    });
+  });
+
   it('supports filtering by product name', () => {
     const productNameField = useGridFormSchema().find(
       (field) => field.fieldName === 'productName',

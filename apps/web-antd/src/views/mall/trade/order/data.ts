@@ -149,10 +149,11 @@ export function useGridFormSchema(): VbenFormSchema[] {
     {
       fieldName: 'userId',
       label: '用户 UID',
-      component: 'Input',
+      component: 'InputNumber',
       componentProps: {
+        min: 1,
+        precision: 0,
         placeholder: '请输入用户 UID',
-        allowClear: true,
       },
     },
     {
