@@ -115,17 +115,14 @@ export const getSfDelegateMerchants = () =>
   );
 export const getPrintDevices = () =>
   requestClient.get<MallSfLogisticsApi.Device[]>(`${baseUrl}/devices`);
-export const enrollPrintDevice = (merchantId?: number) =>
-  requestClient.post<MallSfLogisticsApi.Device>(
-    `${baseUrl}/devices/enroll${merchantId === undefined ? '' : `?merchantId=${merchantId}`}`,
-  );
+export const enrollPrintDevice = () =>
+  requestClient.post<MallSfLogisticsApi.Device>(`${baseUrl}/devices/enroll`);
 export const testPrintDevice = (
-  merchantId: number,
   deviceId: number,
   data: { paperHeightMm: number; paperWidthMm: number },
 ) =>
   requestClient.post<MallSfLogisticsApi.PrintTask>(
-    `${baseUrl}/devices/${deviceId}/test-print?merchantId=${merchantId}`,
+    `${baseUrl}/devices/${deviceId}/test-print`,
     data,
   );
 export const createSfWaybill = (data: {

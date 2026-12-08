@@ -7,6 +7,7 @@ import { expect, it, vi } from 'vitest';
 import {
   enrollPrintDevice,
   getPrintDevices,
+  testPrintDevice,
 } from '#/api/mall/trade/logistics/sf';
 
 import Devices from './index.vue';
@@ -69,6 +70,7 @@ vi.mock('#/api/mall/trade/logistics/sf', () => ({
       status: 0,
     },
   ]),
+  testPrintDevice: vi.fn(),
 }));
 vi.mock('#/api/mall/product/merchant', () => ({
   getSimpleMerchantList: async () => [
@@ -187,18 +189,14 @@ it('downloads regenerated workstation configuration after enrollment', async () 
       app as unknown as {
         _instance: {
           setupState: {
-            deviceScope: 'all' | 'merchant';
             enroll: () => Promise<void>;
-            merchantId: number;
           };
         };
       }
     )._instance.setupState;
-    setupState.deviceScope = 'merchant';
-    setupState.merchantId = 41;
     await setupState.enroll();
 
-    expect(enrollPrintDevice).toHaveBeenCalledWith(41);
+    expect(enrollPrintDevice).toHaveBeenCalledWith();
     expect(downloadFileFromBlobPart).toHaveBeenCalledWith({
       fileName: 'printbridge-config.json',
       source: expect.any(Blob),
@@ -227,17 +225,14 @@ it('registers a tenant-wide workstation without a merchant selection', async () 
       app as unknown as {
         _instance: {
           setupState: {
-            deviceScope: 'all' | 'merchant';
             enroll: () => Promise<void>;
-            merchantId?: number;
           };
         };
       }
     )._instance.setupState;
     await setupState.enroll();
 
-    expect(setupState.deviceScope).toBe('all');
-    expect(enrollPrintDevice).toHaveBeenCalledWith(undefined);
+    expect(enrollPrintDevice).toHaveBeenCalledWith();
     expect(downloadFileFromBlobPart).toHaveBeenCalledWith({
       fileName: 'printbridge-config.json',
       source: expect.any(Blob),
@@ -246,5 +241,35 @@ it('registers a tenant-wide workstation without a merchant selection', async () 
     app.unmount();
     vi.mocked(enrollPrintDevice).mockReset();
     mocks.downloadFileFromBlobPart.mockReset();
+  }
+});
+
+it('prints a workstation diagnostic without selecting a merchant', async () => {
+  const host = document.createElement('div');
+  const app = createApp(Devices);
+  vi.mocked(testPrintDevice).mockResolvedValue({ jobId: 'JOB-1' } as never);
+  app.mount(host);
+
+  try {
+    const setupState = (
+      app as unknown as {
+        _instance: {
+          setupState: {
+            paperSpec: string;
+            testPrint: (deviceId: number) => Promise<void>;
+          };
+        };
+      }
+    )._instance.setupState;
+    setupState.paperSpec = 'SF_100_150';
+    await setupState.testPrint(1);
+
+    expect(testPrintDevice).toHaveBeenCalledWith(1, {
+      paperHeightMm: 130,
+      paperWidthMm: 76,
+    });
+  } finally {
+    app.unmount();
+    vi.mocked(testPrintDevice).mockReset();
   }
 });
