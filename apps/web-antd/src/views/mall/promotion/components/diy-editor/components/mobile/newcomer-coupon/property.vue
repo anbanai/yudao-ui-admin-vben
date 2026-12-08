@@ -28,7 +28,7 @@ async function choose(rows: MallCouponTemplateApi.CouponTemplate[]) {
     template.takeType !== 1 ||
     !template.newcomerOnly
   ) {
-    message.error('模板必须已启用、用户主动领取且开启首页新人券');
+    message.error('请选择已启用的直接领取模板，并开启“首页新人券”');
     return;
   }
   data.value.templateId = template.id;
