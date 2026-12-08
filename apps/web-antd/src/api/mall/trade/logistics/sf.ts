@@ -77,6 +77,7 @@ export namespace MallSfLogisticsApi {
     copies: number;
     leaseExpireTime?: string;
     lastError?: string;
+    autoRetryCount?: number;
     createTime?: string;
   }
 

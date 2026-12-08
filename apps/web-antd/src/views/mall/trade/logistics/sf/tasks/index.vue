@@ -20,6 +20,7 @@ const columns = [
   { title: '订单', dataIndex: 'orderId' },
   { title: '设备', key: 'device' },
   { title: '状态', key: 'status' },
+  { title: '自动重试', key: 'retryCount' },
   { title: '纸张', key: 'paper' },
   { title: '租约到期', dataIndex: 'leaseExpireTime' },
   { title: '错误', dataIndex: 'lastError' },
@@ -74,6 +75,9 @@ onMounted(load);
         <template v-else-if="column.key === 'paper'">
           {{ record.paperWidthMm }}×{{ record.paperHeightMm }} mm /
           {{ record.dpi }} DPI
+        </template>
+        <template v-else-if="column.key === 'retryCount'">
+          {{ record.autoRetryCount || 0 }} / 3
         </template>
         <template v-else-if="column.key === 'device'">
           {{ deviceNames.get(record.deviceId) || record.deviceId }}
