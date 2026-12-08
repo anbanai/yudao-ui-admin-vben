@@ -38,13 +38,25 @@ export function useFormSchema(): VbenFormSchema[] {
     },
     {
       fieldName: 'experience',
-      label: '升级经验',
+      label: '升级经验值',
       component: 'InputNumber',
       componentProps: {
         class: '!w-full',
         min: 0,
         precision: 0,
-        placeholder: '请输入升级经验',
+        placeholder: '请输入升级经验值',
+      },
+      rules: 'required',
+    },
+    {
+      fieldName: 'consumptionThresholdYuan',
+      label: '年度累计消费门槛（元）',
+      component: 'InputNumber',
+      componentProps: {
+        class: '!w-full',
+        min: 0,
+        precision: 2,
+        placeholder: '请输入年度累计消费门槛（元）',
       },
       rules: 'required',
     },

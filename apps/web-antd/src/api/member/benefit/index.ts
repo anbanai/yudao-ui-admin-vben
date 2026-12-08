@@ -10,6 +10,8 @@ export namespace MemberBenefitApi {
     type: number;
     description?: string;
     icon?: string;
+    popupEnabled?: boolean;
+    popupImageUrl?: string;
     actionType: number;
     couponTemplateId?: number;
     status: number;

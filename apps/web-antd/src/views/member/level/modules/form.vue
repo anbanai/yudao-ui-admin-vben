@@ -43,15 +43,18 @@ const [Modal, modalApi] = useVbenModal({
     modalApi.lock();
     // 提交表单
     const values = (await formApi.getValues()) as MemberLevelApi.Level & {
+      consumptionThresholdYuan: number;
       pointTradeGiveMultiplierDisplay: number;
     };
     const data = {
       ...values,
+      consumptionThreshold: Math.round(values.consumptionThresholdYuan * 100),
       pointTradeGiveMultiplier: Math.round(
         values.pointTradeGiveMultiplierDisplay * 1000,
       ),
     };
     delete (data as Partial<typeof data>).pointTradeGiveMultiplierDisplay;
+    delete (data as Partial<typeof data>).consumptionThresholdYuan;
     try {
       await (formData.value?.id ? updateLevel(data) : createLevel(data));
       // 关闭并提示
@@ -70,7 +73,10 @@ const [Modal, modalApi] = useVbenModal({
     // 加载数据
     const data = modalApi.getData() as MemberLevelApi.Level;
     if (!data || !data.id) {
-      await formApi.setValues({ pointTradeGiveMultiplierDisplay: 1 });
+      await formApi.setValues({
+        pointTradeGiveMultiplierDisplay: 1,
+        consumptionThresholdYuan: 0,
+      });
       return;
     }
     modalApi.lock();
@@ -79,6 +85,8 @@ const [Modal, modalApi] = useVbenModal({
       // 设置到 values
       await formApi.setValues({
         ...formData.value,
+        consumptionThresholdYuan:
+          (formData.value.consumptionThreshold ?? 0) / 100,
         pointTradeGiveMultiplierDisplay:
           (formData.value.pointTradeGiveMultiplier ?? 1000) / 1000,
       });

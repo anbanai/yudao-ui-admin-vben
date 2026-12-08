@@ -7,12 +7,13 @@ export namespace MemberLevelApi {
     name: string;
     level: number;
     experience: number;
+    consumptionThreshold?: number;
     value: number;
     discountPercent: number;
     /** 消费返积分倍率，千分比：1200 表示 1.2 倍 */
     pointTradeGiveMultiplier: number;
     icon: string;
-    bgUrl: string;
+    backgroundUrl: string;
     status: number;
     createTime?: Date;
   }

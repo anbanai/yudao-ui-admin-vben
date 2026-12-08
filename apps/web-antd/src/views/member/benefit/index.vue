@@ -17,6 +17,7 @@ import {
   Popconfirm,
   Select,
   SelectOption,
+  Switch,
   Table,
   TabPane,
   Tabs,
@@ -38,6 +39,7 @@ import {
   updateBenefitDefinition,
 } from '#/api/member/benefit';
 import { getLevelList } from '#/api/member/level';
+import { ImageUpload } from '#/components/upload';
 
 type Operation = 'adjust' | 'grant' | 'revoke';
 const loading = ref(false);
@@ -181,6 +183,10 @@ async function saveDefinition() {
   }
   if (definition.actionType === 1 && !definition.couponTemplateId) {
     message.warning('券类权益需要配置优惠券模板');
+    return;
+  }
+  if (definition.popupEnabled && !definition.popupImageUrl) {
+    message.warning('启用弹框时请上传弹框图片');
     return;
   }
   saving.value = true;
@@ -543,8 +549,14 @@ onMounted(() => {
         <FormItem label="说明">
           <Input.TextArea v-model:value="definition.description" :rows="2" />
         </FormItem>
-        <FormItem label="图标地址">
-          <Input v-model:value="definition.icon" />
+        <FormItem label="权益图标">
+          <ImageUpload v-model:value="definition.icon" />
+        </FormItem>
+        <FormItem label="点击弹框">
+          <Switch v-model:checked="definition.popupEnabled" />
+        </FormItem>
+        <FormItem v-if="definition.popupEnabled" label="弹框图片" required>
+          <ImageUpload v-model:value="definition.popupImageUrl" />
         </FormItem>
         <FormItem label="类型">
           <InputNumber
