@@ -16,7 +16,10 @@ import {
   Tag,
 } from 'ant-design-vue';
 
-import { batchCreateSfWaybills } from '#/api/mall/trade/logistics/sf';
+import {
+  batchCreateSfWaybills,
+  createOrderSfWaybills,
+} from '#/api/mall/trade/logistics/sf';
 
 import {
   getPrintTaskErrorMessage,
@@ -57,7 +60,7 @@ function openWaybillManagement() {
 }
 
 const [Modal, modalApi] = useVbenModal({
-  confirmText: '批量发货',
+  confirmText: '创建打印任务',
   async onConfirm() {
     const orderIds = orders.value
       .map((order) => order.id)
@@ -68,15 +71,16 @@ const [Modal, modalApi] = useVbenModal({
     }
     modalApi.lock();
     try {
-      results.value = await batchCreateSfWaybills({
-        orderIds,
-      });
+      results.value =
+        orderIds.length === 1
+          ? await createOrderSfWaybills({ orderId: orderIds[0]! })
+          : await batchCreateSfWaybills({ orderIds });
       emit('success');
       if (summary.value.failed === 0) {
-        message.success('批量订单已进入 PrintBridge 打印队列');
+        message.success('运单已进入 PrintBridge 打印队列');
       } else {
         message.warning(
-          `${summary.value.failed} 个订单处理失败，请到运单管理查看`,
+          `${summary.value.failed} 个履约单处理失败，请到运单管理查看`,
         );
       }
     } finally {
@@ -96,21 +100,25 @@ const [Modal, modalApi] = useVbenModal({
 </script>
 
 <template>
-  <Modal title="批量顺丰打单发货" class="w-[900px]">
+  <Modal
+    :title="orders.length === 1 ? '顺丰打单发货' : '批量顺丰打单发货'"
+    class="w-[900px]"
+  >
     <Descriptions :column="1" bordered size="small">
       <Descriptions.Item label="订单数量">
         {{ orders.length }} 单
       </Descriptions.Item>
       <Descriptions.Item label="订单范围">
-        当前列表页选中的待发货快递订单
+        <template v-if="orders.length === 1">{{ orders[0]?.no }}</template>
+        <template v-else>当前列表页选中的待发货快递订单</template>
       </Descriptions.Item>
     </Descriptions>
 
     <Result
       v-if="results.length === 0"
       status="info"
-      title="确认后将为所有选中订单自动取号并加入打印队列"
-      sub-title="每个履约子单使用所属商家的寄件设置和 PrintBridge 当前配置的默认打印机，打印成功后自动确认发货。"
+      title="确认后将为所有待发货履约单自动取号并加入打印队列"
+      sub-title="系统按每个履约子单所属商家的寄件设置和 PrintBridge 默认打印机创建运单，打印成功后自动确认发货。"
     />
     <template v-else>
       <div class="mb-3 flex flex-wrap items-center gap-2">

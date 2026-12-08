@@ -1,10 +1,19 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+const appRoot = existsSync(
+  resolve(process.cwd(), 'src/views/mall/trade/order/index.vue'),
+)
+  ? process.cwd()
+  : resolve(process.cwd(), 'apps/web-antd');
 const source = readFileSync(
-  fileURLToPath(new URL('index.vue', import.meta.url)),
+  resolve(appRoot, 'src/views/mall/trade/order/index.vue'),
+  'utf8',
+);
+const detailSource = readFileSync(
+  resolve(appRoot, 'src/views/mall/trade/order/detail/index.vue'),
   'utf8',
 );
 
@@ -18,5 +27,38 @@ describe('trade order page layout', () => {
     );
     expect(source).not.toContain('<SummaryCard');
     expect(source).not.toContain('getOrderSummary');
+  });
+
+  it('routes single-order SF printing through automatic fulfillment processing', () => {
+    expect(source).toMatch(
+      /sfBatchDeliveryFormModalApi\s*\.setData\(\{\s*orders:\s*\[await getOrder\(row\.id\)\]\s*\}\)\s*\.open\(\);/,
+    );
+    expect(source).not.toContain(
+      "import SfDeliveryForm from './modules/sf-delivery-form.vue';",
+    );
+    expect(source).not.toContain('<SfDeliveryFormModal');
+    expect(detailSource).toMatch(
+      /sfBatchDeliveryFormModalApi\.setData\(\{ orders: \[order\.value\] \}\)\.open\(\);/,
+    );
+    expect(detailSource).not.toContain(
+      "import SfDeliveryForm from '../modules/sf-delivery-form.vue';",
+    );
+  });
+
+  it('uses the legacy single-order permissions while batch printing stays restricted', () => {
+    const batchFormSource = readFileSync(
+      resolve(
+        appRoot,
+        'src/views/mall/trade/order/modules/sf-batch-delivery-form.vue',
+      ),
+      'utf8',
+    );
+
+    expect(source).toContain(
+      "auth: ['trade:logistics:sf-waybill:create', 'trade:order:update'],",
+    );
+    expect(batchFormSource).toMatch(
+      /orderIds\.length === 1\s*\? await createOrderSfWaybills\(\{ orderId: orderIds\[0\]! \}\)\s*:\s*await batchCreateSfWaybills\(\{ orderIds \}\)/,
+    );
   });
 });

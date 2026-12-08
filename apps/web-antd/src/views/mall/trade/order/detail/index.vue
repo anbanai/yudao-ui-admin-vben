@@ -38,7 +38,7 @@ import DeliveryForm from '../modules/delivery-form.vue';
 import PriceForm from '../modules/price-form.vue';
 import RefundForm from '../modules/refund-form.vue';
 import RemarkForm from '../modules/remark-form.vue';
-import SfDeliveryForm from '../modules/sf-delivery-form.vue';
+import SfBatchDeliveryForm from '../modules/sf-batch-delivery-form.vue';
 import {
   useDeliveryInfoSchema,
   useExpressTrackColumns,
@@ -156,8 +156,8 @@ const [DeliveryFormModal, deliveryFormModalApi] = useVbenModal({
   destroyOnClose: true,
 });
 
-const [SfDeliveryFormModal, sfDeliveryFormModalApi] = useVbenModal({
-  connectedComponent: SfDeliveryForm,
+const [SfBatchDeliveryFormModal, sfBatchDeliveryFormModalApi] = useVbenModal({
+  connectedComponent: SfBatchDeliveryForm,
   destroyOnClose: true,
 });
 
@@ -237,7 +237,7 @@ const handleDelivery = () => {
 };
 
 const handleSfDelivery = () => {
-  sfDeliveryFormModalApi.setData(order.value).open();
+  sfBatchDeliveryFormModalApi.setData({ orders: [order.value] }).open();
 };
 
 const handleUpdateAddress = () => {
@@ -396,7 +396,7 @@ onActivated(() => {
 
     <!-- 各种操作的弹窗 -->
     <DeliveryFormModal @success="getDetail" />
-    <SfDeliveryFormModal @success="getDetail" />
+    <SfBatchDeliveryFormModal @success="getDetail" />
     <RemarkFormModal @success="getDetail" />
     <AddressFormModal @success="getDetail" />
     <PriceFormModal @success="getDetail" />

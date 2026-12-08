@@ -139,6 +139,11 @@ export const batchCreateSfWaybills = (data: { orderIds: number[] }) =>
     `${baseUrl}/waybills/batch-create`,
     data,
   );
+export const createOrderSfWaybills = (data: { orderId: number }) =>
+  requestClient.post<MallSfLogisticsApi.Waybill[]>(
+    `${baseUrl}/waybills/order-create`,
+    data,
+  );
 export const getSfWaybills = () =>
   requestClient.get<MallSfLogisticsApi.Waybill[]>(`${baseUrl}/waybills`);
 export const cancelSfWaybill = (id: number) =>

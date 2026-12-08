@@ -26,7 +26,6 @@ import { useGridColumns, useGridFormSchema } from './data';
 import DeliveryForm from './modules/delivery-form.vue';
 import RemarkForm from './modules/remark-form.vue';
 import SfBatchDeliveryForm from './modules/sf-batch-delivery-form.vue';
-import SfDeliveryForm from './modules/sf-delivery-form.vue';
 import { getOrderRemarkItems } from './remark-display';
 
 const { push } = useRouter();
@@ -38,11 +37,6 @@ const [DeliveryFormModal, deliveryFormModalApi] = useVbenModal({
 
 const [RemarkFormModal, remarkFormModalApi] = useVbenModal({
   connectedComponent: RemarkForm,
-  destroyOnClose: true,
-});
-
-const [SfDeliveryFormModal, sfDeliveryFormModalApi] = useVbenModal({
-  connectedComponent: SfDeliveryForm,
   destroyOnClose: true,
 });
 
@@ -76,7 +70,11 @@ async function handleDelivery(row: MallOrderApi.Order) {
 
 /** 创建顺丰运单和持久化打印任务；PrintBridge success 后由服务端发货。 */
 async function handleSfDelivery(row: MallOrderApi.Order) {
-  if (row.id) sfDeliveryFormModalApi.setData(await getOrder(row.id)).open();
+  if (row.id) {
+    sfBatchDeliveryFormModalApi
+      .setData({ orders: [await getOrder(row.id)] })
+      .open();
+  }
 }
 
 function handleBatchSfDelivery() {
@@ -168,7 +166,6 @@ onActivated(() => {
     </template>
 
     <DeliveryFormModal @success="handleRefresh" />
-    <SfDeliveryFormModal @success="handleRefresh" />
     <SfBatchDeliveryFormModal @success="handleRefresh" />
     <RemarkFormModal @success="handleRefresh" />
     <Grid class="min-h-0 flex-1" table-title="订单列表">
