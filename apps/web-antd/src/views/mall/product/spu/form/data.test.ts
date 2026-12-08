@@ -132,14 +132,14 @@ describe('商品基础信息表单', () => {
     );
   });
 
-  it('主图和轮播图限制为 3MB 的 JPG、PNG、BMP', async () => {
+  it('主图和轮播图允许 20MB 的 JPG、PNG、BMP', async () => {
     const { useInfoFormSchema } = await import('./data');
     const schema = useInfoFormSchema();
     for (const fieldName of ['picUrl', 'sliderPicUrls']) {
       expect(
         schema.find((item) => item.fieldName === fieldName)?.componentProps,
       ).toMatchObject({
-        maxSize: 3,
+        maxSize: 20,
         accept: ['jpg', 'jpeg', 'png', 'bmp', 'webp'],
         scene: 'product',
       });

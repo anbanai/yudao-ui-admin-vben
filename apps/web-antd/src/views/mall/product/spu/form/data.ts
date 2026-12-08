@@ -150,7 +150,7 @@ export function useInfoFormSchema(
       label: '商品封面图',
       component: 'ImageUpload',
       componentProps: {
-        maxSize: 3,
+        maxSize: 20,
         accept: ['jpg', 'jpeg', 'png', 'bmp', 'webp'],
         scene: 'product',
       },
@@ -163,7 +163,7 @@ export function useInfoFormSchema(
       componentProps: {
         maxNumber: 10,
         multiple: true,
-        maxSize: 3,
+        maxSize: 20,
         accept: ['jpg', 'jpeg', 'png', 'bmp', 'webp'],
         scene: 'product',
         sortable: true,

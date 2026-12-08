@@ -5,7 +5,7 @@ export const PRODUCT_IMAGE_ACCEPT = [
   'bmp',
   'webp',
 ] as const;
-export const PRODUCT_IMAGE_MAX_SIZE_BYTES = 3 * 1024 * 1024;
+export const PRODUCT_IMAGE_MAX_SIZE_BYTES = 20 * 1024 * 1024;
 export const MATERIAL_IMAGE_ACCEPT = [
   'gif',
   'jpg',
@@ -24,7 +24,7 @@ export function getProductImageValidationError(
     return '商品图片仅支持 JPG、PNG、BMP、WebP 格式';
   }
   if (fileSize > PRODUCT_IMAGE_MAX_SIZE_BYTES) {
-    return '商品图片大小不能超过 3MB，请压缩后再上传';
+    return '商品图片大小不能超过 20MB，请压缩后再上传';
   }
   return null;
 }

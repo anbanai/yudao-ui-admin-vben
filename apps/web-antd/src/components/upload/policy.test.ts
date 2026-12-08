@@ -8,7 +8,7 @@ import {
 } from './policy';
 
 describe('product image upload policy', () => {
-  it('accepts supported formats up to and including 3MB', () => {
+  it('accepts supported formats up to and including 20MB', () => {
     expect(
       getProductImageValidationError(
         'product.JPG',
@@ -20,7 +20,7 @@ describe('product image upload policy', () => {
     expect(getProductImageValidationError('product.webp', 1)).toBeNull();
   });
 
-  it('rejects GIF and images larger than 3MB', () => {
+  it('rejects GIF and images larger than 20MB', () => {
     expect(getProductImageValidationError('product.gif', 1)).toContain(
       '仅支持',
     );
@@ -29,7 +29,7 @@ describe('product image upload policy', () => {
         'product.jpg',
         PRODUCT_IMAGE_MAX_SIZE_BYTES + 1,
       ),
-    ).toContain('3MB');
+    ).toContain('20MB');
   });
 });
 

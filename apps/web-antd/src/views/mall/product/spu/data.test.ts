@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useGridFormSchema } from './data';
+import { useGridColumns, useGridFormSchema } from './data';
 
 const getCategoryList = vi.hoisted(() => vi.fn());
 
@@ -35,5 +35,14 @@ describe('商品列表分类筛选', () => {
       },
     ]);
     expect(getCategoryList).toHaveBeenCalledWith({});
+  });
+});
+
+describe('商品列表列', () => {
+  it('不展示成本价和市场价', () => {
+    const fields = useGridColumns()?.map((column) => column.field);
+
+    expect(fields).not.toContain('marketPrice');
+    expect(fields).not.toContain('costPrice');
   });
 });
