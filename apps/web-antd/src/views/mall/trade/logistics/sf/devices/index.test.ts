@@ -1,16 +1,29 @@
 import { createApp, nextTick } from 'vue';
 
-import { formatDateTime } from '@vben/utils';
+import { downloadFileFromBlobPart, formatDateTime } from '@vben/utils';
 
 import { expect, it, vi } from 'vitest';
 
-import { getPrintDevices } from '#/api/mall/trade/logistics/sf';
+import {
+  enrollPrintDevice,
+  getPrintDevices,
+} from '#/api/mall/trade/logistics/sf';
 
 import Devices from './index.vue';
 
 const mocks = vi.hoisted(() => ({
   clockRefs: [] as Array<{ value: Date }>,
+  downloadFileFromBlobPart: vi.fn(),
 }));
+
+vi.mock('@vben/utils', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@vben/utils')>();
+
+  return {
+    ...actual,
+    downloadFileFromBlobPart: mocks.downloadFileFromBlobPart,
+  };
+});
 
 vi.mock('@vueuse/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@vueuse/core')>();
@@ -154,5 +167,42 @@ it('updates connection status from heartbeat changes and the reactive clock', as
     app.unmount();
     devicesApi.mockReset();
     mocks.clockRefs.length = 0;
+  }
+});
+
+it('downloads regenerated workstation configuration after enrollment', async () => {
+  const host = document.createElement('div');
+  const app = createApp(Devices);
+  vi.mocked(enrollPrintDevice).mockResolvedValue({
+    configFile: '{"format":"printbridge-config-encrypted"}',
+    defaultFlag: true,
+    deviceCode: 'device-1',
+    deviceName: '工作站-1',
+    status: 0,
+  });
+  app.mount(host);
+
+  try {
+    const setupState = (
+      app as unknown as {
+        _instance: {
+          setupState: {
+            enroll: () => Promise<void>;
+            merchantId: number;
+          };
+        };
+      }
+    )._instance.setupState;
+    setupState.merchantId = 41;
+    await setupState.enroll();
+
+    expect(downloadFileFromBlobPart).toHaveBeenCalledWith({
+      fileName: 'printbridge-config.json',
+      source: expect.any(Blob),
+    });
+  } finally {
+    app.unmount();
+    vi.mocked(enrollPrintDevice).mockReset();
+    mocks.downloadFileFromBlobPart.mockReset();
   }
 });

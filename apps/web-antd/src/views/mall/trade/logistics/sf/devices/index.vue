@@ -6,7 +6,7 @@ import type { MallSfLogisticsApi } from '#/api/mall/trade/logistics/sf';
 import { onMounted, ref, watch } from 'vue';
 
 import { Page } from '@vben/common-ui';
-import { formatDateTime } from '@vben/utils';
+import { downloadFileFromBlobPart, formatDateTime } from '@vben/utils';
 
 import { useNow } from '@vueuse/core';
 import {
@@ -83,16 +83,10 @@ async function loadMerchantConfig(id?: number) {
   )?.value;
 }
 function downloadConfig(configFile: string) {
-  const url = URL.createObjectURL(
-    new Blob([configFile], { type: 'application/json;charset=utf-8' }),
-  );
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'printbridge-config.json';
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  downloadFileFromBlobPart({
+    fileName: 'printbridge-config.json',
+    source: new Blob([configFile], { type: 'application/json;charset=utf-8' }),
+  });
 }
 async function enroll() {
   if (!merchantId.value || enrolling.value) return;
@@ -102,7 +96,7 @@ async function enroll() {
     if (!result.configFile) throw new Error('服务端未生成配置文件');
     downloadConfig(result.configFile);
     message.success(
-      '配置已下载，请在对应工作站的 PrintBridge 中导入，密码留空',
+      '已触发配置下载，请确认浏览器已保存文件，再在工作站 PrintBridge 中导入，密码留空',
     );
     await load();
   } finally {
