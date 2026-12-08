@@ -372,6 +372,15 @@ export function useOtherFormSchema(): VbenFormSchema[] {
       hide: true,
     },
     {
+      fieldName: 'memberShopEnabled',
+      label: '加入会员商城',
+      component: 'Switch',
+      componentProps: {
+        checkedChildren: '已加入',
+        unCheckedChildren: '未加入',
+      },
+    },
+    {
       fieldName: 'sort',
       label: '商品排序',
       component: 'InputNumber',

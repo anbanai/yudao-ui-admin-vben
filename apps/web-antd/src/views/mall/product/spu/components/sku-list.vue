@@ -1,11 +1,12 @@
 <script lang="ts" setup>
 import type { MallSpuApi } from '#/api/mall/product/spu';
+import type { MemberLevelApi } from '#/api/member/level';
 import type {
   PropertyAndValues,
   RuleConfig,
 } from '#/views/mall/product/spu/components';
 
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 
 import {
   copyValueToTarget,
@@ -17,6 +18,7 @@ import {
 import { Button, Image, Input, InputNumber, message } from 'ant-design-vue';
 
 import { VxeColumn, VxeTable } from '#/adapter/vxe-table';
+import { getSimpleLevelList } from '#/api/member/level';
 import { ImageUpload } from '#/components/upload';
 
 import { createEmptySku } from './sku-reconcile';
@@ -71,6 +73,29 @@ function formatDetailMoney(value: null | number | string | undefined) {
 }
 
 const skuList = ref<MallSpuApi.Sku[]>([createEmptySku()]);
+const memberLevels = ref<MemberLevelApi.Level[]>([]);
+
+onMounted(async () => {
+  memberLevels.value = await getSimpleLevelList();
+});
+
+watch(
+  () => formData.value.skus,
+  (skus) => {
+    skus?.forEach((sku) => (sku.memberPrices ??= {}));
+    if (
+      formData.value.memberShopEnabled &&
+      !skus?.some((sku) =>
+        Object.values(sku.memberPrices ?? {}).some(
+          (price) => Number(price) > 0,
+        ),
+      )
+    ) {
+      formData.value.memberShopEnabled = false;
+    }
+  },
+  { immediate: true, deep: true },
+);
 
 watch(
   () => props.batchResetKey,
@@ -131,6 +156,29 @@ function validateSku() {
       message.warning(warningInfo);
       throw new Error(warningInfo);
     }
+    for (const [levelId, value] of Object.entries(sku.memberPrices ?? {})) {
+      if (value === undefined || value === null || value === '') continue;
+      const memberPrice = Number(value);
+      if (
+        !Number.isFinite(memberPrice) ||
+        memberPrice <= 0 ||
+        memberPrice >= Number(sku.price)
+      ) {
+        const messageText = `会员价必须大于 0 且低于销售价（等级 ID ${levelId}）`;
+        message.warning(messageText);
+        throw new Error(messageText);
+      }
+    }
+  }
+  if (
+    formData.value.memberShopEnabled &&
+    !skus.some((sku) =>
+      Object.values(sku.memberPrices ?? {}).some((price) => Number(price) > 0),
+    )
+  ) {
+    const warningInfo = '加入会员商城前请至少配置一个会员价。';
+    message.warning(warningInfo);
+    throw new Error(warningInfo);
   }
 }
 
@@ -211,6 +259,23 @@ defineExpose({
         <template #default="{ row }">
           <InputNumber
             v-model:value="row.price"
+            :min="0"
+            :precision="2"
+            :step="0.1"
+            class="w-full"
+          />
+        </template>
+      </VxeColumn>
+      <VxeColumn
+        v-for="level in memberLevels"
+        :key="`member-${level.id}`"
+        align="center"
+        :title="`${level.name}会员价`"
+        width="168"
+      >
+        <template #default="{ row }">
+          <InputNumber
+            v-model:value="row.memberPrices![level.id!]"
             :min="0"
             :precision="2"
             :step="0.1"
@@ -360,6 +425,17 @@ defineExpose({
       <VxeColumn align="center" title="销售价(元)" width="80">
         <template #default="{ row }">
           {{ formatDetailMoney(row.price) }}
+        </template>
+      </VxeColumn>
+      <VxeColumn
+        v-for="level in memberLevels"
+        :key="`member-${level.id}`"
+        align="center"
+        :title="`${level.name}会员价(元)`"
+        width="100"
+      >
+        <template #default="{ row }">
+          {{ formatDetailMoney(row.memberPrices?.[level.id!]) }}
         </template>
       </VxeColumn>
       <VxeColumn align="center" title="市场价(元)" width="80">

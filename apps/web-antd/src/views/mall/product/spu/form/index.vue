@@ -109,6 +109,7 @@ function otherSettings(form?: ProductDraft['form']) {
     buyLimitLevel: form?.buyLimitLevel ?? ('ALL' as const),
     giveIntegral: form?.giveIntegral ?? 0,
     pointDiscountRate: form?.pointDiscountRate ?? 0,
+    memberShopEnabled: form?.memberShopEnabled ?? false,
     sort: form?.sort ?? 0,
     virtualSalesCount: form?.virtualSalesCount ?? 0,
   };
@@ -331,6 +332,12 @@ function prepareSubmissionValues(values: ProductFormValues): MallSpuApi.Spu {
       price: money(item.price),
       marketPrice: money(item.marketPrice),
       costPrice: money(item.costPrice),
+      memberPrices: Object.fromEntries(
+        Object.entries(item.memberPrices ?? {}).flatMap(([levelId, value]) => {
+          const price = money(value);
+          return price === undefined ? [] : [[levelId, price]];
+        }),
+      ),
       firstBrokeragePrice: money(item.firstBrokeragePrice),
       secondBrokeragePrice: money(item.secondBrokeragePrice),
     })),
@@ -658,6 +665,12 @@ function editableSkus(skus: MallSpuApi.Spu['skus']) {
     price: amount(item.price),
     marketPrice: amount(item.marketPrice),
     costPrice: amount(item.costPrice),
+    memberPrices: Object.fromEntries(
+      Object.entries(item.memberPrices ?? {}).flatMap(([levelId, value]) => {
+        const price = amount(value);
+        return price === undefined ? [] : [[levelId, price]];
+      }),
+    ),
     firstBrokeragePrice: amount(item.firstBrokeragePrice),
     secondBrokeragePrice: amount(item.secondBrokeragePrice),
   }));
