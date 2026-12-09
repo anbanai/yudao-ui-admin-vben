@@ -147,6 +147,15 @@ export function useGridFormSchema(): VbenFormSchema[] {
       },
     },
     {
+      fieldName: 'subNo',
+      label: '履约单号',
+      component: 'Input',
+      componentProps: {
+        placeholder: '请输入履约单号',
+        allowClear: true,
+      },
+    },
+    {
       fieldName: 'userId',
       label: '用户 UID',
       component: 'InputNumber',
@@ -484,6 +493,7 @@ export function useDeliveryFormSchema(): VbenFormSchema[] {
       component: 'Input',
       componentProps: {
         placeholder: '请输入物流单号',
+        maxlength: 64,
       },
       dependencies: {
         triggerFields: ['expressType'],
@@ -493,7 +503,13 @@ export function useDeliveryFormSchema(): VbenFormSchema[] {
           };
         },
       },
-      rules: 'required',
+      rules: [
+        { required: true, message: '请输入物流单号' },
+        {
+          pattern: /^[A-Za-z0-9-]{1,64}$/,
+          message: '物流单号只能包含英文字母、数字和连字符',
+        },
+      ],
     },
   ];
 }

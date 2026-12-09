@@ -192,7 +192,7 @@ export namespace MallOrderApi {
 }
 
 /** 查询交易订单列表 */
-export function getOrderPage(params: PageParam) {
+export function getOrderPage(params: PageParam & { subNo?: string }) {
   return requestClient.get<PageResult<MallOrderApi.Order>>(
     '/trade/order/page',
     {
@@ -202,7 +202,7 @@ export function getOrderPage(params: PageParam) {
 }
 
 /** 导出交易订单 Excel */
-export function exportOrder(params: PageParam) {
+export function exportOrder(params: PageParam & { subNo?: string }) {
   return requestClient.download('/trade/order/export-excel', { params });
 }
 
