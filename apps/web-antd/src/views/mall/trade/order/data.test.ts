@@ -53,6 +53,26 @@ describe('trade order search form', () => {
 });
 
 describe('trade order manual delivery form', () => {
+  it('validates tracking numbers only when delivery uses a carrier', () => {
+    const logisticsField = useDeliveryFormSchema().find(
+      (field) => field.fieldName === 'logisticsNo',
+    );
+    const resolve = logisticsField?.dependencies?.resolve;
+    if (!resolve) {
+      throw new Error('Tracking number validation is missing');
+    }
+
+    const expressRules = resolve({ values: { expressType: 'express' } })
+      ?.rules;
+    expect(expressRules?.safeParse('SF-123456').success).toBe(true);
+    expect(expressRules?.safeParse('SF/123456').success).toBe(false);
+    expect(expressRules?.safeParse('S'.repeat(65)).success).toBe(false);
+
+    const noShipmentRules = resolve({ values: { expressType: 'none' } })
+      ?.rules;
+    expect(noShipmentRules?.safeParse('').success).toBe(true);
+  });
+
   it('keeps SF available alongside other carriers for manual delivery', async () => {
     const getExpressList = vi.mocked(getSimpleDeliveryExpressList);
     getExpressList.mockResolvedValue([

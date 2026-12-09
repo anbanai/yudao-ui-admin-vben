@@ -8,6 +8,7 @@ import { DeliveryTypeEnum, DICT_TYPE } from '@vben/constants';
 import { getDictOptions } from '@vben/hooks';
 import { convertToInteger, formatToFraction } from '@vben/utils';
 
+import { z } from '#/adapter/form';
 import { getSimpleDeliveryExpressList } from '#/api/mall/trade/delivery/express';
 import { getSimpleDeliveryPickUpStoreList } from '#/api/mall/trade/delivery/pickUpStore';
 import { AreaCascader } from '#/components/area';
@@ -498,18 +499,22 @@ export function useDeliveryFormSchema(): VbenFormSchema[] {
       dependencies: {
         triggerFields: ['expressType'],
         resolve({ values }) {
+          const isExpress = values.expressType === 'express';
           return {
-            show: values.expressType === 'express',
+            show: isExpress,
+            rules: isExpress
+              ? z
+                  .string()
+                  .min(1, '请输入物流单号')
+                  .max(64, '物流单号不能超过 64 个字符')
+                  .regex(
+                    /^[A-Za-z0-9-]+$/,
+                    '物流单号只能包含英文字母、数字和连字符',
+                  )
+              : z.string().optional(),
           };
         },
       },
-      rules: [
-        { required: true, message: '请输入物流单号' },
-        {
-          pattern: /^[A-Za-z0-9-]{1,64}$/,
-          message: '物流单号只能包含英文字母、数字和连字符',
-        },
-      ],
     },
   ];
 }
