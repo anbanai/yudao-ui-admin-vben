@@ -208,8 +208,13 @@ describe('商品 SPU 详情加载', () => {
   let app: ReturnType<typeof createApp> | undefined;
   let host: HTMLDivElement | undefined;
   let formInstance: {
+    formData: { skus: Record<string, unknown>[] };
     handleSubmit: () => Promise<void>;
     markUnsavedChanges: () => void;
+    prepareSubmissionValues: (values: object) => {
+      skus: { costPrice?: number; marketPrice?: number }[];
+    };
+    ruleConfig: { name: string; rule: (value: unknown) => boolean }[];
   };
 
   afterEach(() => {
@@ -265,6 +270,31 @@ describe('商品 SPU 详情加载', () => {
     input.value = String(id);
     input.dispatchEvent(new Event('change'));
   }
+
+  it('成本价和市场价可留空，保存时按分提交', async () => {
+    productFormTestState.route = { name: 'ProductSpuAdd', params: {} };
+    await openForm();
+    const { formData, prepareSubmissionValues, ruleConfig } = formInstance;
+    for (const field of ['costPrice', 'marketPrice'] as const) {
+      expect(formData.skus[0]![field]).toBeUndefined();
+      const rule = ruleConfig.find(({ name }) => name === field)!.rule;
+      for (const [value, cents] of [
+        [undefined, undefined],
+        [null, undefined],
+        ['', undefined],
+        [0, 0],
+        [12.25, 1225],
+      ] as const) {
+        expect(rule(value)).toBe(true);
+        formData.skus[0]![field] = value;
+        expect(prepareSubmissionValues({}).skus[0]![field]).toBe(cents);
+      }
+      expect(rule(-1)).toBe(false);
+    }
+    expect(ruleConfig.find(({ name }) => name === 'price')!.rule(0)).toBe(
+      false,
+    );
+  });
 
   const teaBrand = {
     id: 12,

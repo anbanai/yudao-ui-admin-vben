@@ -34,6 +34,7 @@ import { withOperationFeedback } from '#/utils/operation-feedback';
 import { getPropertyList, SkuList } from '#/views/mall/product/spu/components';
 
 import {
+  createEmptySku,
   isSkuPropertiesSubset,
   reconcileSkus,
 } from '../components/sku-reconcile';
@@ -131,21 +132,7 @@ const formData = ref<MallSpuApi.Spu>({
   isPreSale: false,
   deliveryDays: undefined,
   ...otherSettings(),
-  skus: [
-    {
-      name: '', // SKU 名称，提交时会自动使用 SPU 名称
-      price: 0,
-      marketPrice: 0,
-      costPrice: 0,
-      barCode: '',
-      picUrl: '',
-      stock: 0,
-      weight: 0,
-      volume: 0,
-      firstBrokeragePrice: 0,
-      secondBrokeragePrice: 0,
-    },
-  ],
+  skus: [createEmptySku()],
   description: '',
 }); // spu 表单数据
 const propertyList = ref<PropertyAndValues[]>([]); // 商品属性列表
@@ -162,13 +149,13 @@ const ruleConfig: RuleConfig[] = [
   },
   {
     name: 'marketPrice',
-    rule: (arg: number) => arg >= 0.01,
-    message: '商品市场价格必须大于等于 0.01 元！！！',
+    rule: (value) => Number(value ?? 0) >= 0,
+    message: '商品市场价不能为负数',
   },
   {
     name: 'costPrice',
-    rule: (arg: number) => arg >= 0.01,
-    message: '商品成本价格必须大于等于 0.00 元！！！',
+    rule: (value) => Number(value ?? 0) >= 0,
+    message: '商品成本价不能为负数',
   },
 ]; // sku 相关属性校验规则
 
@@ -314,10 +301,11 @@ type ProductFormValues = MallSpuApi.Spu & {
 
 function prepareSubmissionValues(values: ProductFormValues): MallSpuApi.Spu {
   const { customDeliveryDays, deliveryDaysPreset, ...formValues } = values;
-  const money = (value: number | string | undefined) =>
-    draftMode && (value === null || value === undefined || value === '')
+  const optionalMoney = (value: null | number | string | undefined) =>
+    value === null || value === undefined || value === ''
       ? undefined
       : convertToInteger(value);
+  const money = draftMode ? optionalMoney : convertToInteger;
   const selectedDays =
     deliveryDaysPreset === 'custom'
       ? customDeliveryDays
@@ -330,8 +318,8 @@ function prepareSubmissionValues(values: ProductFormValues): MallSpuApi.Spu {
       ...item,
       name: values.name,
       price: money(item.price),
-      marketPrice: money(item.marketPrice),
-      costPrice: money(item.costPrice),
+      marketPrice: optionalMoney(item.marketPrice),
+      costPrice: optionalMoney(item.costPrice),
       memberPrices: Object.fromEntries(
         Object.entries(item.memberPrices ?? {}).flatMap(([levelId, value]) => {
           const price = money(value);

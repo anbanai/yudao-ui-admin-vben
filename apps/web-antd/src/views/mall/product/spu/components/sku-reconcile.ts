@@ -7,8 +7,6 @@ export function createEmptySku(): MallSpuApi.Sku {
   return {
     name: '',
     price: 0,
-    marketPrice: 0,
-    costPrice: 0,
     barCode: '',
     picUrl: '',
     stock: 0,

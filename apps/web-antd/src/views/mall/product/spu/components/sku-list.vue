@@ -283,7 +283,7 @@ defineExpose({
           />
         </template>
       </VxeColumn>
-      <VxeColumn align="center" title="市场价" width="168">
+      <VxeColumn align="center" title="市场价（选填）" width="168">
         <template #default="{ row }">
           <InputNumber
             v-model:value="row.marketPrice"
@@ -294,7 +294,7 @@ defineExpose({
           />
         </template>
       </VxeColumn>
-      <VxeColumn align="center" title="成本价" width="168">
+      <VxeColumn align="center" title="成本价（选填）" width="168">
         <template #default="{ row }">
           <InputNumber
             v-model:value="row.costPrice"
@@ -440,12 +440,14 @@ defineExpose({
       </VxeColumn>
       <VxeColumn align="center" title="市场价(元)" width="80">
         <template #default="{ row }">
-          {{ formatDetailMoney(row.marketPrice) }}
+          {{
+            row.marketPrice == null ? '' : formatDetailMoney(row.marketPrice)
+          }}
         </template>
       </VxeColumn>
       <VxeColumn align="center" title="成本价(元)" width="80">
         <template #default="{ row }">
-          {{ formatDetailMoney(row.costPrice) }}
+          {{ row.costPrice == null ? '' : formatDetailMoney(row.costPrice) }}
         </template>
       </VxeColumn>
       <VxeColumn align="center" title="库存" width="80">
@@ -530,12 +532,12 @@ defineExpose({
       </VxeColumn>
       <VxeColumn align="center" title="市场价(元)" width="80">
         <template #default="{ row }">
-          {{ formatToFraction(row.marketPrice) }}
+          {{ row.marketPrice == null ? '' : formatToFraction(row.marketPrice) }}
         </template>
       </VxeColumn>
       <VxeColumn align="center" title="成本价(元)" width="80">
         <template #default="{ row }">
-          {{ formatToFraction(row.costPrice) }}
+          {{ row.costPrice == null ? '' : formatToFraction(row.costPrice) }}
         </template>
       </VxeColumn>
       <VxeColumn align="center" title="库存" width="80">
