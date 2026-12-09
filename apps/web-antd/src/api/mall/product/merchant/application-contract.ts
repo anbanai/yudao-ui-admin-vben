@@ -51,7 +51,7 @@ export function buildMerchantApplicationDraft(
   return {
     businessTypes: [...(application.businessTypes ?? [])],
     companyName: application.companyName,
-    contactMobile: application.contactMobile,
+    contactMobile: application.contactMobile?.trim(),
     contactName: application.contactName,
     creditCode: application.creditCode,
     legalPerson: application.legalPerson,
@@ -110,8 +110,8 @@ export function compareMerchantApplications(
   fields.forEach(([key, label]) => add(label, previous[key], current[key]));
   add(
     '经营类型',
-    [...previous.businessTypes].sort().join('、'),
-    [...current.businessTypes].sort().join('、'),
+    previous.businessTypes.toSorted().join('、'),
+    current.businessTypes.toSorted().join('、'),
   );
   const codes = new Set(
     [...previous.qualifications, ...current.qualifications].map(

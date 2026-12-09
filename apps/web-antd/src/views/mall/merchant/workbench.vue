@@ -43,6 +43,7 @@ import {
   buildMerchantApplicationSubmission,
   mergeBusinessTypeRequirements,
 } from '#/api/mall/product/merchant/application-contract';
+import { validateMerchantApplicationInfo } from '#/api/mall/product/merchant/application-validation';
 import { useAuthStore } from '#/store';
 
 const statusMap: Record<number, { color: string; label: string }> = {
@@ -246,17 +247,9 @@ async function saveDraft(showMessage = true) {
 
 function validateStep(step: number) {
   if (step === 0) {
-    const requiredFields = [
-      application.name,
-      application.storeName,
-      application.companyName,
-      application.creditCode,
-      application.legalPerson,
-      application.contactName,
-      application.contactMobile,
-    ];
-    if (requiredFields.some((value) => !value?.trim())) {
-      message.warning('请补全主体及联系人信息');
+    const validationMessage = validateMerchantApplicationInfo(application);
+    if (validationMessage) {
+      message.warning(validationMessage);
       return false;
     }
   }
@@ -361,8 +354,8 @@ function beforeUpload(file: File) {
     message.error('仅支持 PDF、PNG 或 JPG 文件');
     return Upload.LIST_IGNORE;
   }
-  if (file.size > 20 * 1024 * 1024) {
-    message.error('文件大小不能超过 20MB');
+  if (file.size > 10 * 1024 * 1024) {
+    message.error('文件大小不能超过 10MB');
     return Upload.LIST_IGNORE;
   }
   return true;
@@ -498,42 +491,49 @@ onMounted(load);
           <AFormItem label="商家名称" required>
             <AInput
               v-model:value="application.name"
+              :maxlength="100"
               placeholder="请输入商家名称"
             />
           </AFormItem>
           <AFormItem label="店铺名称" required>
             <AInput
               v-model:value="application.storeName"
+              :maxlength="100"
               placeholder="请输入店铺名称"
             />
           </AFormItem>
           <AFormItem label="企业主体" required>
             <AInput
               v-model:value="application.companyName"
+              :maxlength="200"
               placeholder="请输入营业执照上的企业名称"
             />
           </AFormItem>
           <AFormItem label="统一社会信用代码" required>
             <AInput
               v-model:value="application.creditCode"
+              :maxlength="64"
               placeholder="请输入统一社会信用代码"
             />
           </AFormItem>
           <AFormItem label="法人代表" required>
             <AInput
               v-model:value="application.legalPerson"
+              :maxlength="100"
               placeholder="请输入法人姓名"
             />
           </AFormItem>
           <AFormItem label="联系人" required>
             <AInput
               v-model:value="application.contactName"
+              :maxlength="100"
               placeholder="请输入联系人姓名"
             />
           </AFormItem>
           <AFormItem label="联系电话" required>
             <AInput
               v-model:value="application.contactMobile"
+              :maxlength="32"
               placeholder="请输入联系电话"
             />
           </AFormItem>

@@ -57,7 +57,7 @@ describe('merchant application contract', () => {
     const application = {
       businessTypes: ['FOOD'],
       businessTypeIds: [1],
-      contactMobile: '13800000000',
+      contactMobile: ' 13800000000 ',
       name: '示例商家',
       qualifications: [
         {
