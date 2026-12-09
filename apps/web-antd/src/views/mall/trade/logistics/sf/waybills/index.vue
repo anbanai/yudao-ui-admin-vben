@@ -5,6 +5,7 @@ import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { Page } from '@vben/common-ui';
+import { formatDateTime } from '@vben/utils';
 
 import {
   Button,
@@ -15,6 +16,7 @@ import {
   Table,
   Tag,
   Timeline,
+  TimelineItem,
 } from 'ant-design-vue';
 
 import {
@@ -151,14 +153,15 @@ onMounted(load);
       </template>
     </Table>
     <Drawer v-model:open="traceOpen" title="顺丰物流轨迹" width="520">
-      <Timeline
-        :items="
-          traces.map((item) => ({
-            label: item.operateTime,
-            children: `${item.content}${item.location ? ` · ${item.location}` : ''}`,
-          }))
-        "
-      />
+      <Timeline>
+        <TimelineItem
+          v-for="item in traces"
+          :key="item.id"
+          :label="formatDateTime(item.operateTime) || '-'"
+        >
+          {{ item.content }}{{ item.location ? ` · ${item.location}` : '' }}
+        </TimelineItem>
+      </Timeline>
     </Drawer>
   </Page>
 </template>

@@ -4,6 +4,7 @@ import type { MallWechatLogisticsApi } from '#/api/mall/trade/logistics/wechat';
 import { onMounted, ref } from 'vue';
 
 import { Page } from '@vben/common-ui';
+import { formatDateTime } from '@vben/utils';
 
 import {
   Alert,
@@ -14,6 +15,7 @@ import {
   Table,
   Tag,
   Timeline,
+  TimelineItem,
 } from 'ant-design-vue';
 
 import {
@@ -87,6 +89,9 @@ onMounted(load);
             {{ record[column.key] }}
           </Tag>
         </template>
+        <template v-else-if="column.dataIndex === 'createTime'">
+          {{ formatDateTime(record.createTime) || '-' }}
+        </template>
         <template v-else-if="column.key === 'actions'">
           <Space wrap>
             <Button type="link" @click="showTrace(record)">轨迹</Button>
@@ -121,14 +126,15 @@ onMounted(load);
       </template>
     </Table>
     <Drawer v-model:open="traceOpen" title="微信物流轨迹" width="520">
-      <Timeline
-        :items="
-          traces.map((item) => ({
-            label: item.actionTime,
-            children: item.actionMsg,
-          }))
-        "
-      />
+      <Timeline>
+        <TimelineItem
+          v-for="item in traces"
+          :key="item.id"
+          :label="formatDateTime(item.actionTime) || '-'"
+        >
+          {{ item.actionMsg }}
+        </TimelineItem>
+      </Timeline>
     </Drawer>
   </Page>
 </template>

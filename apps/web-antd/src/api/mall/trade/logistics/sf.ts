@@ -75,10 +75,10 @@ export namespace MallSfLogisticsApi {
     paperHeightMm: number;
     dpi: number;
     copies: number;
-    leaseExpireTime?: string;
+    leaseExpireTime?: number | string;
     lastError?: string;
     autoRetryCount?: number;
-    createTime?: string;
+    createTime?: number | string;
   }
 
   export interface Trace {
@@ -86,7 +86,7 @@ export namespace MallSfLogisticsApi {
     status?: string;
     content: string;
     location?: string;
-    operateTime: string;
+    operateTime: number | string;
   }
 }
 

@@ -70,14 +70,14 @@ export namespace MallWechatLogisticsApi {
     errorCode?: number;
     errorMessage?: string;
     lastSyncTime?: string;
-    createTime?: string;
+    createTime?: number | string;
     updateTime?: string;
   }
 
   export interface Trace {
     id?: number;
     waybillId?: number;
-    actionTime?: string;
+    actionTime?: number | string;
     actionType?: number;
     actionMsg?: string;
   }

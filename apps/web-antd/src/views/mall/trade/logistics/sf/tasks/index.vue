@@ -5,6 +5,7 @@ import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { Page } from '@vben/common-ui';
+import { formatDateTime } from '@vben/utils';
 
 import { Button, Table, Tag } from 'ant-design-vue';
 
@@ -57,7 +58,7 @@ onMounted(load);
       :data-source="tasks"
       :pagination="{ pageSize: 20 }"
     >
-      <template #bodyCell="{ column, record }">
+      <template #bodyCell="{ column, record, text }">
         <template v-if="column.dataIndex === 'orderId' && record.orderId">
           <Button
             type="link"
@@ -71,6 +72,14 @@ onMounted(load);
           <Tag :color="color(record.status)">
             {{ record.status }}
           </Tag>
+        </template>
+        <template
+          v-else-if="
+            column.dataIndex === 'leaseExpireTime' ||
+            column.dataIndex === 'createTime'
+          "
+        >
+          {{ formatDateTime(text) || '-' }}
         </template>
         <template v-else-if="column.key === 'paper'">
           {{ record.paperWidthMm }}×{{ record.paperHeightMm }} mm /
