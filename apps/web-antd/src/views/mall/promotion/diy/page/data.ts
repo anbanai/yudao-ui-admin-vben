@@ -12,6 +12,11 @@ export function useFormSchema(): VbenFormSchema[] {
       hide: true,
     },
     {
+      fieldName: 'property',
+      component: 'Input',
+      hide: true,
+    },
+    {
       fieldName: 'name',
       label: '页面名称',
       component: 'Input',

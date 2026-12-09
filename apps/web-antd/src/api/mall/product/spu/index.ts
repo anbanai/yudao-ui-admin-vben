@@ -3,6 +3,13 @@ import type { PageParam, PageResult } from '@vben/request';
 import { requestClient } from '#/api/request';
 
 export namespace MallSpuApi {
+  export interface MemberShopPageReq extends PageParam {
+    memberShopEnabled?: boolean;
+    tabType?: number;
+    sortField?: string;
+    sortAsc?: boolean;
+  }
+
   /** 商品 SPU */
   export interface Spu {
     id?: number; // 商品编号
@@ -86,7 +93,7 @@ export namespace MallSpuApi {
 }
 
 /** 获得商品 SPU 列表 */
-export function getSpuPage(params: PageParam) {
+export function getSpuPage(params: MallSpuApi.MemberShopPageReq) {
   const query = resolveSpuGroupQuery(params);
   return requestClient.get<PageResult<MallSpuApi.Spu>>(
     query.hasGroupFilter

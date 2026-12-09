@@ -44,7 +44,11 @@ const [Modal, modalApi] = useVbenModal({
     }
     modalApi.lock();
     // 提交表单
-    const data = (await formApi.getValues()) as MallDiyPageApi.DiyPage;
+    const data = {
+      ...formData.value,
+      ...(await formApi.getValues()),
+      property: formData.value?.property || '{}',
+    } as MallDiyPageApi.DiyPage;
     try {
       await (formData.value?.id ? updateDiyPage(data) : createDiyPage(data));
       // 关闭并提示
@@ -61,13 +65,21 @@ const [Modal, modalApi] = useVbenModal({
       return;
     }
     // 加载数据
-    const data = modalApi.getData() as MallDiyPageApi.DiyPage;
-    if (!data || !data.id) {
+    const data = modalApi.getData() as MallDiyPageApi.DiyPage | null;
+    if (!data) {
+      formData.value = {
+        name: '',
+        remark: '',
+        previewPicUrls: [],
+        property: '{}',
+      };
+      await formApi.setValues(formData.value);
       return;
     }
     modalApi.lock();
     try {
-      formData.value = await getDiyPage(data.id);
+      formData.value = data.id ? await getDiyPage(data.id) : data;
+      formData.value.property ||= '{}';
       // 设置到 values
       await formApi.setValues(formData.value);
     } finally {

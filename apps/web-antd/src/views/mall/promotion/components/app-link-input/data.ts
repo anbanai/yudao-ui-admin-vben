@@ -54,6 +54,10 @@ export const APP_LINK_GROUP_LIST = [
         path: '/pages/index/search',
       },
       {
+        name: '会员商城商品列表',
+        path: '/pages/goods/list?memberShop=true',
+      },
+      {
         name: '自定义页面',
         path: '/pages/index/page',
         type: APP_LINK_TYPE_ENUM.DIY_PAGE_DETAIL,

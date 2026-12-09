@@ -4,10 +4,7 @@ import { migrateLegacyProductGroupComponent } from './component-migration';
 
 describe('diy component migration', () => {
   it('registers category and group as separate product components', async () => {
-    vi.stubEnv(
-      'VITE_OSS_BASE_URL',
-      'https://static.teagravity.com',
-    );
+    vi.stubEnv('VITE_OSS_BASE_URL', 'https://static.teagravity.com');
     const [{ PAGE_LIBS }, { componentConfigs }] = await Promise.all([
       import('../../util'),
       import('./index'),
@@ -16,10 +13,11 @@ describe('diy component migration', () => {
       (library) => library.name === '商品组件',
     );
     expect(productLibrary?.components).toEqual(
-      expect.arrayContaining(['ProductCategory', 'ProductGroup']),
+      expect.arrayContaining(['ProductCategory', 'ProductGroup', 'MemberShop']),
     );
     expect(componentConfigs.ProductCategory?.name).toBe('商品分类');
     expect(componentConfigs.ProductGroup?.name).toBe('商品分组');
+    expect(componentConfigs.MemberShop?.name).toBe('会员商城商品');
     vi.unstubAllEnvs();
   });
 

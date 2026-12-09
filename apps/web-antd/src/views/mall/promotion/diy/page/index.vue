@@ -13,6 +13,7 @@ import { deleteDiyPage, getDiyPagePage } from '#/api/mall/promotion/diy/page';
 import { $t } from '#/locales';
 
 import { useGridColumns, useGridFormSchema } from './data';
+import { createMemberShopPageProperty } from './member-shop-page';
 import DiyPageForm from './modules/form.vue';
 
 defineOptions({ name: 'PromotionDiyPage' });
@@ -32,6 +33,18 @@ function handleRefresh() {
 /** 创建 DIY 页面 */
 function handleCreate() {
   formModalApi.setData(null).open();
+}
+
+/** 创建预置会员商品组件的装修页面。 */
+function handleCreateMemberShopPage() {
+  formModalApi
+    .setData({
+      name: '会员商城',
+      remark: '会员商城商品展示页',
+      previewPicUrls: [],
+      property: createMemberShopPageProperty(),
+    })
+    .open();
 }
 
 /** 编辑 DIY 页面 */
@@ -105,6 +118,13 @@ const [Grid, gridApi] = useVbenVxeGrid({
       <template #toolbar-tools>
         <TableAction
           :actions="[
+            {
+              label: '创建会员商城页',
+              type: 'default',
+              icon: ACTION_ICON.ADD,
+              auth: ['promotion:diy-page:create'],
+              onClick: handleCreateMemberShopPage,
+            },
             {
               label: $t('ui.actionTitle.create', ['装修页面']),
               type: 'primary',

@@ -95,6 +95,7 @@ export const PAGE_LIBS = [
       'ProductList',
       'ProductCategory',
       'ProductGroup',
+      'MemberShop',
     ],
   },
   {

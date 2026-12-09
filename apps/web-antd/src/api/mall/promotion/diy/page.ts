@@ -31,7 +31,7 @@ export function getDiyPage(id: number) {
 
 /** 新增装修页面 */
 export function createDiyPage(data: MallDiyPageApi.DiyPage) {
-  return requestClient.post('/promotion/diy-page/create', data);
+  return requestClient.post<number>('/promotion/diy-page/create', data);
 }
 
 /** 修改装修页面 */
