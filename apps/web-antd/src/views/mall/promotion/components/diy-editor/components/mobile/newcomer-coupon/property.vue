@@ -6,7 +6,7 @@ import type { MallCouponTemplateApi } from '#/api/mall/promotion/coupon/couponTe
 import { ref } from 'vue';
 
 import { useVModel } from '@vueuse/core';
-import { Alert, Button, Form, FormItem, Input, message } from 'ant-design-vue';
+import { Alert, Button, Form, FormItem, message } from 'ant-design-vue';
 
 import { getCouponTemplate } from '#/api/mall/promotion/coupon/couponTemplate';
 import CouponSelect from '#/views/mall/promotion/coupon/components/select.vue';
@@ -48,10 +48,6 @@ async function choose(rows: MallCouponTemplateApi.CouponTemplate[]) {
         <div>
           <Button @click="data.templateId = undefined">清空模板</Button>
         </div>
-      </FormItem>
-      <FormItem label="标题"><Input v-model:value="data.title" /></FormItem>
-      <FormItem label="领取按钮">
-        <Input v-model:value="data.buttonText" />
       </FormItem>
     </Form>
     <CouponSelect ref="select" :take-type="1" @change="choose" />

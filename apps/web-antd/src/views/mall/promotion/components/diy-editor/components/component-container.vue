@@ -71,7 +71,11 @@ const style = computed(() => {
       props.component.id,
       props.component.property.sticky === true,
     ),
-    ...getComponentBackgroundStyle(componentStyle),
+    ...getComponentBackgroundStyle(
+      props.component.id === 'NewcomerCoupon' && componentStyle.bgType === 'img'
+        ? undefined
+        : componentStyle,
+    ),
   };
 });
 

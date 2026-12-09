@@ -6,6 +6,9 @@ import type { MallCouponTemplateApi } from '#/api/mall/promotion/coupon/couponTe
 import { ref, watch } from 'vue';
 
 import { getCouponTemplate } from '#/api/mall/promotion/coupon/couponTemplate';
+
+import Artwork from './artwork.vue';
+
 const props = defineProps<{ property: NewcomerCouponProperty }>();
 const template = ref<MallCouponTemplateApi.CouponTemplate>();
 const error = ref('');
@@ -40,15 +43,11 @@ watch(
 );
 </script>
 <template>
-  <div class="m-2 rounded-lg bg-orange-50 p-4">
-    <h3 class="font-bold">{{ property.title }}</h3>
-    <p v-if="template">
-      {{ template.name }} ·
-      {{ template.couponType === 2 ? '商品兑换券' : '新人专享优惠券' }}
-    </p>
-    <p v-else>
-      {{ error || (property.templateId ? '正在读取模板' : '请选择新人券模板') }}
-    </p>
-    <p class="mt-2 text-orange-600">{{ property.buttonText }}</p>
-  </div>
+  <Artwork
+    v-if="template"
+    :image="property.style?.bgType === 'img' ? property.style.bgImg : undefined"
+  />
+  <p v-else>
+    {{ error || (property.templateId ? '正在读取模板' : '请选择新人券模板') }}
+  </p>
 </template>

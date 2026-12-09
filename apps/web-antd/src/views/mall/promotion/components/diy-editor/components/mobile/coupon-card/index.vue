@@ -3,10 +3,11 @@ import type { CouponCardProperty } from './config';
 
 import type { MallCouponTemplateApi } from '#/api/mall/promotion/coupon/couponTemplate';
 
-import { onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 
 import { getCouponTemplateList } from '#/api/mall/promotion/coupon/couponTemplate';
 
+import Artwork from '../newcomer-coupon/artwork.vue';
 import {
   CouponDiscount,
   CouponDiscountDesc,
@@ -20,6 +21,12 @@ defineOptions({ name: 'CouponCard' });
 const props = defineProps<{ property: CouponCardProperty }>();
 
 const couponList = ref<MallCouponTemplateApi.CouponTemplate[]>([]); // 优惠劵列表
+const ordinaryCoupons = computed(() =>
+  couponList.value.filter((coupon) => !coupon.newcomerOnly),
+);
+const newcomerCoupons = computed(() =>
+  couponList.value.filter((coupon) => coupon.newcomerOnly),
+);
 const phoneWidth = ref(375); // 手机宽度
 const containerRef = ref(); // 容器引用
 const scrollbarWidth = ref('100%'); // 滚动条宽度
@@ -28,9 +35,15 @@ const couponWidth = ref(375); // 优惠券宽度
 /** 监听优惠券 ID 变化，加载优惠券列表 */
 watch(
   () => props.property.couponIds,
-  async () => {
-    if (props.property.couponIds?.length > 0) {
-      couponList.value = await getCouponTemplateList(props.property.couponIds);
+  async (ids, _, onCleanup) => {
+    let active = true;
+    onCleanup(() => {
+      active = false;
+    });
+    couponList.value = [];
+    if (ids?.length) {
+      const result = await getCouponTemplateList(ids);
+      if (active) couponList.value = result;
     }
   },
   {
@@ -41,7 +54,7 @@ watch(
 
 /** 计算布局参数 */
 watch(
-  () => [props.property, phoneWidth, couponList.value.length],
+  () => [props.property, phoneWidth, ordinaryCoupons.value.length],
   () => {
     // 每列的宽度为：（总宽度 - 间距 * (列数 - 1)）/ 列数
     couponWidth.value =
@@ -49,8 +62,8 @@ watch(
       props.property.columns;
     // 显示滚动条
     scrollbarWidth.value = `${
-      couponWidth.value * couponList.value.length +
-      props.property.space * (couponList.value.length - 1)
+      couponWidth.value * ordinaryCoupons.value.length +
+      props.property.space * (ordinaryCoupons.value.length - 1)
     }px`;
   },
   { immediate: true, deep: true },
@@ -64,6 +77,7 @@ onMounted(() => {
 <template>
   <div class="z-10 min-h-8 overflow-x-auto" ref="containerRef">
     <div
+      v-if="ordinaryCoupons.length"
       class="flex flex-row text-xs"
       :style="{
         gap: `${property.space}px`,
@@ -79,7 +93,7 @@ onMounted(() => {
           width: `${couponWidth}px`,
           color: property.textColor,
         }"
-        v-for="(coupon, index) in couponList"
+        v-for="(coupon, index) in ordinaryCoupons"
         :key="index"
       >
         <!-- 布局 1：1 列-->
@@ -145,5 +159,11 @@ onMounted(() => {
         </div>
       </div>
     </div>
+    <Artwork
+      v-for="coupon in newcomerCoupons"
+      :key="coupon.id"
+      :button="property.button"
+      :image="property.bgImg"
+    />
   </div>
 </template>
