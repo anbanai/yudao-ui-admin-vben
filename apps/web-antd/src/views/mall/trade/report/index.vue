@@ -17,6 +17,7 @@ import {
   exportReport,
   exportReportDetail,
   exportReportHistory,
+  getPrintReport,
   getReportHistory,
   getReportHistoryPage,
   getReportPage,
@@ -270,11 +271,7 @@ async function handlePrint(history = false) {
     }
   } else {
     query = await currentQuery();
-    const result = await getReportPage(type.value, {
-      ...query,
-      pageNo: 1,
-      pageSize: -1,
-    });
+    const result = await getPrintReport(type.value, query);
     printRows.value = result.list;
     printSummary.value = result;
   }

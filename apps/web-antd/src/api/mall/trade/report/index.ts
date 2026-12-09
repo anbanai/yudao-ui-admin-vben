@@ -59,6 +59,16 @@ export function getReportPage(
   );
 }
 
+export function getPrintReport(
+  type: MallTradeReportApi.ReportType,
+  params: MallTradeReportApi.Query,
+) {
+  return requestClient.get<MallTradeReportApi.ReportPage>(
+    `/trade/report/${type}/print`,
+    { params },
+  );
+}
+
 export function saveReportHistory(
   type: MallTradeReportApi.ReportType,
   query: MallTradeReportApi.Query,
