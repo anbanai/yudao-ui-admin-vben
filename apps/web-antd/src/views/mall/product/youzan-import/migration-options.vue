@@ -48,7 +48,6 @@ const brandErrors = reactive<Record<string, boolean>>({});
 const brandsLoading = reactive<Record<string, boolean>>({});
 const templates = reactive<{ id: number; name: string }[]>([]);
 const overrides = reactive<Record<string, number>>({});
-const groupOverrides = reactive<Record<string, number>>({});
 const merchantError = reactive({ value: false });
 const templateError = reactive({ value: false });
 const deliveryOptions = Object.values(DeliveryTypeEnum).map(
@@ -104,8 +103,6 @@ const ready = computed(() => {
         !assignments[product]?.merchantId || !assignments[product]?.brandId,
     )
   )
-    return false;
-  if (props.preview.groupChoices.some(({ name }) => !groupOverrides[name]))
     return false;
   if (
     selectedMerchantIds.value.some((merchantId) => {
@@ -232,21 +229,8 @@ function start() {
     products,
     merchants: merchantsOptions,
     categoryOverrides: { ...overrides },
-    groupOverrides: { ...groupOverrides },
   });
 }
-
-watch(
-  () => props.preview.groupChoices,
-  (choices) => {
-    for (const choice of choices) {
-      if (choice.action === 'MATCH' && choice.candidates.length === 1) {
-        groupOverrides[choice.name] ??= choice.candidates[0]!;
-      }
-    }
-  },
-  { immediate: true },
-);
 
 watch(selectedMerchantIds, (merchantIds) => {
   for (const merchantId of merchantIds) {
@@ -468,46 +452,6 @@ onMounted(loadMerchants);
             :options="categoryOptions"
             :placeholder="
               record.action === 'CHOOSE' ? '必须选择分类' : '自动匹配，可调整'
-            "
-          />
-        </template>
-      </Table.Column>
-    </Table>
-    <Table
-      v-if="preview.groupChoices.length"
-      :data-source="preview.groupChoices"
-      row-key="name"
-      size="small"
-      :scroll="{ x: 560 }"
-    >
-      <Table.Column title="来源分组" data-index="name" />
-      <Table.Column title="匹配结果">
-        <template #default="{ record }">
-          {{ record.action === 'MATCH' ? '匹配到现有分组' : '请选择现有分组' }}
-          {{
-            record.candidates.length
-              ? `（${record.candidates.map((id: number) => `#${id}`).join('、')}）`
-              : ''
-          }}
-        </template>
-      </Table.Column>
-      <Table.Column title="目标分组">
-        <template #default="{ record }">
-          <Select
-            v-model:value="groupOverrides[record.name]"
-            class="w-full min-w-40"
-            :aria-label="`目标分组 ${record.name}`"
-            allow-clear
-            show-search
-            option-filter-prop="label"
-            :options="
-              preview.groupOptions.map((group) => ({
-                label: `${group.name}（#${group.id}）`,
-                value: group.id,
-              }))
-            "
-            :placeholder="
-              record.action === 'CHOOSE' ? '必须选择分组' : '自动匹配，可调整'
             "
           />
         </template>

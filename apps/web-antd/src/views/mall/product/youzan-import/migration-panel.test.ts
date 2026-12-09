@@ -124,14 +124,6 @@ it('按商品选择不同商家品牌并分别配置配送，分类只允许匹�
       { path: '礼盒', name: '礼盒', action: 'CHOOSE', candidates: [] },
     ],
     disabledGroups: ['旧分组'],
-    groupChoices: [
-      { name: '香甜红茶', action: 'MATCH', candidates: [5] },
-      { name: '待手动映射', action: 'CHOOSE', candidates: [] },
-    ],
-    groupOptions: [
-      { id: 5, name: '香甜红茶' },
-      { id: 6, name: '茶叶推荐' },
-    ],
     products: [
       { product: 'P1', name: '茶叶' },
       { product: 'P2', name: '点心' },
@@ -186,8 +178,6 @@ it('按商品选择不同商家品牌并分别配置配送，分类只允许匹�
   expect(start.disabled).toBe(true);
   await select('[aria-label="目标分类 饮品/茶"]', '茶（#7）');
   await select('[aria-label="目标分类 礼盒"]', '茶（#7）');
-  expect(start.disabled).toBe(true);
-  await select('[aria-label="目标分组 待手动映射"]', '茶叶推荐（#6）');
   await vi.waitFor(() => expect(start.disabled).toBe(false));
   start.click();
   await vi.waitFor(() =>
@@ -201,7 +191,6 @@ it('按商品选择不同商家品牌并分别配置配送，分类只允许匹�
         [merchantId]: { deliveryTypes: [2], deliveryTemplateId: undefined },
       },
       categoryOverrides: { '饮品/茶': 7, 礼盒: 7 },
-      groupOverrides: { 香甜红茶: 5, 待手动映射: 6 },
     }),
   );
   await vi.waitFor(() => expect(host.textContent).toContain('创建中 1 件'));
@@ -213,8 +202,6 @@ it('跨页批量分配商家和品牌，只更新勾选的商品', async () => {
     categories: [{ id: 7, name: '茶', parentId: null }],
     paths: [{ path: '饮品/茶', name: '茶', action: 'CHOOSE', candidates: [7] }],
     disabledGroups: [],
-    groupChoices: [],
-    groupOptions: [],
     products: Array.from({ length: 11 }, (_, index) => ({
       product: `P${index + 1}`,
       name: `商品 ${index + 1}`,
@@ -308,8 +295,6 @@ it('重新加载失败或为空的品牌列表，切换商家时重置批量品�
     categories: [],
     paths: [],
     disabledGroups: [],
-    groupChoices: [],
-    groupOptions: [],
     products: [{ product: 'P1', name: '茶叶' }],
   });
   vi.mocked(api.getAuthorizedYouzanProductMerchants).mockResolvedValue([

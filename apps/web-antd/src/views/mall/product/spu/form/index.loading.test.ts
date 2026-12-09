@@ -672,7 +672,6 @@ describe('商品 SPU 详情加载', () => {
           brandId: 2,
           deliveryTypes: [2],
           categoryOverrides: {},
-          groupOverrides: {},
           categoryPictures: {},
           products: multiple ? { P: { merchantId: merchant, brandId: 2 } } : {},
           merchants: {},

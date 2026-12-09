@@ -104,23 +104,10 @@ export interface MigrationPath {
   candidates: number[];
 }
 
-export interface MigrationGroupChoice {
-  name: string;
-  action: 'CHOOSE' | 'MATCH';
-  candidates: number[];
-}
-
-export interface MigrationGroupOption {
-  id: number;
-  name: string;
-}
-
 export interface MigrationPreview {
   categories: { id: number; name: string; parentId: null | number }[];
   paths: MigrationPath[];
   disabledGroups: string[];
-  groupChoices: MigrationGroupChoice[];
-  groupOptions: MigrationGroupOption[];
   products: { name: string; product: string }[];
 }
 
@@ -137,7 +124,6 @@ export interface MigrationOptions {
     { deliveryTemplateId?: number; deliveryTypes: number[] }
   >;
   categoryOverrides: Record<string, number>;
-  groupOverrides: Record<string, number>;
 }
 
 export interface MigrationItem {
