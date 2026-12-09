@@ -12,14 +12,10 @@ export interface MemberCenterShortcut {
 }
 
 export interface MemberCenterProperty {
-  profileBackground: string;
-  registerBanner: string;
   shortcuts: MemberCenterShortcut[];
 }
 
 export const DEFAULT_MEMBER_CENTER: MemberCenterProperty = {
-  profileBackground: '',
-  registerBanner: '',
   shortcuts: [
     {
       key: 'points',
@@ -142,16 +138,24 @@ export const DEFAULT_MEMBER_CENTER: MemberCenterProperty = {
 };
 
 export function normalizeMemberCenter(
-  value?: null | Partial<MemberCenterProperty>,
+  value?:
+    | null
+    | (Partial<MemberCenterProperty> & {
+        profileBackground?: string;
+        registerBanner?: string;
+      }),
 ): MemberCenterProperty {
   const incoming = Array.isArray(value?.shortcuts)
     ? value.shortcuts
     : DEFAULT_MEMBER_CENTER.shortcuts;
-  return {
+  const normalized = {
     ...DEFAULT_MEMBER_CENTER,
     ...value,
     shortcuts: incoming.map((item) => ({ ...item })),
   };
+  Reflect.deleteProperty(normalized, 'profileBackground');
+  Reflect.deleteProperty(normalized, 'registerBanner');
+  return normalized;
 }
 
 /** 页面设置属性 */

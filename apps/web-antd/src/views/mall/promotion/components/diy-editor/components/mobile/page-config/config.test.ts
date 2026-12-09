@@ -14,8 +14,8 @@ describe('member center page settings', () => {
       result.shortcuts.filter(({ section }) => section === 'order'),
     ).toHaveLength(5);
     expect(result.shortcuts.every(({ icon }) => icon === '')).toBe(true);
-    expect(result.profileBackground).toBe('');
-    expect(result.registerBanner).toBe('');
+    expect(result).not.toHaveProperty('profileBackground');
+    expect(result).not.toHaveProperty('registerBanner');
   });
 
   it('preserves saved order, visibility, paths, and uploaded icon URLs', () => {
@@ -43,5 +43,15 @@ describe('member center page settings', () => {
       path: '/pages/coupon/list?type=unused',
       icon: 'https://cdn.example.com/coupon.png',
     });
+  });
+
+  it('drops legacy member background images when loading saved settings', () => {
+    const result = normalizeMemberCenter({
+      profileBackground: 'https://cdn.example.com/profile.png',
+      registerBanner: 'https://cdn.example.com/banner.png',
+    });
+
+    expect(result).not.toHaveProperty('profileBackground');
+    expect(result).not.toHaveProperty('registerBanner');
   });
 });

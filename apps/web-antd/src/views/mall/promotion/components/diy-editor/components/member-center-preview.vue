@@ -45,14 +45,7 @@ const appShortcuts = computed(() =>
         class="absolute right-1.5 h-[30px] w-[86px]"
       />
     </header>
-    <div
-      class="relative profile-header"
-      :style="
-        settings.profileBackground
-          ? { backgroundImage: `url(${settings.profileBackground})` }
-          : undefined
-      "
-    >
+    <div class="relative profile-header">
       <div class="profile">
         <img
           alt=""
@@ -62,14 +55,7 @@ const appShortcuts = computed(() =>
         <span>游客1782886...</span>
       </div>
     </div>
-    <div
-      class="relative member-promo"
-      :style="
-        settings.registerBanner
-          ? { backgroundImage: `url(${settings.registerBanner})` }
-          : undefined
-      "
-    >
+    <div class="relative member-promo">
       <div class="promo-copy">
         <strong>注册会员 尊享权益</strong>
         <span>限时专属新人礼 | 新人专属积分 | 15项会员权益</span>
@@ -151,9 +137,7 @@ const appShortcuts = computed(() =>
 
 .profile-header {
   height: 24.2cqw;
-  background: #f4eadc;
-  background-position: center;
-  background-size: cover;
+  background: transparent;
 }
 
 .avatar {
@@ -189,9 +173,7 @@ const appShortcuts = computed(() =>
   margin: 0 6cqw;
   overflow: hidden;
   color: #765035;
-  background-color: #f6c58e;
-  background-position: center;
-  background-size: cover;
+  background-color: transparent;
   border-radius: 3.2cqw;
 }
 

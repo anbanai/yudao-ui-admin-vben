@@ -51,20 +51,6 @@ const memberCenter = computed(() => formData.value?.memberCenter);
       </UploadImg>
     </FormItem>
     <template v-if="memberCenter">
-      <FormItem label="头像区背景">
-        <UploadImg
-          v-model="memberCenter.profileBackground"
-          :limit="1"
-          :show-description="false"
-        />
-      </FormItem>
-      <FormItem label="注册权益横幅">
-        <UploadImg
-          v-model="memberCenter.registerBanner"
-          :limit="1"
-          :show-description="false"
-        />
-      </FormItem>
       <FormItem label="快捷入口">
         <draggable
           v-model="memberCenter.shortcuts"
