@@ -192,6 +192,58 @@ describe('coupon template real form boundaries', () => {
     ).toEqual([]);
   });
 
+  it('preserves issued-template rules when editing the promotion stacking switch', async () => {
+    globalShareState.setComponents({ Input, Switch });
+    await initSetupVbenForm();
+    const fields = new Set([
+      'canStack',
+      'couponType',
+      'exchangeSkuId',
+      'exchangeSpuId',
+      'stackLimit',
+      'stackWithPromotion',
+    ]);
+    const schema = useFormSchema().filter(({ fieldName }) =>
+      fields.has(fieldName),
+    );
+    const [Form, formApi] = useVbenForm({ schema, showDefaultActions: false });
+    const host = document.createElement('div');
+    document.body.append(host);
+    const app = createApp({ render: () => h(Form) });
+    apps.push(app);
+    app.mount(host);
+
+    const discount = { couponType: 1, canStack: true, stackLimit: 3 };
+    await formApi.setValues({ ...discount, stackWithPromotion: false });
+    await nextTick();
+    const toggle = host.querySelector<HTMLButtonElement>('[role="switch"]');
+    expect(toggle).toBeTruthy();
+    toggle!.click();
+    await nextTick();
+    expect(processCouponSubmitData(await formApi.getValues())).toMatchObject({
+      ...discount,
+      stackWithPromotion: true,
+    });
+
+    const exchange = { couponType: 2, exchangeSpuId: 41, exchangeSkuId: 51 };
+    await formApi.setValues({
+      ...exchange,
+      canStack: false,
+      stackLimit: 1,
+      stackWithPromotion: false,
+    });
+    await nextTick();
+    await vi.waitFor(() => {
+      expect(host.querySelector('[role="switch"]')).toBeNull();
+    });
+    expect(processCouponSubmitData(await formApi.getValues())).toMatchObject({
+      ...exchange,
+      canStack: false,
+      stackLimit: 1,
+      stackWithPromotion: false,
+    });
+  });
+
   it('excludes hidden required selectors from mounted form validation', async () => {
     const { formApi, host } = await mountScopeForm();
     await click(host, PromotionProductScopeEnum.ALL.scope);
@@ -315,6 +367,7 @@ describe('coupon template real form boundaries', () => {
       discountPercent: 85,
       discountPrice: 1234,
       newcomerOnly: false,
+      stackWithPromotion: false,
       productCategoryIds: undefined,
       productScope: PromotionProductScopeEnum.SPU.scope,
       productScopeValues: [1, 2],

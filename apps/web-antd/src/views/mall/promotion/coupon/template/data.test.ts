@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   expandProductScopeValues,
   getProductScopeValues,
+  processCouponSubmitData,
   useFormSchema,
 } from './data';
 
@@ -59,6 +60,20 @@ describe('coupon template product scope', () => {
       productCategoryIds: undefined,
       productSpuIds: [1, 2],
     });
+  });
+
+  it('lets the operator enable member discount stacking for newly issued coupons', () => {
+    const setting = useFormSchema().find(
+      ({ fieldName }) => fieldName === 'stackWithPromotion',
+    );
+    expect(setting?.defaultValue).toBe(false);
+    expect(
+      processCouponSubmitData({ stackWithPromotion: true }).stackWithPromotion,
+    ).toBe(true);
+    expect(
+      processCouponSubmitData({ couponType: 2, stackWithPromotion: true })
+        .stackWithPromotion,
+    ).toBe(false);
   });
 
   it('does not use field-writing dependency triggers for scope switching', () => {

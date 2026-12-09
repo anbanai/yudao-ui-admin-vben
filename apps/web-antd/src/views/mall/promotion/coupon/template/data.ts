@@ -148,6 +148,8 @@ export function processCouponSubmitData(
 ): MallCouponTemplateApi.CouponTemplate {
   return {
     ...formValues,
+    stackWithPromotion:
+      formValues.couponType !== 2 && formValues.stackWithPromotion === true,
     newcomerOnly:
       formValues.takeType === CouponTemplateTakeTypeEnum.USER.type &&
       formValues.newcomerOnly === true,
@@ -410,6 +412,30 @@ export function useFormSchema(
         },
       },
       rules: 'required',
+    },
+    {
+      fieldName: 'couponType',
+      component: 'Input',
+      hide: true,
+      defaultValue: 1,
+    },
+    // Register read-only rules so the form retains them when updating a template.
+    { fieldName: 'canStack', component: 'Input', hide: true },
+    { fieldName: 'stackLimit', component: 'Input', hide: true },
+    { fieldName: 'exchangeSpuId', component: 'Input', hide: true },
+    { fieldName: 'exchangeSkuId', component: 'Input', hide: true },
+    {
+      fieldName: 'stackWithPromotion',
+      label: '叠加其他优惠',
+      component: 'Switch',
+      defaultValue: false,
+      help: '开启后，新发放的券可与会员优惠、活动优惠及积分抵扣同用。',
+      dependencies: {
+        triggerFields: ['couponType'],
+        resolve({ values }) {
+          return { if: values.couponType !== 2 };
+        },
+      },
     },
     {
       fieldName: 'usePrice',
