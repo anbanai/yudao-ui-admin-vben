@@ -30,7 +30,9 @@ import DeliveryForm from './modules/delivery-form.vue';
 import RemarkForm from './modules/remark-form.vue';
 import SfBatchDeliveryForm from './modules/sf-batch-delivery-form.vue';
 import { getOrderRemarkItems } from './remark-display';
+import { useOrderReprintAction } from './reprint-action';
 
+const reprintAction = useOrderReprintAction();
 const { push } = useRouter();
 
 const [DeliveryFormModal, deliveryFormModalApi] = useVbenModal({
@@ -275,6 +277,7 @@ onActivated(() => {
                 !orderAfterSaleLabel(row.status, row.items),
               onClick: handleSfDelivery.bind(null, row),
             },
+            reprintAction(row),
             {
               label: '手工发货',
               auth: ['trade:order:update'],

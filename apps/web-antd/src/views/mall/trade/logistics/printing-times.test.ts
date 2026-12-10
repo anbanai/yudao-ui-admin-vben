@@ -15,7 +15,14 @@ const originalTimezone = getCurrentTimezone();
 vi.mock('@vben/common-ui', () => ({
   Page: { template: '<div><slot /></div>' },
 }));
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+const { listWaybills, route } = vi.hoisted(() => ({
+  listWaybills: vi.fn(),
+  route: { name: 'TradeSfLogisticsWaybills', query: {} as { orderId?: string } },
+}));
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useRoute: () => route,
+}));
 vi.mock('#/api/mall/trade/logistics/sf', () => ({
   cancelSfWaybill: vi.fn(),
   getPrintDevices: async () => [],
@@ -29,7 +36,7 @@ vi.mock('#/api/mall/trade/logistics/sf', () => ({
     },
     { id: 2, jobId: 'completed-job', status: 'SUCCESS' },
   ],
-  getSfWaybills: async () => [{ id: 1, orderNo: 'SF order' }],
+  getSfWaybills: listWaybills,
   getSfWaybillTrace: async () => [
     { id: 1, operateTime: timestamp, content: '顺丰已揽收' },
   ],
@@ -48,7 +55,11 @@ vi.mock('#/api/mall/trade/logistics/wechat', () => ({
   syncWechatWaybillTrace: vi.fn(),
 }));
 
-beforeEach(() => setCurrentTimezone('Asia/Shanghai'));
+beforeEach(() => {
+  setCurrentTimezone('Asia/Shanghai');
+  route.query = {};
+  listWaybills.mockReset().mockResolvedValue([{ id: 1, orderNo: 'SF order' }]);
+});
 afterEach(() => setCurrentTimezone(originalTimezone));
 
 it('shows readable creation and lease expiration times in the print queue', async () => {
@@ -112,3 +123,26 @@ it.each([
     }
   },
 );
+
+it('loads only the opened order and offers reprint for its eligible parcel', async () => {
+  route.query = { orderId: '42' };
+  const parcel = {
+    orderId: 42, orderNo: 'E42', status: 'CREATED', printStatus: 'SUCCESS',
+  };
+  listWaybills.mockResolvedValue([
+    { ...parcel, id: 11, waybillNo: 'SF11', reprintable: true },
+    { ...parcel, id: 12, waybillNo: 'SF12', reprintable: false },
+  ]);
+  const host = document.createElement('div');
+  const app = createApp(SfWaybills);
+  app.directive('access', {});
+  app.mount(host);
+  try {
+    await vi.waitFor(() => expect(host.textContent).toContain('SF12'));
+    expect(listWaybills).toHaveBeenCalledWith(42);
+    expect(host.querySelector('[data-row-key="11"]')?.textContent).toContain('补打面单');
+    expect(host.querySelector('[data-row-key="12"]')?.textContent).not.toContain('补打面单');
+  } finally {
+    app.unmount();
+  }
+});

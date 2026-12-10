@@ -34,6 +34,7 @@ export namespace MallSfLogisticsApi {
 
   export interface Waybill {
     cancellable?: boolean;
+    reprintable?: boolean;
     id: number;
     orderId: number;
     subOrderId?: number;
@@ -162,8 +163,10 @@ export const createOrderSfWaybills = (data: {
     `${baseUrl}/waybills/order-create`,
     data,
   );
-export const getSfWaybills = () =>
-  requestClient.get<MallSfLogisticsApi.Waybill[]>(`${baseUrl}/waybills`);
+export const getSfWaybills = (orderId?: number) =>
+  requestClient.get<MallSfLogisticsApi.Waybill[]>(`${baseUrl}/waybills`, {
+    params: { orderId },
+  });
 export const cancelSfWaybill = (id: number) =>
   requestClient.post(`${baseUrl}/waybills/${id}/cancel`);
 export const reprintSfWaybill = (id: number, deviceId?: number) =>

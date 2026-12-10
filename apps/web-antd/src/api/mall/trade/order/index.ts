@@ -35,6 +35,7 @@ export namespace MallOrderApi {
     deliveryTemplateId?: number; // 配送模板编号
     logisticsId?: number; // 发货物流公司编号
     logisticsNo?: string; // 发货物流单号
+    sfWaybillAvailable?: boolean; // 是否存在可补打的顺丰面单
     deliveryTime?: Date; // 发货时间
     receiveTime?: Date; // 收货时间
     receiverName?: string; // 收件人名称

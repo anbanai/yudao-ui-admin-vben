@@ -1,8 +1,8 @@
 <script lang="ts" setup>
 import type { MallSfLogisticsApi } from '#/api/mall/trade/logistics/sf';
 
-import { onMounted, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 
 import { Page } from '@vben/common-ui';
 import { formatDateTime } from '@vben/utils';
@@ -34,9 +34,14 @@ const waybills = ref<MallSfLogisticsApi.Waybill[]>([]);
 const deviceNames = ref(new Map<number, string>());
 const traces = ref<MallSfLogisticsApi.Trace[]>([]);
 const traceOpen = ref(false);
+const route = useRoute();
 const { push } = useRouter();
+const submitting = ref(new Set<number>());
+const loading = ref(false);
+let loadVersion = 0;
 const columns = [
   { title: '订单号', dataIndex: 'orderNo' },
+  { title: '履约商家', dataIndex: 'merchantName' },
   { title: '顺丰运单号', dataIndex: 'waybillNo' },
   { title: '运单状态', key: 'status' },
   { title: '打印状态', key: 'printStatus' },
@@ -46,8 +51,22 @@ const columns = [
   { title: '操作', key: 'actions', width: 220 },
 ];
 async function load() {
-  const nextWaybills = await getSfWaybills();
-  waybills.value = nextWaybills;
+  const version = ++loadVersion;
+  const raw = route.query.orderId;
+  const orderId = raw === undefined ? undefined : Number(raw);
+  if (orderId !== undefined && (!Number.isSafeInteger(orderId) || orderId <= 0)) {
+    waybills.value = [];
+    loading.value = false;
+    return;
+  }
+  loading.value = true;
+  try {
+    const rows = await getSfWaybills(orderId);
+    if (version !== loadVersion) return;
+    waybills.value = rows;
+  } finally {
+    if (version === loadVersion) loading.value = false;
+  }
   const devices = await getPrintDevices().catch(() => []);
   deviceNames.value = new Map(
     devices
@@ -78,9 +97,15 @@ async function cancel(record: MallSfLogisticsApi.Waybill) {
   await load();
 }
 async function reprint(record: MallSfLogisticsApi.Waybill) {
-  await reprintSfWaybill(record.id);
-  message.success('已生成新的人工重打任务');
-  await load();
+  if (submitting.value.has(record.id)) return;
+  submitting.value.add(record.id);
+  try {
+    const task = await reprintSfWaybill(record.id);
+    Object.assign(record, task);
+    message.success(`已提交运单 ${record.waybillNo} 的补打任务`);
+  } finally {
+    submitting.value.delete(record.id);
+  }
 }
 async function showTrace(record: MallSfLogisticsApi.Waybill, sync = false) {
   traces.value = sync
@@ -88,15 +113,28 @@ async function showTrace(record: MallSfLogisticsApi.Waybill, sync = false) {
     : await getSfWaybillTrace(record.id);
   traceOpen.value = true;
 }
-onMounted(load);
+watch(
+  () => [route.name, route.query.orderId] as const,
+  ([name]) => {
+    ++loadVersion;
+    waybills.value = [];
+    if (name === 'TradeSfLogisticsWaybills') void load();
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
   <Page auto-content-height title="运单管理">
-    <div class="mb-3"><Button @click="load">刷新</Button></div>
+    <Space class="mb-3">
+      <span v-if="route.query.orderId">当前订单的顺丰运单</span>
+      <Button @click="load">刷新</Button>
+    </Space>
     <Table
       row-key="id"
       :columns="columns"
+      :loading="loading"
+      :locale="{ emptyText: route.query.orderId ? '该订单暂无顺丰运单' : '暂无运单' }"
       :data-source="waybills"
       :pagination="{ pageSize: 20 }"
     >
@@ -130,18 +168,17 @@ onMounted(load);
               同步
             </Button>
             <Popconfirm
-              v-if="
-                record.status === 'CREATED' &&
-                ['SUCCESS', 'FAILED', 'UNKNOWN'].includes(record.printStatus)
-              "
-              title="确认使用原运单号再打印一张面单？"
+              v-access:code="['trade:logistics:sf-waybill:reprint']"
+              v-if="record.reprintable"
+              :title="`确认使用原运单号 ${record.waybillNo} 再打印一张面单？`"
               @confirm="reprint(asWaybill(record))"
             >
-              <Button type="link">
-{{
-                record.printStatus === 'SUCCESS' ? '补打面单' : '人工重打'
-              }}
-</Button>
+              <Button
+                type="link"
+                :loading="submitting.has(record.id)"
+              >
+                {{ record.printStatus === 'SUCCESS' ? '补打面单' : '人工重打' }}
+              </Button>
             </Popconfirm>
             <Popconfirm
               v-if="record.cancellable"

@@ -39,6 +39,7 @@ import PriceForm from '../modules/price-form.vue';
 import RefundForm from '../modules/refund-form.vue';
 import RemarkForm from '../modules/remark-form.vue';
 import SfBatchDeliveryForm from '../modules/sf-batch-delivery-form.vue';
+import { useOrderReprintAction } from '../reprint-action';
 import {
   useDeliveryInfoSchema,
   useExpressTrackColumns,
@@ -52,6 +53,7 @@ import WechatShippingStatus from './wechat-shipping-status.vue';
 
 defineOptions({ name: 'TradeOrderDetail' });
 
+const reprintAction = useOrderReprintAction();
 const route = useRoute();
 const router = useRouter();
 const tabs = useTabs();
@@ -365,6 +367,7 @@ onActivated(() => {
               !orderAfterSaleLabel(order.status, order.items) &&
               order.deliveryType === DeliveryTypeEnum.EXPRESS.type,
           },
+          reprintAction(order),
           {
             label: '手工发货',
             type: 'default',

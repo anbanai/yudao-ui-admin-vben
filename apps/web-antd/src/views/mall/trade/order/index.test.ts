@@ -16,6 +16,10 @@ const detailSource = readFileSync(
   resolve(appRoot, 'src/views/mall/trade/order/detail/index.vue'),
   'utf8',
 );
+const reprintActionSource = readFileSync(
+  resolve(appRoot, 'src/views/mall/trade/order/reprint-action.ts'),
+  'utf8',
+);
 
 describe('trade order page layout', () => {
   it('uses the page content height for the order table', () => {
@@ -45,6 +49,22 @@ describe('trade order page layout', () => {
     );
   });
 
+  it('provides a direct way to recover a lost SF label from a shipped order', () => {
+    expect(source).toContain(
+      "import { useOrderReprintAction } from './reprint-action';",
+    );
+    expect(detailSource).toContain(
+      "import { useOrderReprintAction } from '../reprint-action';",
+    );
+    expect(source).toContain('reprintAction(row)');
+    expect(detailSource).toContain('reprintAction(order)');
+    expect(reprintActionSource).toContain("name: 'TradeSfLogisticsWaybills'");
+    expect(reprintActionSource).toContain(
+      'query: { orderId: String(order.id) }',
+    );
+    expect(reprintActionSource).toContain('order.sfWaybillAvailable === true');
+  });
+
   it('uses the legacy single-order permissions while batch printing stays restricted', () => {
     const batchFormSource = readFileSync(
       resolve(
@@ -61,4 +81,5 @@ describe('trade order page layout', () => {
       /orderIds\.length===1\?awaitcreateOrderSfWaybills\(\{orderId:orderIds\[0\]!,deviceId:deviceId\.value\}\):awaitbatchCreateSfWaybills\(\{orderIds,deviceId:deviceId\.value\}\)/,
     );
   });
+
 });
