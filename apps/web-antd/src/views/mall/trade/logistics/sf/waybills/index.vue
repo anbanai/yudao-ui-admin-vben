@@ -54,7 +54,10 @@ async function load() {
   const version = ++loadVersion;
   const raw = route.query.orderId;
   const orderId = raw === undefined ? undefined : Number(raw);
-  if (orderId !== undefined && (!Number.isSafeInteger(orderId) || orderId <= 0)) {
+  if (
+    orderId !== undefined &&
+    (!Number.isSafeInteger(orderId) || orderId <= 0)
+  ) {
     waybills.value = [];
     loading.value = false;
     return;
@@ -134,7 +137,9 @@ watch(
       row-key="id"
       :columns="columns"
       :loading="loading"
-      :locale="{ emptyText: route.query.orderId ? '该订单暂无顺丰运单' : '暂无运单' }"
+      :locale="{
+        emptyText: route.query.orderId ? '该订单暂无顺丰运单' : '暂无运单',
+      }"
       :data-source="waybills"
       :pagination="{ pageSize: 20 }"
     >
@@ -173,10 +178,7 @@ watch(
               :title="`确认使用原运单号 ${record.waybillNo} 再打印一张面单？`"
               @confirm="reprint(asWaybill(record))"
             >
-              <Button
-                type="link"
-                :loading="submitting.has(record.id)"
-              >
+              <Button type="link" :loading="submitting.has(record.id)">
                 {{ record.printStatus === 'SUCCESS' ? '补打面单' : '人工重打' }}
               </Button>
             </Popconfirm>

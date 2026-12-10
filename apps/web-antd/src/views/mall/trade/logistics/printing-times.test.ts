@@ -17,7 +17,10 @@ vi.mock('@vben/common-ui', () => ({
 }));
 const { listWaybills, route } = vi.hoisted(() => ({
   listWaybills: vi.fn(),
-  route: { name: 'TradeSfLogisticsWaybills', query: {} as { orderId?: string } },
+  route: {
+    name: 'TradeSfLogisticsWaybills',
+    query: {} as { orderId?: string },
+  },
 }));
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push: vi.fn() }),
@@ -127,7 +130,10 @@ it.each([
 it('loads only the opened order and offers reprint for its eligible parcel', async () => {
   route.query = { orderId: '42' };
   const parcel = {
-    orderId: 42, orderNo: 'E42', status: 'CREATED', printStatus: 'SUCCESS',
+    orderId: 42,
+    orderNo: 'E42',
+    status: 'CREATED',
+    printStatus: 'SUCCESS',
   };
   listWaybills.mockResolvedValue([
     { ...parcel, id: 11, waybillNo: 'SF11', reprintable: true },
@@ -140,8 +146,12 @@ it('loads only the opened order and offers reprint for its eligible parcel', asy
   try {
     await vi.waitFor(() => expect(host.textContent).toContain('SF12'));
     expect(listWaybills).toHaveBeenCalledWith(42);
-    expect(host.querySelector('[data-row-key="11"]')?.textContent).toContain('补打面单');
-    expect(host.querySelector('[data-row-key="12"]')?.textContent).not.toContain('补打面单');
+    expect(host.querySelector('[data-row-key="11"]')?.textContent).toContain(
+      '补打面单',
+    );
+    expect(
+      host.querySelector('[data-row-key="12"]')?.textContent,
+    ).not.toContain('补打面单');
   } finally {
     app.unmount();
   }

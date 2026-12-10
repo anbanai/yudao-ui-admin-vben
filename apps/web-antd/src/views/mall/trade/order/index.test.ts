@@ -81,5 +81,4 @@ describe('trade order page layout', () => {
       /orderIds\.length===1\?awaitcreateOrderSfWaybills\(\{orderId:orderIds\[0\]!,deviceId:deviceId\.value\}\):awaitbatchCreateSfWaybills\(\{orderIds,deviceId:deviceId\.value\}\)/,
     );
   });
-
 });
