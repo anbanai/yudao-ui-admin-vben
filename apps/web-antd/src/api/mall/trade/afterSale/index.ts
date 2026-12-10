@@ -157,7 +157,13 @@ export function cancelReturnShipment(id: number) {
 /** 人工补录退货物流 */
 export function manualReturnShipment(
   id: number,
-  data: { logisticsId: number; logisticsNo: string },
+  data: {
+    logisticsId: number;
+    logisticsNo: string;
+    previousLogisticsId?: number;
+    previousLogisticsNo?: string;
+    correctionReason?: string;
+  },
 ) {
   return requestClient.post(
     `/trade/after-sale/${id}/return-shipment/manual`,

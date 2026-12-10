@@ -1,17 +1,48 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { disagreeAfterSale, refuseAfterSale } from './index';
+import {
+  disagreeAfterSale,
+  getReturnShipmentTraces,
+  manualReturnShipment,
+  refuseAfterSale,
+} from './index';
 
-const put = vi.hoisted(() => vi.fn());
+const { get, post, put } = vi.hoisted(() => ({
+  get: vi.fn(),
+  post: vi.fn(),
+  put: vi.fn(),
+}));
 
 vi.mock('#/api/request', () => ({
-  requestClient: { put },
+  requestClient: { get, post, put },
 }));
 
 describe('mall after-sale api', () => {
   beforeEach(() => {
-    put.mockReset();
+    vi.clearAllMocks();
     put.mockResolvedValue(true);
+  });
+
+  it('submits the original waybill and reason with its correction', async () => {
+    const correction = {
+      logisticsId: 9,
+      logisticsNo: 'NEW',
+      previousLogisticsId: 8,
+      previousLogisticsNo: 'OLD',
+      correctionReason: '单号录入错误',
+    };
+    await manualReturnShipment(7, correction);
+    expect(post).toHaveBeenCalledWith(
+      '/trade/after-sale/7/return-shipment/manual',
+      correction,
+    );
+  });
+
+  it('requests carrier traces for the selected after-sale', async () => {
+    await getReturnShipmentTraces(7);
+    expect(get).toHaveBeenCalledWith(
+      '/trade/after-sale/7/return-shipment/traces',
+    );
   });
 
   it('refuseAfterSale sends id and refuseMemo as query params', async () => {

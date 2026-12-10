@@ -19,7 +19,14 @@ import { DICT_TYPE } from '@vben/constants';
 import { useTabs } from '@vben/hooks';
 import { $t } from '@vben/locales';
 
-import { Descriptions, Input, message, Modal, Tag } from 'ant-design-vue';
+import {
+  Button,
+  Descriptions,
+  Input,
+  message,
+  Modal,
+  Tag,
+} from 'ant-design-vue';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import {
@@ -27,6 +34,7 @@ import {
   cancelReturnShipment,
   getAfterSale,
   getReturnShipment,
+  getReturnShipmentTraces,
   manualReturnShipment,
   receiveAfterSale,
   refundAfterSale,
@@ -71,6 +79,20 @@ const traces = ref<MallAfterSaleApi.ReturnShipment['traces']>([]);
 const manualModalOpen = ref(false);
 const manualLogisticsId = ref('');
 const manualLogisticsNo = ref('');
+const correctionReason = ref('');
+const originalWaybill = ref<{ logisticsId: number; logisticsNo: string }>();
+const refreshingTraces = ref(false);
+const canUseManualWaybill = computed(
+  () =>
+    !returnShipment.value ||
+    ['CREATE_FAILED', 'CANCELLED'].includes(returnShipment.value.status || ''),
+);
+const canCorrectWaybill = computed(
+  () =>
+    afterSale.value.status === 30 &&
+    Boolean(afterSale.value.logisticsId && afterSale.value.logisticsNo) &&
+    canUseManualWaybill.value,
+);
 
 function maskMobile(mobile?: string) {
   if (!mobile) return '';
@@ -224,21 +246,52 @@ async function handleCancelReturnShipment() {
   await getDetail();
 }
 
+async function refreshTraces() {
+  const id = afterSaleId.value;
+  refreshingTraces.value = true;
+  try {
+    const result = await getReturnShipmentTraces(id);
+    if (id !== afterSaleId.value) return;
+    traces.value = result || [];
+    if (!traces.value.length) message.info('承运商暂无轨迹记录');
+  } catch {
+    message.error('查询退货轨迹失败，请稍后重试');
+  } finally {
+    refreshingTraces.value = false;
+  }
+}
+
 async function handleManualReturnShipment() {
   if (!manualLogisticsId.value || !manualLogisticsNo.value) {
     message.warning('请填写物流公司编号和物流单号');
     return;
   }
+  const original = originalWaybill.value;
+  if (original && !correctionReason.value.trim()) {
+    message.warning('请填写更正原因');
+    return;
+  }
   await manualReturnShipment(afterSaleId.value, {
+    previousLogisticsId: original?.logisticsId,
+    previousLogisticsNo: original?.logisticsNo,
+    correctionReason: original ? correctionReason.value.trim() : undefined,
     logisticsId: Number(manualLogisticsId.value),
     logisticsNo: manualLogisticsNo.value,
   });
   manualModalOpen.value = false;
-  message.success('已补录退货物流');
+  message.success(original ? '已更正退货物流' : '已补录退货物流');
   await getDetail();
 }
 
 function openManualReturnShipment() {
+  const { logisticsId, logisticsNo } = afterSale.value;
+  originalWaybill.value =
+    canCorrectWaybill.value && logisticsId && logisticsNo
+      ? { logisticsId, logisticsNo }
+      : undefined;
+  manualLogisticsId.value = originalWaybill.value ? String(logisticsId) : '';
+  manualLogisticsNo.value = originalWaybill.value?.logisticsNo || '';
+  correctionReason.value = '';
   manualModalOpen.value = true;
 }
 
@@ -392,11 +445,13 @@ onMounted(() => {
               hasAccessByCodes(['trade:after-sale:return-shipment:cancel']),
           },
           {
-            label: '人工补录物流',
+            label: canCorrectWaybill ? '更正退货运单' : '人工补录物流',
             type: 'default',
             onClick: openManualReturnShipment,
             ifShow:
-              afterSale.status === 20 &&
+              afterSale.way === 20 &&
+              canUseManualWaybill &&
+              (afterSale.status === 20 || canCorrectWaybill) &&
               hasAccessByCodes(['trade:after-sale:return-shipment:manual']),
           },
           {
@@ -436,9 +491,12 @@ onMounted(() => {
 
     <Modal
       v-model:open="manualModalOpen"
-      title="人工补录退货物流"
+      :title="originalWaybill ? '更正退货运单' : '人工补录退货物流'"
       @ok="handleManualReturnShipment"
     >
+      <div v-if="originalWaybill" class="mb-3">
+        原运单号 {{ originalWaybill.logisticsNo }}
+      </div>
       <div class="mb-3">物流公司编号</div>
       <Input
         v-model:value="manualLogisticsId"
@@ -446,7 +504,19 @@ onMounted(() => {
         placeholder="请输入物流公司编号"
       />
       <div class="mb-3">物流单号</div>
-      <Input v-model:value="manualLogisticsNo" placeholder="请输入物流单号" />
+      <Input
+        v-model:value="manualLogisticsNo"
+        :maxlength="64"
+        placeholder="请输入物流单号"
+      />
+      <template v-if="originalWaybill">
+        <div class="my-3">更正原因</div>
+        <Input
+          v-model:value="correctionReason"
+          :maxlength="80"
+          placeholder="请输入更正原因"
+        />
+      </template>
     </Modal>
 
     <!-- 订单信息 -->
@@ -504,6 +574,17 @@ onMounted(() => {
         </Descriptions.Item>
       </Descriptions>
     </div>
+    <Button
+      v-if="
+        afterSale.way === 20 &&
+        (afterSale.logisticsNo || returnShipment?.waybillNo) &&
+        hasAccessByCodes(['trade:after-sale:return-shipment:query'])
+      "
+      :loading="refreshingTraces"
+      @click="refreshTraces"
+    >
+      查询退货轨迹
+    </Button>
     <ReturnLogistics
       :carrier="afterSale.logisticsName"
       :logistics-no="afterSale.logisticsNo"
