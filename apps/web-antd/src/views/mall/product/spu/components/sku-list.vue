@@ -170,16 +170,6 @@ function validateSku() {
       }
     }
   }
-  if (
-    formData.value.memberShopEnabled &&
-    !skus.some((sku) =>
-      Object.values(sku.memberPrices ?? {}).some((price) => Number(price) > 0),
-    )
-  ) {
-    const warningInfo = '加入会员商城前请至少配置一个会员价。';
-    message.warning(warningInfo);
-    throw new Error(warningInfo);
-  }
 }
 
 /**
