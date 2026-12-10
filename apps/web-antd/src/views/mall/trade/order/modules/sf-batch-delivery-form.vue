@@ -34,6 +34,8 @@ const emit = defineEmits(['success']);
 const { push } = useRouter();
 const orders = ref<MallOrderApi.Order[]>([]);
 const retrying = ref(false);
+const printing = ref(false);
+const submitted = ref(false);
 const devices = ref<MallSfLogisticsApi.PrintDeviceOption[]>([]);
 const deviceId = ref<number>();
 const results = ref<MallSfLogisticsApi.Waybill[]>([]);
@@ -60,6 +62,34 @@ const resultColumns = [
   { title: '运单号', dataIndex: 'waybillNo', key: 'waybillNo' },
   { title: '说明', key: 'message' },
 ];
+const previewColumns = [
+  { title: '订单号', dataIndex: 'orderNo', key: 'orderNo' },
+  { title: '商家', dataIndex: 'merchantName', key: 'merchantName' },
+  { title: '履约单号', dataIndex: 'subOrderNo', key: 'subOrderNo' },
+];
+const previewRows = computed(() =>
+  orders.value.flatMap((order) => {
+    const subOrders = (order.subOrders || []).filter(
+      (item) => item.status === 10,
+    );
+    if (subOrders.length === 0) {
+      return [
+        {
+          key: `${order.id}-none`,
+          orderNo: order.no || order.id,
+          merchantName: '-',
+          subOrderNo: '-',
+        },
+      ];
+    }
+    return subOrders.map((subOrder) => ({
+      key: `${order.id}-${subOrder.id}`,
+      orderNo: order.no || order.id,
+      merchantName: subOrder.merchantName || '-',
+      subOrderNo: subOrder.no || subOrder.id,
+    }));
+  }),
+);
 
 async function retryRow(orderId: number, subOrderId?: number) {
   if (!subOrderId || retrying.value) return;
@@ -88,7 +118,7 @@ function openWaybillManagement() {
 const [Modal, modalApi] = useVbenModal({
   confirmText: '确认打印',
   async onConfirm() {
-    if (results.value.length > 0) return;
+    if (printing.value || submitted.value) return;
     const orderIds = orders.value
       .map((order) => order.id)
       .filter((id): id is number => id !== undefined);
@@ -96,6 +126,7 @@ const [Modal, modalApi] = useVbenModal({
       message.warning('请选择 1 至 100 个待发货快递订单');
       return;
     }
+    printing.value = true;
     modalApi.lock();
     try {
       results.value =
@@ -105,6 +136,7 @@ const [Modal, modalApi] = useVbenModal({
               deviceId: deviceId.value,
             })
           : await batchCreateSfWaybills({ orderIds, deviceId: deviceId.value });
+      submitted.value = true;
       emit('success');
       if (summary.value.failed === 0) {
         message.success('运单已进入 PrintBridge 打印队列');
@@ -114,6 +146,7 @@ const [Modal, modalApi] = useVbenModal({
         );
       }
     } finally {
+      printing.value = false;
       modalApi.unlock();
     }
   },
@@ -121,11 +154,16 @@ const [Modal, modalApi] = useVbenModal({
     if (!open) {
       orders.value = [];
       results.value = [];
+      submitted.value = false;
+      printing.value = false;
       return;
     }
     const data = modalApi.getData() as { orders?: MallOrderApi.Order[] };
     deviceId.value = undefined;
     devices.value = [];
+    results.value = [];
+    submitted.value = false;
+    printing.value = false;
     orders.value = data?.orders ?? [];
     devices.value = await getPrintDeviceOptions().catch(() => []);
   },
@@ -135,7 +173,8 @@ const [Modal, modalApi] = useVbenModal({
 <template>
   <Modal
     :title="orders.length === 1 ? '顺丰打单发货' : '批量顺丰打单发货'"
-    :show-confirm-button="results.length === 0"
+    :show-confirm-button="!submitted"
+    :confirm-disabled="printing"
     class="w-[900px]"
   >
     <Descriptions :column="1" bordered size="small">
@@ -156,7 +195,7 @@ const [Modal, modalApi] = useVbenModal({
           </span>
         </div>
       </Descriptions.Item>
-      <Descriptions.Item v-if="results.length === 0" label="打印工作站">
+      <Descriptions.Item v-if="!submitted" label="打印工作站">
         <Select
           v-model:value="deviceId"
           allow-clear
@@ -168,8 +207,18 @@ const [Modal, modalApi] = useVbenModal({
       </Descriptions.Item>
     </Descriptions>
 
+    <Table
+      v-if="!submitted"
+      class="mt-4"
+      :columns="previewColumns"
+      :data-source="previewRows"
+      :pagination="false"
+      :row-key="(record) => record.key"
+      size="small"
+    />
+
     <Result
-      v-if="results.length === 0"
+      v-if="!submitted"
       status="info"
       title="确认后将为所有待发货履约单自动取号并加入打印队列"
       sub-title="系统按每个履约子单所属商家的寄件设置和 PrintBridge 默认打印机创建运单，打印成功后自动确认发货。"
