@@ -14,6 +14,7 @@ import { getDictOptions } from '@vben/hooks';
 import { convertToInteger, formatToFraction } from '@vben/utils';
 
 import { getRangePickerDefaultProps } from '#/utils';
+import AppLinkInput from '#/views/mall/promotion/components/app-link-input/index.vue';
 
 import {
   discountFormat,
@@ -315,6 +316,14 @@ export function useFormSchema(
       component: 'Textarea',
       componentProps: {
         placeholder: '请输入优惠券描述',
+      },
+    },
+    {
+      fieldName: 'useUrl',
+      label: '使用跳转地址',
+      component: AppLinkInput,
+      componentProps: {
+        placeholder: '不设置时跳转商品分类',
       },
     },
     {

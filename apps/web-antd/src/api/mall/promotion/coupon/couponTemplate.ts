@@ -14,6 +14,7 @@ export namespace MallCouponTemplateApi {
     stackWithPromotion: boolean;
     newcomerOnly: boolean;
     name: string; // 模板名称
+    useUrl?: string; // 优惠券使用跳转地址
     status: number; // 状态
     totalCount: number; // 发放数量
     takeLimitCount: number; // 每人限领个数
