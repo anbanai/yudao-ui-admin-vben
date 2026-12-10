@@ -12,6 +12,7 @@ import {
   Descriptions,
   message,
   Result,
+  Select,
   Table,
   Tag,
 } from 'ant-design-vue';
@@ -19,6 +20,7 @@ import {
 import {
   batchCreateSfWaybills,
   createOrderSfWaybills,
+  getPrintDeviceOptions,
 } from '#/api/mall/trade/logistics/sf';
 
 import {
@@ -30,6 +32,8 @@ import { isBatchSizeValid, summarizeBatchResults } from '../batch-shipping';
 const emit = defineEmits(['success']);
 const { push } = useRouter();
 const orders = ref<MallOrderApi.Order[]>([]);
+const devices = ref<MallSfLogisticsApi.PrintDeviceOption[]>([]);
+const deviceId = ref<number>();
 const results = ref<MallSfLogisticsApi.Waybill[]>([]);
 
 const summary = computed(() => summarizeBatchResults(results.value));
@@ -60,8 +64,9 @@ function openWaybillManagement() {
 }
 
 const [Modal, modalApi] = useVbenModal({
-  confirmText: '创建打印任务',
+  confirmText: '确认打印',
   async onConfirm() {
+    if (results.value.length > 0) return;
     const orderIds = orders.value
       .map((order) => order.id)
       .filter((id): id is number => id !== undefined);
@@ -73,8 +78,11 @@ const [Modal, modalApi] = useVbenModal({
     try {
       results.value =
         orderIds.length === 1
-          ? await createOrderSfWaybills({ orderId: orderIds[0]! })
-          : await batchCreateSfWaybills({ orderIds });
+          ? await createOrderSfWaybills({
+              orderId: orderIds[0]!,
+              deviceId: deviceId.value,
+            })
+          : await batchCreateSfWaybills({ orderIds, deviceId: deviceId.value });
       emit('success');
       if (summary.value.failed === 0) {
         message.success('运单已进入 PrintBridge 打印队列');
@@ -94,7 +102,10 @@ const [Modal, modalApi] = useVbenModal({
       return;
     }
     const data = modalApi.getData() as { orders?: MallOrderApi.Order[] };
+    deviceId.value = undefined;
+    devices.value = [];
     orders.value = data?.orders ?? [];
+    devices.value = await getPrintDeviceOptions().catch(() => []);
   },
 });
 </script>
@@ -102,6 +113,7 @@ const [Modal, modalApi] = useVbenModal({
 <template>
   <Modal
     :title="orders.length === 1 ? '顺丰打单发货' : '批量顺丰打单发货'"
+    :show-confirm-button="results.length === 0"
     class="w-[900px]"
   >
     <Descriptions :column="1" bordered size="small">
@@ -111,6 +123,16 @@ const [Modal, modalApi] = useVbenModal({
       <Descriptions.Item label="订单范围">
         <template v-if="orders.length === 1">{{ orders[0]?.no }}</template>
         <template v-else>当前列表页选中的待发货快递订单</template>
+      </Descriptions.Item>
+      <Descriptions.Item v-if="results.length === 0" label="打印工作站">
+        <Select
+          v-model:value="deviceId"
+          allow-clear
+          class="w-full"
+          placeholder="自动选择在线工作站"
+          :field-names="{ label: 'name', value: 'id' }"
+          :options="devices"
+        />
       </Descriptions.Item>
     </Descriptions>
 

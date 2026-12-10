@@ -283,28 +283,6 @@ defineExpose({
           />
         </template>
       </VxeColumn>
-      <VxeColumn align="center" title="市场价（选填）" width="168">
-        <template #default="{ row }">
-          <InputNumber
-            v-model:value="row.marketPrice"
-            :min="0"
-            :precision="2"
-            :step="0.1"
-            class="w-full"
-          />
-        </template>
-      </VxeColumn>
-      <VxeColumn align="center" title="成本价（选填）" width="168">
-        <template #default="{ row }">
-          <InputNumber
-            v-model:value="row.costPrice"
-            :min="0"
-            :precision="2"
-            :step="0.1"
-            class="w-full"
-          />
-        </template>
-      </VxeColumn>
       <VxeColumn align="center" title="库存" width="168">
         <template #default="{ row }">
           <InputNumber v-model:value="row.stock" :min="0" class="w-full" />

@@ -3,6 +3,14 @@ import { describe, expect, it } from 'vitest';
 import source from './sku-list.vue?raw';
 
 describe('sku 表格状态边界', () => {
+  it('上架编辑只录入销售价，详情仍可读取历史市场价和成本价', () => {
+    expect(source).toContain('v-model:value="row.price"');
+    for (const field of ['marketPrice', 'costPrice']) {
+      expect(source).not.toContain(`v-model:value="row.${field}"`);
+      expect(source).toContain(`formatDetailMoney(row.${field})`);
+    }
+  });
+
   it('不在组件内部生成或增量追加 SKU', () => {
     expect(source).not.toContain('function generateTableData');
     expect(source).not.toContain('function validateData');

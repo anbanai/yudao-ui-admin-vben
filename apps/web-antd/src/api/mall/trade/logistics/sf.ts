@@ -27,7 +27,13 @@ export namespace MallSfLogisticsApi {
     configFile?: string;
   }
 
+  export interface PrintDeviceOption {
+    id: number;
+    name: string;
+  }
+
   export interface Waybill {
+    cancellable?: boolean;
     id: number;
     orderId: number;
     subOrderId?: number;
@@ -116,6 +122,10 @@ export const getSfDelegateMerchants = () =>
   );
 export const getPrintDevices = () =>
   requestClient.get<MallSfLogisticsApi.Device[]>(`${baseUrl}/devices`);
+export const getPrintDeviceOptions = () =>
+  requestClient.get<MallSfLogisticsApi.PrintDeviceOption[]>(
+    `${baseUrl}/devices/print-options`,
+  );
 export const enrollPrintDevice = () =>
   requestClient.post<MallSfLogisticsApi.Device>(`${baseUrl}/devices/enroll`);
 export const testPrintDevice = (
@@ -127,6 +137,7 @@ export const testPrintDevice = (
     data,
   );
 export const createSfWaybill = (data: {
+  deviceId?: number;
   orderId: number;
   sfDelegateMerchantId?: number;
   subOrderId: number;
@@ -135,12 +146,18 @@ export const createSfWaybill = (data: {
     `${baseUrl}/waybills/create`,
     data,
   );
-export const batchCreateSfWaybills = (data: { orderIds: number[] }) =>
+export const batchCreateSfWaybills = (data: {
+  deviceId?: number;
+  orderIds: number[];
+}) =>
   requestClient.post<MallSfLogisticsApi.Waybill[]>(
     `${baseUrl}/waybills/batch-create`,
     data,
   );
-export const createOrderSfWaybills = (data: { orderId: number }) =>
+export const createOrderSfWaybills = (data: {
+  deviceId?: number;
+  orderId: number;
+}) =>
   requestClient.post<MallSfLogisticsApi.Waybill[]>(
     `${baseUrl}/waybills/order-create`,
     data,

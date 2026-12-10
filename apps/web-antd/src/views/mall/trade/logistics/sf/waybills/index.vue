@@ -130,16 +130,21 @@ onMounted(load);
               同步
             </Button>
             <Popconfirm
-              v-if="['FAILED', 'UNKNOWN'].includes(record.printStatus)"
-              title="确认生成新的打印任务？原任务不会再次自动打印。"
+              v-if="
+                record.status === 'CREATED' &&
+                ['SUCCESS', 'FAILED', 'UNKNOWN'].includes(record.printStatus)
+              "
+              title="确认使用原运单号再打印一张面单？"
               @confirm="reprint(asWaybill(record))"
             >
-              <Button type="link">人工重打</Button>
+              <Button type="link">
+{{
+                record.printStatus === 'SUCCESS' ? '补打面单' : '人工重打'
+              }}
+</Button>
             </Popconfirm>
             <Popconfirm
-              v-if="
-                record.status === 'CREATED' && record.printStatus === 'PENDING'
-              "
+              v-if="record.cancellable"
               title="确认取消该顺丰运单？取消后不会继续打印。"
               @confirm="cancel(asWaybill(record))"
             >

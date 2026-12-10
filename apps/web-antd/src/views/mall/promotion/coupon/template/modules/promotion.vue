@@ -5,10 +5,16 @@ import type { CouponPromotion } from '#/api/mall/promotion/coupon/promotion';
 import { ref } from 'vue';
 
 import { useVbenModal } from '@vben/common-ui';
+import { downloadFileFromBlobPart } from '@vben/utils';
 
 import { Button, Input, message } from 'ant-design-vue';
 
 import { createCouponPromotion } from '#/api/mall/promotion/coupon/promotion';
+import { getWxaQrcode } from '#/api/member/social';
+
+import { renderCouponPoster } from './coupon-poster';
+
+const generatingPoster = ref(false);
 const template = ref<MallCouponTemplateApi.CouponTemplate>();
 const source = ref('admin');
 const channel = ref('miniapp');
@@ -41,6 +47,28 @@ const [Modal, modalApi] = useVbenModal({
     }
   },
 });
+async function downloadPoster() {
+  const promotion = result.value;
+  const currentTemplate = template.value;
+  if (!promotion || !currentTemplate || generatingPoster.value) return;
+  generatingPoster.value = true;
+  try {
+    const code = await getWxaQrcode({
+      path: 'pages/coupon/detail',
+      scene: promotion.shortCode,
+      width: 280,
+    });
+    const source = await renderCouponPoster(currentTemplate, code);
+    downloadFileFromBlobPart({
+      fileName: `${currentTemplate.name}-领券海报.png`,
+      source,
+    });
+  } catch {
+    message.error('领券海报生成失败，请重试');
+  } finally {
+    generatingPoster.value = false;
+  }
+}
 async function copyPath() {
   try {
     await navigator.clipboard.writeText(result.value!.miniProgramPath);
@@ -77,7 +105,9 @@ async function copyPath() {
         <p>小程序路径</p>
         <Input.TextArea :value="result.miniProgramPath" readonly :rows="3" />
         <Button @click="copyPath">复制路径</Button>
-        <p>使用此路径制作小程序链接或卡片，沿用小程序现有分享入口。</p>
+        <Button :loading="generatingPoster" @click="downloadPoster">
+下载领券海报
+</Button>
       </template>
     </div>
   </Modal>

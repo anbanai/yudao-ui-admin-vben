@@ -26,6 +26,7 @@ export namespace MallTradeReportApi {
     quantity?: number;
     amount?: number;
     orderCount?: number;
+    orders?: { id: number; no: string; userId?: number }[];
   }
 
   export interface ReportPage {

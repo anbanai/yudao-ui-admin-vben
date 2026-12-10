@@ -342,7 +342,7 @@ async function drawQrImage(
   context.drawImage(image, x, y, size, size);
 }
 
-async function loadBrowserImage(
+export async function loadBrowserImage(
   url: string,
   timeoutMs = 10_000,
 ): Promise<HTMLImageElement> {
@@ -379,7 +379,7 @@ async function loadBrowserImage(
   });
 }
 
-function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+export function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) => {
     try {
       canvas.toBlob((blob) => {

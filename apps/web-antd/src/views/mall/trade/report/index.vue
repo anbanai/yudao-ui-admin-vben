@@ -31,6 +31,7 @@ const type = computed<MallTradeReportApi.ReportType>(() =>
 );
 const title = computed(() => (type.value === 'picking' ? '备货单' : '对账单'));
 const summary = ref<MallTradeReportApi.ReportPage>();
+const relatedOrders = ref<MallTradeReportApi.Row>();
 const historyOpen = ref(false);
 const historyLoading = ref(false);
 const historyRows = ref<MallTradeReportApi.History[]>([]);
@@ -131,8 +132,18 @@ const columns = computed(() => {
     { field: 'productName', title: '商品名称', minWidth: 260 },
     { field: 'properties', title: '销售属性', minWidth: 180 },
     { field: 'barCode', title: '商家编码', minWidth: 140 },
-    { field: 'orderCount', title: '订单数', width: 100 },
-    { field: 'quantity', title: '备货数量', width: 100 },
+    {
+      field: 'orderCount',
+      title: '订单数',
+      width: 100,
+      slots: { default: 'orderCount' },
+    },
+    {
+      field: 'quantity',
+      title: '备货数量',
+      width: 100,
+      slots: { default: 'quantity' },
+    },
   ];
   if (type.value === 'picking') return pickingColumns;
   return [
@@ -146,8 +157,18 @@ const columns = computed(() => {
     { field: 'productName', title: '商品名称', minWidth: 220 },
     { field: 'properties', title: '销售属性', minWidth: 180 },
     { field: 'barCode', title: '商家编码', minWidth: 140 },
-    { field: 'orderCount', title: '订单数', width: 90 },
-    { field: 'quantity', title: '商品数量', width: 100 },
+    {
+      field: 'orderCount',
+      title: '订单数',
+      width: 90,
+      slots: { default: 'orderCount' },
+    },
+    {
+      field: 'quantity',
+      title: '商品数量',
+      width: 100,
+      slots: { default: 'quantity' },
+    },
     {
       field: 'amount',
       title: '金额',
@@ -286,9 +307,9 @@ async function handlePrint(history = false) {
   printOpen.value = true;
   await nextTick();
   await Promise.all(
-    [...document.querySelectorAll<HTMLImageElement>('.report-print-area img')].map(
-      (image) => image.decode().catch(() => undefined),
-    ),
+    [
+      ...document.querySelectorAll<HTMLImageElement>('.report-print-area img'),
+    ].map((image) => image.decode().catch(() => undefined)),
   );
   const cleanup = () => {
     printOpen.value = false;
@@ -365,60 +386,104 @@ async function handlePrint(history = false) {
           <Button @click="handlePrint()">打印</Button>
         </Space>
       </template>
+      <template #orderCount="{ row }">
+        <Button
+          v-if="row.orders?.length"
+          type="link"
+          @click="relatedOrders = row"
+          >
+{{ row.orderCount }}
+</Button>
+        <span v-else>{{ row.orderCount }}</span>
+      </template>
+      <template #quantity="{ row }">
+        <Button
+          v-if="row.orders?.length"
+          type="link"
+          @click="relatedOrders = row"
+          >
+{{ row.quantity }}
+</Button>
+        <span v-else>{{ row.quantity }}</span>
+      </template>
       <template #product="{ row }">
         <Image v-if="row.picUrl" :src="row.picUrl" :width="48" :height="48" />
         <span v-else class="text-gray-400">无图片</span>
       </template>
     </Grid>
+    <Modal
+      :open="!!relatedOrders"
+      title="关联订单"
+      :footer="null"
+      @cancel="relatedOrders = undefined"
+    >
+      <div v-for="order in relatedOrders?.orders" :key="order.id">
+        <RouterLink
+          :to="{ name: 'TradeOrderDetail', params: { id: order.id } }"
+          @click="relatedOrders = undefined"
+        >
+          {{ order.no || order.id }}
+        </RouterLink>
+        <RouterLink
+          v-if="order.userId"
+          class="ml-3"
+          :to="{ name: 'MemberUserDetail', query: { id: order.userId } }"
+          @click="relatedOrders = undefined"
+        >
+          购买人 UID {{ order.userId }}
+        </RouterLink>
+      </div>
+    </Modal>
     <Teleport to="body">
       <section v-if="printOpen" class="report-print-area" :class="type">
-      <h1>{{ title }}</h1>
-      <div class="print-meta">
-        <p>
-          {{ type === 'picking' ? '付款起止时间' : '发货起止时间' }}：{{
-            printTimeRange
-          }}
-        </p>
-        <p>统计时间：{{ printGeneratedAt }}</p>
-        <p class="print-summary">
-          订单数量：{{ printSummary?.orderCount || 0 }} 笔，商品种类：{{
-            printSummary?.productTypeCount || 0
-          }}
-          种， 合计商品：{{ printSummary?.productCount || 0 }} 件，合计金额：{{
-            fenToYuan(printSummary?.amount || 0)
-          }}
-          元
-        </p>
-      </div>
-      <table>
-        <thead>
-          <tr>
-            <th>序号</th>
-            <th>商品图片</th>
-            <th>名称</th>
-            <th>销售属性</th>
-            <th>商家编码</th>
-            <th>{{ type === 'picking' ? '单品数量' : '商品数量' }}</th>
-            <th v-if="type === 'reconciliation'">金额</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="(row, index) in printRows"
-            :key="`${row.spuId}-${row.skuId}-${index}`"
-          >
-            <td>{{ index + 1 }}</td>
-            <td><img v-if="row.picUrl" :src="row.picUrl" alt="" /></td>
-            <td>{{ row.productName }}</td>
-            <td>{{ row.properties }}</td>
-            <td>{{ row.barCode }}</td>
-            <td>{{ row.quantity }}</td>
-            <td v-if="type === 'reconciliation'">
-              {{ fenToYuan(row.amount || 0) }}
-            </td>
-          </tr>
-        </tbody>
-      </table>
+        <h1>{{ title }}</h1>
+        <div class="print-meta">
+          <p>
+            {{ type === 'picking' ? '付款起止时间' : '发货起止时间' }}：{{
+              printTimeRange
+            }}
+          </p>
+          <p>统计时间：{{ printGeneratedAt }}</p>
+          <p class="print-summary">
+            订单数量：{{ printSummary?.orderCount || 0 }} 笔，商品种类：{{
+              printSummary?.productTypeCount || 0
+            }}
+            种， 合计商品：{{
+              printSummary?.productCount || 0
+            }}
+            件，合计金额：{{ fenToYuan(printSummary?.amount || 0) }}
+            元
+          </p>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>序号</th>
+              <th>商品图片</th>
+              <th>名称</th>
+              <th>销售属性</th>
+              <th>商家编码</th>
+              <th>{{ type === 'picking' ? '单品数量' : '商品数量' }}</th>
+              <th v-if="type === 'reconciliation'">金额</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="(row, index) in printRows"
+              :key="`${row.spuId}-${row.skuId}-${index}`"
+            >
+              <td>{{ index + 1 }}</td>
+              <td><img v-if="row.picUrl" :src="row.picUrl" alt="" /></td>
+              <td>{{ row.productName }}</td>
+              <td>{{ row.properties }}</td>
+              <td>{{ row.barCode }}</td>
+              <td>{{ row.quantity }}</td>
+              <td v-if="type === 'reconciliation'">
+                {{ fenToYuan(row.amount || 0) }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </section>
     </Teleport>
     <Modal
@@ -530,7 +595,7 @@ async function handlePrint(history = false) {
 
 @media print {
   @page {
-    size: A4 portrait;
+    size: a4 portrait;
     margin: 12mm 10mm;
   }
 

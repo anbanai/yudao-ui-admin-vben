@@ -57,8 +57,8 @@ describe('trade order page layout', () => {
     expect(source).toContain(
       "auth: ['trade:logistics:sf-waybill:create', 'trade:order:update'],",
     );
-    expect(batchFormSource).toMatch(
-      /orderIds\.length === 1\s*\? await createOrderSfWaybills\(\{ orderId: orderIds\[0\]! \}\)\s*:\s*await batchCreateSfWaybills\(\{ orderIds \}\)/,
+    expect(batchFormSource.replaceAll(/\s/g, '').replaceAll(',}', '}')).toMatch(
+      /orderIds\.length===1\?awaitcreateOrderSfWaybills\(\{orderId:orderIds\[0\]!,deviceId:deviceId\.value\}\):awaitbatchCreateSfWaybills\(\{orderIds,deviceId:deviceId\.value\}\)/,
     );
   });
 });

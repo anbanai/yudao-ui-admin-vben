@@ -1,6 +1,8 @@
 import type { Slots } from 'vue';
 
-import { createApp, h } from 'vue';
+import type { MallTradeReportApi } from '#/api/mall/trade/report';
+
+import { createApp, defineComponent, h } from 'vue';
 
 import { expect, it, vi } from 'vitest';
 
@@ -21,12 +23,85 @@ vi.mock('@vben/common-ui', () => ({
   SummaryCard: () => null,
 }));
 vi.mock('#/adapter/vxe-table', () => ({
-  useVbenVxeGrid: () => [
+  useVbenVxeGrid: ({
+    gridOptions,
+  }: {
+    gridOptions: { columns: { slots?: { default: string } }[] };
+  }) => [
     (_: unknown, { slots }: { slots: Slots }) =>
-      h('div', slots['toolbar-tools']?.()),
+      h('div', [
+        slots['toolbar-tools']?.(),
+        ...gridOptions.columns.flatMap((column) =>
+          reportRows.flatMap(
+            (row) => slots[column.slots?.default ?? '']?.({ row }) ?? [],
+          ),
+        ),
+      ]),
     { formApi: { getValues: () => filters } },
   ],
 }));
+
+const reportRows: MallTradeReportApi.Row[] = [
+  { orderCount: 1, quantity: 4, orders: [{ id: 32, no: 'E32', userId: 72 }] },
+  {
+    orderCount: 2,
+    quantity: 5,
+    orders: [
+      { id: 33, no: 'E33', userId: 73 },
+      { id: 34, no: 'E34', userId: 74 },
+    ],
+  },
+];
+
+it.each([
+  ['TradeReportPicking', '1'],
+  ['TradeReportPicking', '4'],
+  ['TradeReportReconciliation', '1'],
+  ['TradeReportReconciliation', '4'],
+])(
+  '%s 点击行内数量 %s 显示该商品对应的订单及购买人',
+  async (name, cellValue) => {
+    route.name = name;
+    const host = document.createElement('div');
+    const app = createApp(Report);
+    app.directive('access', {});
+    app.component(
+      'RouterLink',
+      defineComponent({
+        props: { to: { type: Object, required: true } },
+        setup:
+          (props, { slots }) =>
+          () =>
+            h(
+              'a',
+              { 'data-route': JSON.stringify(props.to) },
+              slots.default?.(),
+            ),
+      }),
+    );
+    for (const tag of ['a-table', 'a-table-column'])
+      app.component(tag, () => null);
+    try {
+      app.mount(host);
+      const cell = [...host.querySelectorAll('button')].find(
+        (button) => button.textContent?.trim() === cellValue,
+      );
+      expect(cell).toBeDefined();
+      cell!.click();
+      await vi.waitFor(() => {
+        const links = [
+          ...document.querySelectorAll<HTMLAnchorElement>('a[data-route]'),
+        ];
+        expect(links.map((link) => JSON.parse(link.dataset.route!))).toEqual([
+          { name: 'TradeOrderDetail', params: { id: 32 } },
+          { name: 'MemberUserDetail', query: { id: 72 } },
+        ]);
+      });
+    } finally {
+      app.unmount();
+    }
+  },
+);
 
 it.each([
   ['TradeReportPicking', 'picking'],
