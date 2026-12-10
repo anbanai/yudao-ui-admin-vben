@@ -6,7 +6,7 @@ import { createApp, defineComponent, h, nextTick } from 'vue';
 import { globalShareState } from '@vben/common-ui';
 import { PromotionProductScopeEnum } from '@vben/constants';
 
-import { Switch } from 'ant-design-vue';
+import { CheckboxGroup, Switch } from 'ant-design-vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -63,6 +63,7 @@ const Input = defineComponent({
 const originalComponents = globalShareState.getComponents();
 const originalRadio = COMPONENT_MAP.RadioGroup;
 const originalInput = COMPONENT_MAP.Input;
+const originalCheckboxGroup = COMPONENT_MAP.CheckboxGroup;
 const originalSwitch = COMPONENT_MAP.Switch;
 const originalRadioEvent = COMPONENT_BIND_EVENT_MAP.RadioGroup;
 const originalInputEvent = COMPONENT_BIND_EVENT_MAP.Input;
@@ -76,6 +77,7 @@ describe('coupon template real form boundaries', () => {
     globalShareState.setComponents(originalComponents);
     COMPONENT_MAP.RadioGroup = originalRadio as Component;
     COMPONENT_MAP.Input = originalInput as Component;
+    COMPONENT_MAP.CheckboxGroup = originalCheckboxGroup as Component;
     COMPONENT_MAP.Switch = originalSwitch as Component;
     COMPONENT_BIND_EVENT_MAP.RadioGroup = originalRadioEvent;
     COMPONENT_BIND_EVENT_MAP.Input = originalInputEvent;
@@ -192,19 +194,11 @@ describe('coupon template real form boundaries', () => {
     ).toEqual([]);
   });
 
-  it('preserves issued-template rules when editing the promotion stacking switch', async () => {
-    globalShareState.setComponents({ Input, Switch });
+  it('submits all four states from the real stacking checkboxes', async () => {
+    globalShareState.setComponents({ CheckboxGroup, Input });
     await initSetupVbenForm();
-    const fields = new Set([
-      'canStack',
-      'couponType',
-      'exchangeSkuId',
-      'exchangeSpuId',
-      'stackLimit',
-      'stackWithPromotion',
-    ]);
     const schema = useFormSchema().filter(({ fieldName }) =>
-      fields.has(fieldName),
+      ['couponType', 'stackingOptions'].includes(fieldName),
     );
     const [Form, formApi] = useVbenForm({ schema, showDefaultActions: false });
     const host = document.createElement('div');
@@ -212,36 +206,32 @@ describe('coupon template real form boundaries', () => {
     const app = createApp({ render: () => h(Form) });
     apps.push(app);
     app.mount(host);
-
-    const discount = { couponType: 1, canStack: true, stackLimit: 3 };
-    await formApi.setValues({ ...discount, stackWithPromotion: false });
-    await nextTick();
-    const toggle = host.querySelector<HTMLButtonElement>('[role="switch"]');
-    expect(toggle).toBeTruthy();
-    toggle!.click();
-    await nextTick();
-    expect(processCouponSubmitData(await formApi.getValues())).toMatchObject({
-      ...discount,
-      stackWithPromotion: true,
-    });
-
-    const exchange = { couponType: 2, exchangeSpuId: 41, exchangeSkuId: 51 };
-    await formApi.setValues({
-      ...exchange,
-      canStack: false,
-      stackLimit: 1,
-      stackWithPromotion: false,
-    });
-    await nextTick();
-    await vi.waitFor(() => {
-      expect(host.querySelector('[role="switch"]')).toBeNull();
-    });
-    expect(processCouponSubmitData(await formApi.getValues())).toMatchObject({
-      ...exchange,
-      canStack: false,
-      stackLimit: 1,
-      stackWithPromotion: false,
-    });
+    await vi.waitFor(() =>
+      expect(host.querySelectorAll('input[type=checkbox]')).toHaveLength(2),
+    );
+    const [original, stack] = host.querySelectorAll<HTMLInputElement>(
+      'input[type=checkbox]',
+    );
+    expect(host.textContent).toContain('仅原价购买时可用');
+    expect(host.textContent).toContain('优惠券可叠加使用');
+    async function check(originalOnly: boolean, canStack: boolean) {
+      await nextTick();
+      expect(original!.checked).toBe(originalOnly);
+      expect(stack!.checked).toBe(canStack);
+      expect(processCouponSubmitData(await formApi.getValues())).toMatchObject({
+        canStack,
+        stackWithPromotion: !originalOnly,
+      });
+    }
+    await check(false, false);
+    original!.click();
+    await check(true, false);
+    stack!.click();
+    await check(true, true);
+    original!.click();
+    await check(false, true);
+    stack!.click();
+    await check(false, false);
   });
 
   it('excludes hidden required selectors from mounted form validation', async () => {
@@ -367,7 +357,9 @@ describe('coupon template real form boundaries', () => {
       discountPercent: 85,
       discountPrice: 1234,
       newcomerOnly: false,
-      stackWithPromotion: false,
+      canStack: false,
+      stackLimit: 1,
+      stackWithPromotion: true,
       productCategoryIds: undefined,
       productScope: PromotionProductScopeEnum.SPU.scope,
       productScopeValues: [1, 2],
@@ -443,6 +435,7 @@ describe('coupon template real form boundaries', () => {
     expect(await formApi.getValues()).toEqual({
       productScope: PromotionProductScopeEnum.ALL.scope,
       productSpuIds: [],
+      stackingOptions: [],
     });
   });
 });

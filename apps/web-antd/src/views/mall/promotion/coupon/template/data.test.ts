@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   expandProductScopeValues,
   getProductScopeValues,
+  processCouponLoadData,
   processCouponSubmitData,
   useFormSchema,
 } from './data';
@@ -62,18 +63,59 @@ describe('coupon template product scope', () => {
     });
   });
 
-  it('lets the operator enable member discount stacking for newly issued coupons', () => {
-    const setting = useFormSchema().find(
-      ({ fieldName }) => fieldName === 'stackWithPromotion',
-    );
-    expect(setting?.defaultValue).toBe(false);
+  it.each([
+    [false, false],
+    [false, true],
+    [true, false],
+    [true, true],
+  ])(
+    'round-trips original-price-only %s and coupon stacking %s',
+    (originalOnly, canStack) => {
+      const template = {
+        canStack,
+        discountLimitPrice: 0,
+        discountPrice: 100,
+        stackWithPromotion: !originalOnly,
+        usePrice: 0,
+      };
+      const values = processCouponLoadData(template);
+      expect(values.stackingOptions).toEqual([
+        ...(originalOnly ? ['originalPriceOnly'] : []),
+        ...(canStack ? ['canStack'] : []),
+      ]);
+      const payload = processCouponSubmitData(values);
+      expect(payload).toMatchObject({
+        canStack,
+        stackLimit: canStack ? 3 : 1,
+        stackWithPromotion: !originalOnly,
+      });
+      expect(payload).not.toHaveProperty('stackingOptions');
+    },
+  );
+
+  it('ignores legacy original-price restrictions on exchange coupons', () => {
+    const values = processCouponLoadData({
+      canStack: true,
+      couponType: 2,
+      discountLimitPrice: 0,
+      discountPrice: 0,
+      stackWithPromotion: false,
+      usePrice: 0,
+    });
+    expect(values.stackingOptions).toEqual(['canStack']);
+    expect(processCouponSubmitData(values)).toMatchObject({
+      canStack: true,
+      stackWithPromotion: true,
+    });
+  });
+
+  it('excludes percentage coupons from multi-coupon stacking', () => {
     expect(
-      processCouponSubmitData({ stackWithPromotion: true }).stackWithPromotion,
-    ).toBe(true);
-    expect(
-      processCouponSubmitData({ couponType: 2, stackWithPromotion: true })
-        .stackWithPromotion,
-    ).toBe(false);
+      processCouponSubmitData({
+        discountType: 2,
+        stackingOptions: ['originalPriceOnly', 'canStack'],
+      }),
+    ).toMatchObject({ canStack: false, stackWithPromotion: false });
   });
 
   it('does not use field-writing dependency triggers for scope switching', () => {

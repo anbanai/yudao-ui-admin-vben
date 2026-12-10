@@ -36,6 +36,7 @@ export type CouponTemplateFormValues = Omit<
 > & {
   discountLimitPrice?: number | string;
   discountPrice?: number | string;
+  stackingOptions?: Array<'originalPriceOnly' | 'canStack'>;
   productCategoryIds?: number | number[];
   productSpuIds?: number[];
   usePrice?: number | string;
@@ -83,6 +84,7 @@ export function createDefaultCouponFormData(): CouponTemplateFormValues {
     productCategoryIds: undefined,
     productScope: PromotionProductScopeEnum.ALL.scope,
     productSpuIds: [],
+    stackingOptions: [],
   };
 }
 
@@ -127,8 +129,16 @@ export function expandProductScopeValues<T extends ProductScopeFormValues>(
 export function processCouponLoadData(
   data: CouponTemplateLoadData,
 ): CouponTemplateFormValues {
+  const stackingOptions: NonNullable<
+    CouponTemplateFormValues['stackingOptions']
+  > = [];
+  if (data.couponType !== 2 && !data.stackWithPromotion)
+    stackingOptions.push('originalPriceOnly');
+  if (data.canStack && supportsCouponStacking(data))
+    stackingOptions.push('canStack');
   return expandProductScopeValues({
     ...data,
+    stackingOptions,
     discountPrice: formatToFraction(data.discountPrice),
     discountPercent:
       data.discountPercent === undefined
@@ -143,13 +153,25 @@ export function processCouponLoadData(
   });
 }
 
+function supportsCouponStacking(values: CouponTemplateFormValues) {
+  return (
+    values.couponType === 2 ||
+    values.discountType !== PromotionDiscountTypeEnum.PERCENT.type
+  );
+}
+
 export function processCouponSubmitData(
   formValues: CouponTemplateFormValues,
 ): MallCouponTemplateApi.CouponTemplate {
+  const { stackingOptions = [], ...values } = formValues;
+  const canStack =
+    supportsCouponStacking(values) && stackingOptions.includes('canStack');
   return {
-    ...formValues,
+    ...values,
+    canStack,
+    stackLimit: canStack ? 3 : 1,
     stackWithPromotion:
-      formValues.couponType !== 2 && formValues.stackWithPromotion === true,
+      values.couponType === 2 || !stackingOptions.includes('originalPriceOnly'),
     newcomerOnly:
       formValues.takeType === CouponTemplateTakeTypeEnum.USER.type &&
       formValues.newcomerOnly === true,
@@ -420,20 +442,25 @@ export function useFormSchema(
       defaultValue: 1,
     },
     // Register read-only rules so the form retains them when updating a template.
-    { fieldName: 'canStack', component: 'Input', hide: true },
-    { fieldName: 'stackLimit', component: 'Input', hide: true },
     { fieldName: 'exchangeSpuId', component: 'Input', hide: true },
     { fieldName: 'exchangeSkuId', component: 'Input', hide: true },
     {
-      fieldName: 'stackWithPromotion',
-      label: '叠加其他优惠',
-      component: 'Switch',
-      defaultValue: false,
-      help: '开启后，新发放的券可与会员优惠、活动优惠及积分抵扣同用。',
+      fieldName: 'stackingOptions',
+      label: '优惠叠加设置',
+      component: 'CheckboxGroup',
+      componentProps: { class: 'flex flex-col items-start gap-3' },
+      defaultValue: [],
       dependencies: {
-        triggerFields: ['couponType'],
+        triggerFields: ['couponType', 'discountType'],
         resolve({ values }) {
-          return { if: values.couponType !== 2 };
+          const options =
+            values.couponType === 2
+              ? []
+              : [{ label: '仅原价购买时可用', value: 'originalPriceOnly' }];
+          if (supportsCouponStacking(values)) {
+            options.push({ label: '优惠券可叠加使用', value: 'canStack' });
+          }
+          return { componentProps: { options } };
         },
       },
     },

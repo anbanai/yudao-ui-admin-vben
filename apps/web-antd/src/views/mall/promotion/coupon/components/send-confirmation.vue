@@ -109,13 +109,16 @@ const blocked = computed(
       使用门槛 {{ (snapshot.template.usePrice / 100).toFixed(2) }} 元；{{
         snapshot.template.couponType === 2 ? '商品兑换券' : '优惠券'
       }}；{{
-        snapshot.template.canStack
-          ? `最多叠加 ${snapshot.template.stackLimit} 张`
+        snapshot.template.canStack &&
+        (snapshot.template.couponType === 2 ||
+          snapshot.template.discountType === 1)
+          ? '优惠券可叠加使用（每单最多 3 张）'
           : '不可叠加优惠券'
       }}；{{
+        snapshot.template.couponType === 2 ||
         snapshot.template.stackWithPromotion
-          ? '可与其他营销和积分抵扣同用'
-          : '不可与其他营销和积分抵扣同用'
+          ? '可用于原价及优惠商品'
+          : '仅原价购买时可用'
       }}
     </p>
     <p v-if="snapshot.template.couponType === 2">
