@@ -1,14 +1,12 @@
 <!-- 积分商城活动选择弹窗组件 -->
 <script lang="ts" setup>
-import type { VbenFormSchema } from '#/adapter/form';
-import type { VxeGridProps } from '#/adapter/vxe-table';
+import type { VxeGridProps, VxeTableInstance } from '#/adapter/vxe-table';
 import type { MallPointActivityApi } from '#/api/mall/promotion/point';
 
 import { computed } from 'vue';
 
 import { useVbenModal } from '@vben/common-ui';
-import { DICT_TYPE } from '@vben/constants';
-import { getDictOptions } from '@vben/hooks';
+import { CommonStatusEnum, DICT_TYPE } from '@vben/constants';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import { getPointActivityPage } from '#/api/mall/promotion/point';
@@ -42,20 +40,6 @@ function handleRadioChange() {
 /** 计算已兑换数量 */
 const getRedeemedQuantity = (row: MallPointActivityApi.PointActivity) =>
   (row.totalStock || 0) - (row.stock || 0);
-
-/** 搜索表单 Schema */
-const formSchema = computed<VbenFormSchema[]>(() => [
-  {
-    fieldName: 'status',
-    label: '活动状态',
-    component: 'Select',
-    componentProps: {
-      options: getDictOptions(DICT_TYPE.COMMON_STATUS, 'number'),
-      placeholder: '请选择活动状态',
-      clearable: true,
-    },
-  },
-]);
 
 /** 表格列配置 */
 const gridColumns = computed<VxeGridProps['columns']>(() => {
@@ -136,11 +120,6 @@ const gridColumns = computed<VxeGridProps['columns']>(() => {
 });
 
 const [Grid, gridApi] = useVbenVxeGrid({
-  formOptions: {
-    schema: formSchema.value,
-    layout: 'horizontal',
-    collapsed: false,
-  },
   gridOptions: {
     columns: gridColumns.value,
     height: 500,
@@ -157,17 +136,26 @@ const [Grid, gridApi] = useVbenVxeGrid({
     },
     proxyConfig: {
       ajax: {
-        async query({ page }: any, formValues: any) {
+        async query({ page }: any) {
           return await getPointActivityPage({
             pageNo: page.currentPage,
             pageSize: page.pageSize,
-            ...formValues,
+            status: CommonStatusEnum.ENABLE,
           });
         },
       },
     },
   },
   gridEvents: {
+    initRendered: ({ $table }: { $table: VxeTableInstance }) => {
+      const data = modalApi.getData();
+      if (props.multiple && Array.isArray(data)) {
+        // 同时恢复其他页的已选活动，分页时由表格按活动编号回显。
+        void $table.setCheckboxRow(data, true);
+      } else if (!props.multiple && data && !Array.isArray(data)) {
+        void $table.setRadioRow(data);
+      }
+    },
     radioChange: handleRadioChange,
   },
 });
@@ -176,45 +164,12 @@ const [Modal, modalApi] = useVbenModal({
   destroyOnClose: true,
   showConfirmButton: props.multiple, // 特殊：radio 单选情况下，走 handleRadioChange 处理。
   onConfirm: () => {
-    const selectedRows =
-      gridApi.grid.getCheckboxRecords() as MallPointActivityApi.PointActivity[];
+    const selectedRows = [
+      ...gridApi.grid.getCheckboxReserveRecords(),
+      ...gridApi.grid.getCheckboxRecords(),
+    ] as MallPointActivityApi.PointActivity[];
     emit('change', selectedRows);
     modalApi.close();
-  },
-  async onOpenChange(isOpen: boolean) {
-    if (!isOpen) {
-      await gridApi.grid.clearCheckboxRow();
-      await gridApi.grid.clearRadioRow();
-      return;
-    }
-
-    // 1. 先查询数据
-    await gridApi.query();
-    // 2. 设置已选中行
-    const data = modalApi.getData() as
-      | MallPointActivityApi.PointActivity
-      | MallPointActivityApi.PointActivity[];
-    if (props.multiple && Array.isArray(data) && data.length > 0) {
-      setTimeout(() => {
-        const tableData = gridApi.grid.getTableData()
-          .fullData as MallPointActivityApi.PointActivity[];
-        data.forEach((activity) => {
-          const row = tableData.find((item) => item.id === activity.id);
-          if (row) {
-            gridApi.grid.setCheckboxRow(row, true);
-          }
-        });
-      }, 300);
-    } else if (!props.multiple && data && !Array.isArray(data)) {
-      setTimeout(() => {
-        const tableData = gridApi.grid.getTableData()
-          .fullData as MallPointActivityApi.PointActivity[];
-        const row = tableData.find((item) => item.id === data.id);
-        if (row) {
-          gridApi.grid.setRadioRow(row);
-        }
-      }, 300);
-    }
   },
 });
 
@@ -231,7 +186,7 @@ defineExpose({
 </script>
 
 <template>
-  <Modal title="选择活动" class="w-[950px]">
+  <Modal title="选择积分商品" class="w-[950px]">
     <Grid />
   </Modal>
 </template>

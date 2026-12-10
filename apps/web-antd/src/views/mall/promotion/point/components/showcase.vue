@@ -5,9 +5,8 @@ import type { MallPointActivityApi } from '#/api/mall/promotion/point';
 import { computed, ref, watch } from 'vue';
 
 import { IconifyIcon } from '@vben/icons';
-import { isUndefined } from '@vben/utils';
 
-import { Image, Tooltip } from 'ant-design-vue';
+import { Image, Spin, Tooltip } from 'ant-design-vue';
 
 import { getPointActivityListByIds } from '#/api/mall/promotion/point';
 
@@ -29,6 +28,8 @@ const emit = defineEmits(['update:modelValue', 'change']);
 
 const pointActivityList = ref<MallPointActivityApi.PointActivity[]>([]); // 已选择的活动列表
 const pointTableSelectRef = ref<InstanceType<typeof TableSelect>>(); // 活动选择表格组件引用
+const selectionState = ref<'error' | 'loading' | 'ready'>('ready');
+const retry = ref(0);
 const isMultiple = computed(() => props.limit !== 1); // 是否为多选模式
 
 /** 计算是否可以添加 */
@@ -44,22 +45,33 @@ const canAdd = computed(() => {
 
 /** 监听 modelValue 变化，加载活动详情 */
 watch(
-  () => props.modelValue,
-  async (newValue) => {
+  [() => props.modelValue, retry],
+  async ([newValue], _, onCleanup) => {
+    let current = true;
+    onCleanup(() => {
+      current = false;
+    });
     // oxlint-disable-next-line unicorn/no-nested-ternary
     const ids = Array.isArray(newValue) ? newValue : newValue ? [newValue] : [];
+    selectionState.value = 'ready';
     if (ids.length === 0) {
       pointActivityList.value = [];
       return;
     }
-    // 只有活动发生变化时才重新查询
     if (
-      pointActivityList.value.length === 0 ||
-      pointActivityList.value.some(
-        (activity) => isUndefined(activity.id) || !ids.includes(activity.id),
-      )
-    ) {
-      pointActivityList.value = await getPointActivityListByIds(ids);
+      ids.length === pointActivityList.value.length &&
+      ids.every((id, index) => pointActivityList.value[index]?.id === id)
+    )
+      return;
+    selectionState.value = 'loading';
+    try {
+      const activities = await getPointActivityListByIds(ids);
+      if (current) {
+        pointActivityList.value = activities;
+        selectionState.value = 'ready';
+      }
+    } catch {
+      if (current) selectionState.value = 'error';
     }
   },
   { immediate: true },
@@ -106,7 +118,11 @@ function emitActivityChange() {
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center gap-2">
+  <Spin v-if="selectionState === 'loading'" size="small" />
+  <button v-else-if="selectionState === 'error'" type="button" @click="retry++">
+    已选商品加载失败，点击重试
+  </button>
+  <div v-else class="flex flex-wrap items-center gap-2">
     <!-- 已选活动列表 -->
     <div
       v-for="(activity, index) in pointActivityList"

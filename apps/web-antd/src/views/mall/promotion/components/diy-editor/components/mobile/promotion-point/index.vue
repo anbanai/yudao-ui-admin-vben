@@ -9,60 +9,77 @@ import { fenToYuan } from '@vben/utils';
 
 import { Image } from 'ant-design-vue';
 
-import { getSpuDetailList } from '#/api/mall/product/spu';
-import { getPointActivityListByIds } from '#/api/mall/promotion/point';
+import {
+  getStorefrontPointList,
+  getStorefrontPointPage,
+  getStorefrontSpus,
+} from '#/api/mall/promotion/point/storefront';
 
 /** 积分商城卡片 */
 defineOptions({ name: 'PromotionPoint' });
 
 const props = defineProps<{ property: PromotionPointProperty }>();
 
+const loadFailed = ref(false);
+const retry = ref(0);
 const spuList = ref<MallPointActivityApi.SpuExtensionWithPoint[]>([]); // 商品列表
-const spuIdList = ref<number[]>([]);
-const pointActivityList = ref<MallPointActivityApi.PointActivity[]>([]);
+async function getActivityCards(
+  activities: Awaited<ReturnType<typeof getStorefrontPointList>>,
+) {
+  if (activities.length === 0) return [];
+  const spus = await getStorefrontSpus(
+    activities.map((activity) => activity.spuId),
+  );
+  const byId = new Map(spus.map((spu) => [spu.id, spu]));
+  return activities.flatMap((activity) => {
+    const spu = byId.get(activity.spuId);
+    if (!spu) return [];
+    return [
+      {
+        ...spu,
+        pointStock: activity.stock,
+        pointTotalStock: activity.totalStock,
+        point: activity.point,
+        pointPrice: activity.price,
+      },
+    ];
+  });
+}
 
 watch(
-  () => props.property.activityIds,
-  async () => {
+  [() => props.property.sourceType, () => props.property.activityIds, retry],
+  async ([source, ids], _, onCleanup) => {
+    let current = true;
+    onCleanup(() => {
+      current = false;
+    });
+    loadFailed.value = false;
+    spuList.value = [];
     try {
-      // 新添加的积分商城组件，是没有活动ID的
-      const activityIds = props.property.activityIds;
-      // 检查活动 ID 的有效性
-      if (Array.isArray(activityIds) && activityIds.length > 0) {
-        // 获取积分商城活动详情列表
-        pointActivityList.value = await getPointActivityListByIds(activityIds);
-
-        // 获取积分商城活动的 SPU 详情列表
-        spuList.value = [];
-        spuIdList.value = pointActivityList.value.map(
-          (activity) => activity.spuId,
-        );
-        if (spuIdList.value.length > 0) {
-          spuList.value = (await getSpuDetailList(
-            spuIdList.value,
-          )) as MallPointActivityApi.SpuExtensionWithPoint[];
+      if (source === 'all') {
+        const pageSize = 50;
+        for (let pageNo = 1; ; pageNo++) {
+          const page = await getStorefrontPointPage(pageNo, pageSize);
+          if (!current) return;
+          const cards = await getActivityCards(page.list);
+          if (!current) return;
+          spuList.value.push(...cards);
+          if (pageNo * pageSize >= page.total) break;
         }
-
-        // 更新 SPU 的最低兑换积分和所需兑换金额
-        pointActivityList.value.forEach((activity) => {
-          // 匹配spuId
-          const spu = spuList.value.find((spu) => spu.id === activity.spuId);
-          if (spu) {
-            spu.pointStock = activity.stock;
-            spu.pointTotalStock = activity.totalStock;
-            spu.point = activity.point;
-            spu.pointPrice = activity.price;
-          }
-        });
+      } else if (ids?.length) {
+        const activities = await getStorefrontPointList(ids);
+        if (!current) return;
+        const cards = await getActivityCards(activities);
+        if (current) spuList.value = cards;
       }
     } catch (error) {
-      console.error('获取积分商城活动细节或 SPU 细节时出错:', error);
+      if (!current) return;
+      spuList.value = [];
+      loadFailed.value = true;
+      console.error('加载积分商城装修预览失败', error);
     }
   },
-  {
-    immediate: true,
-    deep: true,
-  },
+  { immediate: true, deep: true },
 );
 
 /** 计算商品的间距 */
@@ -90,6 +107,9 @@ function calculateWidth() {
     ref="containerRef"
     class="box-content flex min-h-[30px] w-full flex-row flex-wrap"
   >
+    <button v-if="loadFailed" type="button" @click.stop="retry++">
+      积分商品加载失败，点击重试
+    </button>
     <div
       v-for="(spu, index) in spuList"
       :key="index"
@@ -199,7 +219,7 @@ function calculateWidth() {
             v-if="property.fields.stock.show"
             :style="{ color: property.fields.stock.color }"
           >
-            库存{{ spu.pointTotalStock || 0 }}
+            库存{{ spu.pointStock || 0 }}
           </span>
         </div>
       </div>

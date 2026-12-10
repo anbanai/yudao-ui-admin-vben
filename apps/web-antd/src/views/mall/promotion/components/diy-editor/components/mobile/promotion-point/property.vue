@@ -39,7 +39,19 @@ const formData = useVModel(props, 'modelValue', emit);
       :wrapper-col="{ span: 18 }"
     >
       <Card title="积分商城活动" class="property-group">
-        <PointShowcase v-model="formData.activityIds" />
+        <FormItem label="活动来源">
+          <RadioGroup
+            :value="formData.sourceType ?? 'manual'"
+            @update:value="formData.sourceType = $event"
+          >
+            <RadioButton value="manual">手动选品</RadioButton>
+            <RadioButton value="all">全部已开启</RadioButton>
+          </RadioGroup>
+        </FormItem>
+        <PointShowcase
+          v-if="formData.sourceType !== 'all'"
+          v-model="formData.activityIds"
+        />
       </Card>
       <Card title="商品样式" class="property-group">
         <FormItem label="布局" name="type">

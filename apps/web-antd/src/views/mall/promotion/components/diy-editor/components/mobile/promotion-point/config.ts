@@ -26,6 +26,7 @@ export interface PromotionPointProperty {
   borderRadiusTop: number; // 上圆角
   borderRadiusBottom: number; // 下圆角
   space: number; // 间距
+  sourceType?: 'all' | 'manual';
   activityIds: number[]; // 积分活动编号
   style: ComponentStyle; // 组件样式
 }
@@ -42,6 +43,8 @@ export const component = {
   name: '积分商城',
   icon: 'ep:present',
   property: {
+    sourceType: 'manual',
+    activityIds: [],
     layoutType: 'oneColBigImg',
     fields: {
       name: { show: true, color: '#000' },
