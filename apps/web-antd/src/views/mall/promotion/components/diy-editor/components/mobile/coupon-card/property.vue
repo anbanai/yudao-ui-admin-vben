@@ -172,6 +172,7 @@ watch(
   <CouponSelect
     ref="couponSelectRef"
     :take-type="CouponTemplateTakeTypeEnum.USER.type"
+    :newcomer-only="false"
     @change="handleCouponSelect"
   />
 </template>

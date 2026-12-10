@@ -14,6 +14,7 @@ import { useGridColumns, useGridFormSchema } from './select-data';
 defineOptions({ name: 'CouponSelect' });
 
 const props = defineProps<{
+  newcomerOnly?: boolean; // 是否新人券
   takeType?: number; // 领取方式
 }>();
 
@@ -39,6 +40,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
             pageSize: page.pageSize,
             ...formValues,
             canTakeTypes: props.takeType ? [props.takeType] : [],
+            newcomerOnly: props.newcomerOnly,
           });
         },
       },

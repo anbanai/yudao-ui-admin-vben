@@ -50,6 +50,11 @@ async function choose(rows: MallCouponTemplateApi.CouponTemplate[]) {
         </div>
       </FormItem>
     </Form>
-    <CouponSelect ref="select" :take-type="1" @change="choose" />
+    <CouponSelect
+      ref="select"
+      :take-type="1"
+      :newcomer-only="true"
+      @change="choose"
+    />
   </ComponentContainerProperty>
 </template>
