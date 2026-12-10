@@ -217,7 +217,21 @@ watch(
 function handleSave() {
   for (const [index, component] of pageComponents.value.entries()) {
     let validationError: string | undefined;
-    if (component.id === 'ProductGroup') {
+    if (component.id === 'CouponCard') {
+      const { couponIds, couponImages } = component.property;
+      const missingId = (couponIds || []).find(
+        (id: number) => !couponImages?.[id]?.trim(),
+      );
+      if (missingId !== undefined) {
+        validationError = `请为优惠券（编号 ${missingId}）设置完整券面图`;
+      }
+    } else if (component.id === 'NewcomerCoupon') {
+      const { templateId, style } = component.property;
+      if (templateId && (style?.bgType !== 'img' || !style.bgImg?.trim())) {
+        validationError =
+          '请在首页新人券的「样式 → 组件背景 → 图片」设置完整券面图';
+      }
+    } else if (component.id === 'ProductGroup') {
       component.property.groupIds = normalizeGroupIds(
         component.property.groupIds || [],
       );

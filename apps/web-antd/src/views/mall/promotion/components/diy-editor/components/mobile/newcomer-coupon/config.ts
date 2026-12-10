@@ -10,8 +10,8 @@ export const component = {
   property: {
     templateId: undefined,
     style: {
-      bgType: 'color',
-      bgColor: '#fff7ed',
+      bgType: 'img',
+      bgImg: '',
       marginBottom: 8,
     } as ComponentStyle,
   },

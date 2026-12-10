@@ -42,7 +42,10 @@ async function choose(rows: MallCouponTemplateApi.CouponTemplate[]) {
         message="仅向已确认无下单记录的会员展示。微信回访用户可静默识别，领取时校验登录和会员等级。"
         class="mb-3"
       />
-      <FormItem label="新人券模板">
+      <FormItem
+        label="新人券模板"
+        extra="请在「样式 → 组件背景 → 图片」上传完整券面图，并在图片右侧为领取按钮留白。"
+      >
         <p>模板编号：{{ data.templateId ?? '未配置' }}</p>
         <div><Button @click="select?.open()">选择模板</Button></div>
         <div>

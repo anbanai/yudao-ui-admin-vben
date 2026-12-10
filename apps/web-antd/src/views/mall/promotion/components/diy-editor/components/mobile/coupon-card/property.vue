@@ -44,6 +44,13 @@ const couponList = ref<MallCouponTemplateApi.CouponTemplate[]>([]); // 已选择
 
 const couponSelectRef = ref<InstanceType<typeof CouponSelect>>(); // 优惠券选择弹窗
 
+function setCouponImage(couponId: number, image: string) {
+  formData.value.couponImages = {
+    ...formData.value.couponImages,
+    [couponId]: image,
+  };
+}
+
 /** 添加优惠劵 */
 const handleAddCoupon = () => {
   couponSelectRef.value?.open();
@@ -60,9 +67,15 @@ const handleCouponSelect = (
 /** 监听优惠券 ID 变化，加载优惠券列表 */
 watch(
   () => formData.value.couponIds,
-  async () => {
-    if (formData.value.couponIds?.length > 0) {
-      couponList.value = await getCouponTemplateList(formData.value.couponIds);
+  async (ids, _, onCleanup) => {
+    let active = true;
+    onCleanup(() => {
+      active = false;
+    });
+    couponList.value = [];
+    if (ids?.length) {
+      const templates = await getCouponTemplateList(ids);
+      if (active) couponList.value = templates;
     }
   },
   {
@@ -78,9 +91,9 @@ watch(
       <p class="text-base font-bold">优惠券列表：</p>
       <div class="flex flex-col gap-2 rounded-md p-4 shadow-lg">
         <div
-          v-for="(coupon, index) in couponList"
-          :key="index"
-          class="flex items-center justify-between"
+          v-for="coupon in couponList"
+          :key="coupon.id"
+          class="flex flex-col gap-2 border-b border-gray-200 pb-3 last:border-0"
         >
           <Typography>
             <Typography.Title :level="5">
@@ -100,6 +113,29 @@ watch(
               <span v-else> 打{{ coupon.discountPercent }}折 </span>
             </Typography.Text>
           </Typography>
+          <FormItem
+            label="完整券面图"
+            required
+            extra="请将优惠信息放入图片，并在右侧为按钮留白。"
+          >
+            <UploadImg
+              :model-value="formData.couponImages?.[coupon.id] || ''"
+              height="80px"
+              width="100%"
+              class="min-w-[160px]"
+              :show-description="false"
+              @update:model-value="
+                (image: string) => setCouponImage(coupon.id, image)
+              "
+            />
+            <Button
+              v-if="formData.bgImg && !formData.couponImages?.[coupon.id]"
+              type="link"
+              @click="setCouponImage(coupon.id, formData.bgImg)"
+            >
+              使用原背景图作为此券券面
+            </Button>
+          </FormItem>
         </div>
         <FormItem>
           <Button
@@ -142,18 +178,6 @@ watch(
               </RadioButton>
             </Tooltip>
           </RadioGroup>
-        </FormItem>
-        <FormItem label="背景图片" name="bgImg">
-          <UploadImg
-            v-model="formData.bgImg"
-            height="80px"
-            width="100%"
-            class="min-w-[160px]"
-            :show-description="false"
-          />
-        </FormItem>
-        <FormItem label="文字颜色" name="textColor">
-          <ColorInput v-model="formData.textColor" />
         </FormItem>
         <FormItem label="按钮背景" name="button.bgColor">
           <ColorInput v-model="formData.button.bgColor" />

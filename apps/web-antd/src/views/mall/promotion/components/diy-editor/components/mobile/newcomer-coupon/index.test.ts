@@ -1,26 +1,39 @@
-import { createApp } from 'vue';
+import type { Component } from 'vue';
+
+import { createApp, nextTick, ref } from 'vue';
 
 import { describe, expect, it, vi } from 'vitest';
 
 import CouponCard from '../coupon-card/index.vue';
+import Artwork from './artwork.vue';
 import NewcomerCoupon from './index.vue';
 
 vi.mock('#/api/mall/promotion/coupon/couponTemplate', () => {
-  const template = {
-    id: 1,
-    name: '模板名称',
-    newcomerOnly: true,
-    status: 0,
-    takeType: 1,
-  };
+  const templates = [
+    {
+      id: 1,
+      name: '新人券模板名称',
+      newcomerOnly: true,
+      status: 0,
+      takeType: 1,
+    },
+    {
+      id: 2,
+      name: '普通券模板名称',
+      newcomerOnly: false,
+      status: 0,
+      takeType: 1,
+    },
+  ];
   return {
-    getCouponTemplate: async () => template,
-    getCouponTemplateList: async () => [template],
+    getCouponTemplate: async () => templates[0],
+    getCouponTemplateList: async (ids: number[]) =>
+      templates.filter((template) => ids.includes(template.id)),
   };
 });
 
-describe('新人券装修预览', () => {
-  it.each([
+describe('首页优惠券装修预览', () => {
+  const previews: Array<[Component, Record<string, unknown>, string]> = [
     [
       NewcomerCoupon,
       {
@@ -29,6 +42,19 @@ describe('新人券装修预览', () => {
         buttonText: '旧按钮',
         style: { bgType: 'img', bgImg: 'art.jpg' },
       },
+      'art.jpg',
+    ],
+    [
+      CouponCard,
+      {
+        couponIds: [2],
+        columns: 2,
+        space: 0,
+        bgImg: 'legacy-art.jpg',
+        couponImages: { 2: 'ordinary-art.jpg' },
+        button: { color: '#444', bgColor: '' },
+      },
+      'ordinary-art.jpg',
     ],
     [
       CouponCard,
@@ -36,17 +62,89 @@ describe('新人券装修预览', () => {
         couponIds: [1],
         columns: 1,
         space: 0,
-        bgImg: 'art.jpg',
-        button: { color: '#444', bgColor: '' },
+        couponImages: { 1: 'newcomer-art.jpg' },
       },
+      'newcomer-art.jpg',
     ],
-  ] as const)('只显示原图和领取按钮', async (component, property) => {
+  ];
+  it.each(previews)(
+    '只显示券面图和领取按钮',
+    async (component, property, expectedImage) => {
+      const host = document.createElement('div');
+      const app = createApp(component, { property });
+      try {
+        app.mount(host);
+        await vi.waitFor(() =>
+          expect(host.querySelector('img')?.getAttribute('src')).toBe(
+            expectedImage,
+          ),
+        );
+        expect(host.textContent?.trim()).toBe('');
+        host.querySelector('img')!.dispatchEvent(new Event('load'));
+        await nextTick();
+        expect(host.textContent?.trim()).toBe('立即领取');
+        expect(host.querySelector('span')?.classList.contains('vertical')).toBe(
+          property.columns === 2,
+        );
+      } finally {
+        app.unmount();
+      }
+    },
+  );
+
+  it('does not show a claim button without complete coupon artwork', () => {
     const host = document.createElement('div');
-    const app = createApp(component, { property });
+    const app = createApp(Artwork, { image: '' });
     try {
       app.mount(host);
-      await vi.waitFor(() => expect(host.textContent?.trim()).toBe('立即领取'));
-      expect(host.querySelector('img')?.getAttribute('src')).toBe('art.jpg');
+      expect(host.querySelector('img')).toBeNull();
+      expect(host.querySelector('span')).toBeNull();
+    } finally {
+      app.unmount();
+    }
+  });
+
+  it('does not use a shared background for a missing per-template image', async () => {
+    const host = document.createElement('div');
+    const app = createApp(CouponCard, {
+      property: {
+        couponIds: [2],
+        columns: 1,
+        space: 0,
+        style: { bgType: 'color' },
+        bgImg: 'legacy-background.jpg',
+        button: { color: '#444', bgColor: '' },
+      },
+    });
+    try {
+      app.mount(host);
+      await vi.waitFor(() =>
+        expect(host.querySelector('.flex-row')).toBeTruthy(),
+      );
+      expect(host.querySelector('img')).toBeNull();
+      expect(host.querySelector('span')).toBeNull();
+    } finally {
+      app.unmount();
+    }
+  });
+  it('hides failed artwork until a replacement image loads', async () => {
+    const image = ref('broken.jpg');
+    const host = document.createElement('div');
+    const app = createApp({
+      components: { Artwork },
+      setup: () => ({ image }),
+      template: '<Artwork :image="image" />',
+    });
+    try {
+      app.mount(host);
+      host.querySelector('img')!.dispatchEvent(new Event('error'));
+      await nextTick();
+      expect(host.querySelector('img, span')).toBeNull();
+      image.value = 'replacement.jpg';
+      await nextTick();
+      host.querySelector('img')!.dispatchEvent(new Event('load'));
+      await nextTick();
+      expect(host.textContent?.trim()).toBe('立即领取');
     } finally {
       app.unmount();
     }

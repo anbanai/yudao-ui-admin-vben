@@ -3,8 +3,8 @@ import type { ComponentStyle, DiyComponent } from '../../../util';
 /** 优惠劵卡片属性 */
 export interface CouponCardProperty {
   columns: number; // 列数
-  bgImg: string; // 背景图
-  textColor: string; // 文字颜色
+  bgImg?: string; // 历史装修使用的公用图片
+  couponImages?: Record<number, string>; // 每张优惠券的完整券面图
   button: {
     bgColor: string; // 背景颜色
     color: string; // 文字颜色
@@ -21,8 +21,7 @@ export const component = {
   icon: 'ep:ticket',
   property: {
     columns: 1,
-    bgImg: '',
-    textColor: '#E9B461',
+    couponImages: {},
     button: {
       color: '#434343',
       bgColor: '',

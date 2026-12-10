@@ -25,6 +25,11 @@ vi.mock('#/api/mall/product/group', () => ({
   getSimpleGroupList: vi.fn().mockResolvedValue([]),
 }));
 
+vi.mock('#/api/mall/promotion/coupon/couponTemplate', () => ({
+  getCouponTemplate: vi.fn().mockResolvedValue(null),
+  getCouponTemplateList: vi.fn().mockResolvedValue([]),
+}));
+
 const legacyBannerUrl = 'https://static.iocoder.cn/mall/banner-01.jpg';
 const ossBaseUrl = 'https://static.teagravity.com';
 
@@ -116,6 +121,94 @@ describe('diy editor', () => {
     app.unmount();
     host.remove();
   });
+
+  it.each([
+    [
+      'coupon cards',
+      {
+        id: 'CouponCard',
+        property: {
+          couponIds: [17, 18],
+          couponImages: { 17: 'art.jpg' },
+          bgImg: 'legacy.jpg',
+          columns: 1,
+          space: 0,
+          button: { color: '#444', bgColor: '' },
+          style: { bgType: 'color' },
+        },
+      },
+      false,
+    ],
+    [
+      'newcomer coupons',
+      {
+        id: 'NewcomerCoupon',
+        property: {
+          templateId: 17,
+          style: { bgType: 'color', bgImg: 'unused.jpg' },
+        },
+      },
+      false,
+    ],
+    [
+      'complete coupon cards',
+      {
+        id: 'CouponCard',
+        property: {
+          couponIds: [17],
+          couponImages: { 17: 'full.jpg' },
+          columns: 1,
+          space: 0,
+          button: { color: '#444', bgColor: '' },
+          style: { bgType: 'color' },
+        },
+      },
+      true,
+    ],
+    [
+      'complete newcomer coupons',
+      {
+        id: 'NewcomerCoupon',
+        property: {
+          templateId: 17,
+          style: { bgType: 'img', bgImg: 'full.jpg' },
+        },
+      },
+      true,
+    ],
+  ] as const)(
+    'validates artwork when saving %s',
+    async (_, component, canSave) => {
+      const events: string[] = [];
+      const host = document.createElement('div');
+      document.body.append(host);
+      const app = createApp(DiyEditor, {
+        modelValue: {
+          components: [component],
+          navigationBar: {},
+          page: {},
+        },
+        showNavigationBar: false,
+        'onUpdate:modelValue': () => events.push('update'),
+        onSave: () => events.push('save'),
+      });
+
+      try {
+        app.mount(host);
+        await nextTick();
+        const buttons = host.querySelectorAll<HTMLButtonElement>(
+          '.ant-btn-group button',
+        );
+        buttons.item(buttons.length - 1).click();
+        await nextTick();
+
+        expect(events.includes('save')).toBe(canSave);
+      } finally {
+        app.unmount();
+        host.remove();
+      }
+    },
+  );
 
   it('shows the fixed member header above an editable product block and preserves legacy settings on save', async () => {
     const { component: productList } =

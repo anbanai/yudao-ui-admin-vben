@@ -1,15 +1,36 @@
 <script setup lang="ts">
-defineProps<{
+import { ref, watch } from 'vue';
+
+const props = defineProps<{
   button?: { bgColor: string; color: string };
   image?: string;
+  vertical?: boolean;
 }>();
+const loaded = ref(false);
+const failed = ref(false);
+watch(
+  () => props.image,
+  () => {
+    loaded.value = false;
+    failed.value = false;
+  },
+);
 </script>
 
 <template>
-  <div class="relative" :class="{ 'min-h-10': !image }">
-    <img v-if="image" :src="image" alt="" class="block h-auto w-full" />
+  <div v-if="image && !failed" class="relative">
+    <img
+      :key="image"
+      :src="image"
+      alt=""
+      class="block h-auto w-full"
+      @load="loaded = true"
+      @error="failed = true"
+    />
     <span
-      class="absolute right-2 top-1/2 -translate-y-1/2 whitespace-nowrap rounded-sm px-3 text-xs leading-7"
+      v-if="loaded"
+      class="coupon-button"
+      :class="{ vertical }"
       :style="{
         color: button?.color || '#fff',
         backgroundColor: button ? button.bgColor || 'transparent' : '#b64b35',
@@ -19,3 +40,30 @@ defineProps<{
     </span>
   </div>
 </template>
+
+<style scoped>
+.coupon-button {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  padding: 0 11px;
+  font-size: 11px;
+  line-height: 29px;
+  white-space: nowrap;
+  border-radius: 2.5px;
+  transform: translateY(-50%);
+}
+
+.vertical {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 25px;
+  height: 70px;
+  max-height: 100%;
+  padding: 0;
+  font-size: 12px;
+  line-height: 1.2;
+  writing-mode: vertical-lr;
+}
+</style>
