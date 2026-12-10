@@ -563,6 +563,14 @@ onMounted(load);
             "
             description="选择经营类型后查看对应资质要求"
           />
+          <AEmpty
+            v-else-if="
+              selectedBusinessTypes.length > 0 &&
+              !invalidBusinessTypes &&
+              !requirements.length
+            "
+            description="所选经营类型无需上传资质文件"
+          />
           <div
             v-for="requirement in requirements"
             :key="requirement.code"
@@ -674,6 +682,15 @@ onMounted(load);
             >
               隐私政策（{{ terms.privacyPolicyVersion || '未配置' }}） </a>。
           </ACheckbox>
+          <AButton
+            v-if="!termsLoadFailed"
+            type="link"
+            :loading="reloadingTerms"
+            :disabled="saving"
+            @click="reloadTerms"
+          >
+            刷新协议
+          </AButton>
         </div>
 
         <div class="action-row">
@@ -768,6 +785,45 @@ onMounted(load);
                 )
               }}</span>
             </div>
+            <details class="mt-2">
+              <summary>查看申请资料</summary>
+              <ADescriptions :column="1" size="small" class="mt-2">
+                <ADescriptionsItem label="店铺名称">
+                  {{ record.storeName || '—' }}
+                </ADescriptionsItem>
+                <ADescriptionsItem label="企业主体">
+                  {{ record.companyName || '—' }}
+                </ADescriptionsItem>
+                <ADescriptionsItem label="经营类型">
+                  {{
+                    record.businessTypes
+                      ?.map(
+                        (code) =>
+                          businessTypes.find((item) => item.code === code)
+                            ?.name || code,
+                      )
+                      .join('、') || '—'
+                  }}
+                </ADescriptionsItem>
+                <ADescriptionsItem label="资质材料">
+                  {{
+                    record.qualifications
+                      ?.filter((item) => item.fileId)
+                      .map((item) => item.name || item.code)
+                      .join('、') || '—'
+                  }}
+                </ADescriptionsItem>
+                <ADescriptionsItem label="商家服务协议">
+                  {{ record.agreementVersion || '—' }}
+                </ADescriptionsItem>
+                <ADescriptionsItem label="隐私政策">
+                  {{ record.privacyPolicyVersion || '—' }}
+                </ADescriptionsItem>
+                <ADescriptionsItem label="签署时间">
+                  {{ formatTime(record.consentTime) }}
+                </ADescriptionsItem>
+              </ADescriptions>
+            </details>
             <div v-if="record.rejectReason" class="timeline-reason">
               {{ record.rejectReason }}
             </div>

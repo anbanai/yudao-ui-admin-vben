@@ -6,7 +6,11 @@ import { DeliveryTypeEnum, TradeOrderStatusEnum } from '@vben/constants';
 import { describe, expect, it } from 'vitest';
 
 import { getDeviceConnectionState } from '../logistics/sf/devices/setup-state';
-import { orderAfterSaleLabel, shippableSubOrders } from './after-sale-status';
+import {
+  combinationStatusLabel,
+  orderAfterSaleLabel,
+  shippableSubOrders,
+} from './after-sale-status';
 import {
   isBatchSfOrderSelectable,
   isBatchSizeValid,
@@ -145,4 +149,10 @@ describe('order batch SF shipping helpers', () => {
 
     expect(result).toEqual({ total: 4, queued: 1, reused: 1, failed: 2 });
   });
+});
+
+it('shows the outcome of the actual group record', () => {
+  expect(
+    [0, 1, 2, undefined].map((status) => combinationStatusLabel(status)),
+  ).toEqual(['拼团中', '拼团成功', '拼团失败', '']);
 });

@@ -19,14 +19,7 @@ import { DICT_TYPE } from '@vben/constants';
 import { useTabs } from '@vben/hooks';
 import { $t } from '@vben/locales';
 
-import {
-  Descriptions,
-  Input,
-  message,
-  Modal,
-  Tag,
-  Timeline,
-} from 'ant-design-vue';
+import { Descriptions, Input, message, Modal, Tag } from 'ant-design-vue';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import {
@@ -34,7 +27,6 @@ import {
   cancelReturnShipment,
   getAfterSale,
   getReturnShipment,
-  getReturnShipmentTraces,
   manualReturnShipment,
   receiveAfterSale,
   refundAfterSale,
@@ -58,6 +50,7 @@ import {
   useProductColumns,
   useRefundStatusSchema,
 } from './data';
+import ReturnLogistics from './return-logistics.vue';
 
 defineOptions({ name: 'TradeAfterSaleDetail' });
 
@@ -194,15 +187,18 @@ async function getDetail(quiet = false) {
     }
     if (quiet && refundAction(res) === 'refresh') return;
     afterSale.value = res;
-    try {
-      returnShipment.value = await getReturnShipment(afterSaleId.value);
-    } catch {
-      returnShipment.value = undefined;
-    }
-    try {
-      traces.value = (await getReturnShipmentTraces(afterSaleId.value)) || [];
-    } catch {
-      traces.value = [];
+    returnShipment.value = undefined;
+    traces.value = [];
+    if (
+      res.way === 20 &&
+      hasAccessByCodes(['trade:after-sale:return-shipment:query'])
+    ) {
+      try {
+        returnShipment.value = await getReturnShipment(afterSaleId.value);
+        traces.value = returnShipment.value?.traces || [];
+      } catch {
+        message.warning('退货取件信息加载失败，请刷新后重试');
+      }
     }
     productGridApi.setGridOptions({ data: [afterSale.value.orderItem] });
     operateLogGridApi.setGridOptions({
@@ -507,17 +503,12 @@ onMounted(() => {
           <span class="text-red-500">{{ returnShipment.errorMessage }}</span>
         </Descriptions.Item>
       </Descriptions>
-      <Timeline
-        v-if="traces?.length"
-        class="mt-4"
-        :items="
-          traces.map((item) => ({
-            label: item.occurredTime || item.operateTime,
-            children: `${item.description || item.content || ''}${item.location ? ` · ${item.location}` : ''}`,
-          }))
-        "
-      />
     </div>
+    <ReturnLogistics
+      :carrier="afterSale.logisticsName"
+      :logistics-no="afterSale.logisticsNo"
+      :traces="traces"
+    />
     <!-- 商品信息 -->
     <div class="mb-4">
       <ProductGrid table-title="商品信息">

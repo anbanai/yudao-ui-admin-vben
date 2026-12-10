@@ -33,7 +33,9 @@ export function summarizeBatchResults(
   let reused = 0;
   let failed = 0;
   for (const result of results) {
-    if (!isPrintTaskQueued(result.printStatus)) {
+    if (result.printStatus === 'SUCCESS') {
+      reused += 1;
+    } else if (!isPrintTaskQueued(result.printStatus)) {
       failed += 1;
     } else if (result.reused) {
       reused += 1;

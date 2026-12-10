@@ -3,6 +3,9 @@ import type { MerchantWorkbenchApi } from '#/api/merchant/workbench';
 
 import { onMounted, ref } from 'vue';
 
+import { TradeOrderStatusEnum } from '@vben/constants';
+import { formatDateTime } from '@vben/utils';
+
 import { Alert, Button, Descriptions, Modal, Spin } from 'ant-design-vue';
 
 import { getMerchantOrderDetail } from '#/api/merchant/workbench';
@@ -34,6 +37,19 @@ onMounted(load);
         {{ detail.subOrder.no }}
       </Descriptions.Item>
       <Descriptions.Item label="订单号">{{ detail.orderNo }}</Descriptions.Item>
+      <Descriptions.Item label="履约状态">
+        {{
+          Object.values(TradeOrderStatusEnum).find(
+            (item) => item.status === detail?.subOrder.status,
+          )?.name || '未知状态'
+        }}
+      </Descriptions.Item>
+      <Descriptions.Item label="物流单号">
+        {{ detail.subOrder.logisticsNo || '—' }}
+      </Descriptions.Item>
+      <Descriptions.Item label="发货时间">
+        {{ formatDateTime(detail.subOrder.deliveryTime) || '—' }}
+      </Descriptions.Item>
       <Descriptions.Item label="收件人">
         {{ detail.receiver?.name || '—' }}
       </Descriptions.Item>

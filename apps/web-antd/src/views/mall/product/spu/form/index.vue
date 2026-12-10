@@ -337,6 +337,14 @@ function prepareSubmissionValues(values: ProductFormValues): MallSpuApi.Spu {
   return preparedValues;
 }
 
+const formTabs = [
+  { key: 'info', tab: '基础设置' },
+  { key: 'sku', tab: '价格库存' },
+  { key: 'delivery', tab: '物流设置' },
+  { key: 'description', tab: '商品详情' },
+  { key: 'other', tab: '其它设置' },
+];
+
 const formApis = [
   infoFormApi,
   skuFormApi,
@@ -481,12 +489,23 @@ async function handleSubmit() {
       }
       return;
     }
-    const values: MallSpuApi.Spu = await infoFormApi
+    const sections = await infoFormApi
       .merge(skuFormApi)
       .merge(deliveryFormApi)
       .merge(descriptionFormApi)
       .merge(otherFormApi)
-      .submitAllForm(true);
+      .submitAllForm(false);
+    if (!sections) {
+      message.error('表单校验失败，请重试');
+      return;
+    }
+    const invalidTab = formTabs.find((_, index) => !sections[index]);
+    if (invalidTab) {
+      activeTabName.value = invalidTab.key;
+      message.error(`请检查${invalidTab.tab}中的必填项`);
+      return;
+    }
+    const values: MallSpuApi.Spu = Object.assign({}, ...sections);
     if (linkedBrand && !brands.hasSelection(values ?? {})) {
       activeTabName.value = 'info';
       const info = await infoFormApi.getValues();
@@ -506,6 +525,7 @@ async function handleSubmit() {
       // 校验 sku
       skuListRef.value.validateSku();
     } catch {
+      activeTabName.value = 'sku';
       message.error('【库存价格】不完善，请填写相关信息');
       return;
     }
@@ -944,28 +964,7 @@ onMounted(initialize);
         v-if="!importFinished"
         class="h-full w-full"
         :loading="formLoading"
-        :tab-list="[
-          {
-            key: 'info',
-            tab: '基础设置',
-          },
-          {
-            key: 'sku',
-            tab: '价格库存',
-          },
-          {
-            key: 'delivery',
-            tab: '物流设置',
-          },
-          {
-            key: 'description',
-            tab: '商品详情',
-          },
-          {
-            key: 'other',
-            tab: '其它设置',
-          },
-        ]"
+        :tab-list="formTabs"
         :active-key="activeTabName"
         @tab-change="handleTabChange"
       >

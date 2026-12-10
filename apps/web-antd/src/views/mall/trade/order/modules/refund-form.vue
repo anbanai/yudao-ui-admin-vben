@@ -4,11 +4,13 @@ import type { MallOrderApi } from '#/api/mall/trade/order';
 import { ref } from 'vue';
 
 import { useVbenModal } from '@vben/common-ui';
-import { fenToYuan } from '@vben/utils';
+import { fenToYuan, yuanToFen } from '@vben/utils';
 
 import { useVbenForm } from '#/adapter/form';
 import { refundOrder } from '#/api/mall/trade/order';
 import { withOperationFeedback } from '#/utils/operation-feedback';
+
+import { refundAmountRule } from '../data';
 
 const emit = defineEmits(['success']);
 const remainingRefund = ref(0);
@@ -27,13 +29,17 @@ const [Form, formApi] = useVbenForm({
       fieldName: 'refundPrice',
       label: '退款金额(元)',
       componentProps: { class: '!w-full', min: 0.01, precision: 2, step: 0.01 },
-      rules: 'required',
+      rules: refundAmountRule(() => remainingRefund.value),
     },
     {
       component: 'Input',
       fieldName: 'reason',
       label: '退款原因',
-      componentProps: { placeholder: '请输入退款原因', type: 'textarea', rows: 3 },
+      componentProps: {
+        placeholder: '请输入退款原因',
+        type: 'textarea',
+        rows: 3,
+      },
     },
   ],
   showDefaultActions: false,
@@ -43,27 +49,16 @@ const [Modal, modalApi] = useVbenModal({
   async onConfirm() {
     const { valid } = await formApi.validate();
     if (!valid) return;
-    const values = (await formApi.getValues()) as MallOrderApi.OrderRefundReqVO & {
-      refundPrice: number;
-    };
-    const amount = Number(values.refundPrice);
-    if (
-      !Number.isFinite(amount) ||
-      amount <= 0 ||
-      amount * 100 > remainingRefund.value
-    ) {
-      await formApi.setFieldValue(
-        'refundPrice',
-        Number(fenToYuan(remainingRefund.value)),
-      );
-      return;
-    }
+    const values =
+      (await formApi.getValues()) as MallOrderApi.OrderRefundReqVO & {
+        refundPrice: number;
+      };
     modalApi.lock();
     try {
       await withOperationFeedback(async () => {
         await refundOrder({
           id: values.id,
-          refundPrice: Math.round(amount * 100),
+          refundPrice: yuanToFen(values.refundPrice),
           reason: values.reason,
         });
         await modalApi.close();
@@ -83,7 +78,7 @@ const [Modal, modalApi] = useVbenModal({
     );
     await formApi.setValues({
       id: data.id,
-      refundPrice: Number(fenToYuan(remainingRefund.value)),
+      refundPrice: null,
       reason: '',
     });
   },

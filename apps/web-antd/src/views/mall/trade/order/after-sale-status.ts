@@ -36,3 +36,9 @@ export function shippableSubOrders(order?: MallOrderApi.Order) {
     return (sub.afterSaleStatus ?? 0) === 0;
   });
 }
+
+export function combinationStatusLabel(status?: number) {
+  return status === undefined
+    ? ''
+    : (['拼团中', '拼团成功', '拼团失败'][status] ?? '');
+}

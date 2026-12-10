@@ -14,6 +14,20 @@ import { getSimpleDeliveryPickUpStoreList } from '#/api/mall/trade/delivery/pick
 import { AreaCascader } from '#/components/area';
 import { getRangePickerDefaultProps } from '#/utils';
 
+export function refundAmountRule(remainingFen: () => number) {
+  return z
+    .number()
+    .min(0.01, '退款金额至少为 0.01 元')
+    .refine(
+      (value) => convertToInteger(value) / 100 === value,
+      '退款金额最多保留两位小数',
+    )
+    .refine(
+      (value) => convertToInteger(value) <= remainingFen(),
+      '退款金额超过可退余额',
+    );
+}
+
 /** 关联数据 */
 let pickUpStoreList: MallDeliveryPickUpStoreApi.DeliveryPickUpStore[] = [];
 getSimpleDeliveryPickUpStoreList().then((data) => {
@@ -157,6 +171,18 @@ export function useGridFormSchema(): VbenFormSchema[] {
       },
     },
     {
+      fieldName: 'merchantName',
+      label: '履约商家',
+      component: 'Input',
+      componentProps: { placeholder: '请输入商家名称', allowClear: true },
+    },
+    {
+      fieldName: 'receiverMobile',
+      label: '收件人手机号',
+      component: 'Input',
+      componentProps: { placeholder: '请输入收件人手机号', allowClear: true },
+    },
+    {
       fieldName: 'userId',
       label: '用户 UID',
       component: 'InputNumber',
@@ -177,10 +203,10 @@ export function useGridFormSchema(): VbenFormSchema[] {
     },
     {
       fieldName: 'userMobile',
-      label: '用户电话',
+      label: '会员手机号',
       component: 'Input',
       componentProps: {
-        placeholder: '请输入用户电话',
+        placeholder: '请输入会员绑定手机号',
         allowClear: true,
       },
     },

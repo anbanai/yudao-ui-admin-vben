@@ -38,6 +38,7 @@ export namespace MallAfterSaleApi {
     payRefundStatus?: number; // 支付渠道退款状态
     refundTime?: Date; // 退款时间
     logisticsId?: number; // 退货物流公司编号
+    logisticsName?: string; // 退货物流公司
     logisticsNo?: string; // 退货物流单号
     returnShipment?: ReturnShipment; // 上门取件逆向物流
     deliveryTime?: Date; // 退货时间

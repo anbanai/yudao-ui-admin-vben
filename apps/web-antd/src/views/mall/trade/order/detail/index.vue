@@ -325,6 +325,7 @@ onActivated(() => {
           },
           {
             label: '调整价格',
+            auth: ['trade:order:update'],
             type: 'primary',
             onClick: handleUpdatePrice,
             ifShow: order.status === TradeOrderStatusEnum.UNPAID.status,
@@ -345,10 +346,12 @@ onActivated(() => {
             onClick: handleRefund,
             ifShow:
               Boolean(order.payStatus) &&
+              order.status !== TradeOrderStatusEnum.CANCELED.status &&
               (order.payPrice || 0) > (order.refundPrice || 0),
           },
           {
             label: '备注',
+            auth: ['trade:order:update'],
             type: 'primary',
             onClick: handleRemark,
           },
@@ -374,6 +377,7 @@ onActivated(() => {
           },
           {
             label: '修改地址',
+            auth: ['trade:order:update'],
             type: 'primary',
             onClick: handleUpdateAddress,
             ifShow:
@@ -452,6 +456,7 @@ onActivated(() => {
                   :type="DICT_TYPE.TRADE_ORDER_STATUS"
                   :value="subOrder.status"
               /></span>
+              <span v-if="subOrder.buyerRemark">买家留言：{{ subOrder.buyerRemark }}</span>
               <span>商品数：{{ subOrder.productCount || 0 }}</span>
               <span>应付：{{ fenToYuan(subOrder.payPrice || 0) }} 元</span>
             </div>

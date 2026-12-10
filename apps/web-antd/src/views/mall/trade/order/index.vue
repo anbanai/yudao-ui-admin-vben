@@ -20,7 +20,10 @@ import { exportOrder, getOrder, getOrderPage } from '#/api/mall/trade/order';
 import { DictTag } from '#/components/dict-tag';
 import { $t } from '#/locales';
 
-import { orderAfterSaleLabel } from './after-sale-status';
+import {
+  combinationStatusLabel,
+  orderAfterSaleLabel,
+} from './after-sale-status';
 import { isBatchSfOrderSelectable, isBatchSizeValid } from './batch-shipping';
 import { useGridColumns, useGridFormSchema } from './data';
 import DeliveryForm from './modules/delivery-form.vue';
@@ -200,6 +203,9 @@ onActivated(() => {
           :type="DICT_TYPE.TRADE_ORDER_STATUS"
           :value="row.status"
         />
+        <div v-if="row.type === 3">
+          {{ combinationStatusLabel(row.combinationStatus) }}
+        </div>
       </template>
       <template #expand_content="{ row }">
         <List item-layout="vertical" :data-source="row.items">
@@ -271,6 +277,7 @@ onActivated(() => {
             },
             {
               label: '手工发货',
+              auth: ['trade:order:update'],
               type: 'link',
               ifShow: () =>
                 row.deliveryType === DeliveryTypeEnum.EXPRESS.type &&
@@ -280,6 +287,7 @@ onActivated(() => {
             },
             {
               label: '备注',
+              auth: ['trade:order:update'],
               type: 'link',
               onClick: handleRemark.bind(null, row),
             },

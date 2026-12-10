@@ -6,12 +6,15 @@ import { beforeEach, expect, it, vi } from 'vitest';
 
 import Workbench from './workbench.vue';
 
-const { getMine, getTypes, saveDraft, submit } = vi.hoisted(() => ({
-  getMine: vi.fn(),
-  getTypes: vi.fn(),
-  saveDraft: vi.fn(),
-  submit: vi.fn(),
-}));
+const { getHistory, getMine, getTerms, getTypes, saveDraft, submit } =
+  vi.hoisted(() => ({
+    getHistory: vi.fn(),
+    getTerms: vi.fn(),
+    getMine: vi.fn(),
+    getTypes: vi.fn(),
+    saveDraft: vi.fn(),
+    submit: vi.fn(),
+  }));
 
 vi.mock('@vben/common-ui', () => ({
   Page: defineComponent(
@@ -68,11 +71,13 @@ beforeEach(() => {
   });
   getMine.mockResolvedValue(null);
   getTypes.mockResolvedValue([]);
+  getHistory.mockResolvedValue([]);
+  getTerms.mockResolvedValue({ available: false });
 });
 vi.mock('#/api/mall/product/merchant', () => ({
-  getMerchantApplicationHistory: async () => [],
+  getMerchantApplicationHistory: getHistory,
   getMerchantApplicationMine: getMine,
-  getMerchantApplicationTerms: async () => ({ available: false }),
+  getMerchantApplicationTerms: getTerms,
   getMerchantBusinessTypeList: getTypes,
   MerchantStatus: { APPROVED: 20, DRAFT: 0, PENDING: 10, REJECTED: 30 },
   saveMerchantApplicationDraft: saveDraft,
@@ -157,7 +162,7 @@ it('shows how to recover when the platform has no enabled business types', async
   }
 });
 
-it('submits a complete application without consent when there are no published terms', async () => {
+function prepareApplication() {
   getMine.mockResolvedValue({
     businessTypes: ['RETAIL'],
     companyName: '示例商家有限公司',
@@ -175,7 +180,10 @@ it('submits a complete application without consent when there are no published t
   ]);
   saveDraft.mockResolvedValue(1);
   submit.mockResolvedValue(true);
+}
 
+it('submits a complete application without consent when there are no published terms', async () => {
+  prepareApplication();
   const host = document.createElement('div');
   const app = createApp(Workbench);
   const button = (label: string) =>
@@ -186,7 +194,9 @@ it('submits a complete application without consent when there are no published t
     app.mount(host);
     await vi.waitFor(() => expect(button('下一步')).toBeDefined());
     button('下一步')!.click();
-    await vi.waitFor(() => expect(host.textContent).toContain('经营类型'));
+    await vi.waitFor(() =>
+      expect(host.textContent).toContain('所选经营类型无需上传资质文件'),
+    );
     button('下一步')!.click();
     await vi.waitFor(() => expect(button('提交审核')?.disabled).toBe(false));
     expect(host.querySelector('input[type="checkbox"]')).toBeNull();
@@ -194,6 +204,93 @@ it('submits a complete application without consent when there are no published t
     await vi.waitFor(() =>
       expect(submit).toHaveBeenCalledExactlyOnceWith({ accepted: false }),
     );
+  } finally {
+    app.unmount();
+  }
+});
+
+it('从申请进度查看每次提交的主体资料及当时的签署记录', async () => {
+  getHistory.mockResolvedValue([
+    {
+      id: 2,
+      versionNo: 2,
+      status: 10,
+      companyName: '变更后企业',
+      businessTypes: [],
+      qualifications: [],
+      agreementVersion: '服务-v2',
+      privacyPolicyVersion: '隐私-v2',
+      consentTime: '2026-11-02T10:00:00',
+    },
+    {
+      id: 1,
+      versionNo: 1,
+      status: 20,
+      companyName: '原企业',
+      businessTypes: [],
+      qualifications: [],
+      agreementVersion: '服务-v1',
+      privacyPolicyVersion: '隐私-v1',
+      consentTime: '2026-11-01T10:00:00',
+    },
+  ]);
+  const host = document.createElement('div');
+  const app = createApp(Workbench);
+  try {
+    app.mount(host);
+    await vi.waitFor(() => expect(host.textContent).toContain('第 2 版'));
+    const versions = [...host.querySelectorAll('details')];
+    expect(versions.map((item) => item.textContent)).toEqual([
+      expect.stringContaining('变更后企业'),
+      expect.stringContaining('原企业'),
+    ]);
+    expect(versions[1]?.textContent).toContain('服务-v1');
+    expect(versions[1]?.textContent).toContain('隐私-v1');
+    expect(versions[0]?.textContent).toContain('服务-v2');
+    expect(versions[0]?.textContent).toContain('签署时间');
+  } finally {
+    app.unmount();
+  }
+});
+
+it('确认页刷新协议后保留资料并要求重新勾选新版', async () => {
+  prepareApplication();
+  getTerms
+    .mockResolvedValueOnce({
+      available: true,
+      revision: 1,
+      agreementVersion: '协议一版',
+    })
+    .mockResolvedValueOnce({
+      available: true,
+      revision: 2,
+      agreementVersion: '协议二版',
+    });
+  const host = document.createElement('div');
+  const app = createApp(Workbench);
+  const button = (label: string) =>
+    [...host.querySelectorAll('button')].find(
+      (item) => item.textContent.trim() === label,
+    );
+  try {
+    app.mount(host);
+    await vi.waitFor(() => expect(button('下一步')).toBeDefined());
+    button('下一步')!.click();
+    await vi.waitFor(() => expect(host.textContent).toContain('经营类型'));
+    button('下一步')!.click();
+    await vi.waitFor(() => expect(host.textContent).toContain('协议一版'));
+    const checkbox = host.querySelector<HTMLInputElement>(
+      'input[type=checkbox]',
+    )!;
+    checkbox.checked = true;
+    checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+    await vi.waitFor(() => expect(button('提交审核')?.disabled).toBe(false));
+    expect(button('刷新协议')).toBeDefined();
+    button('刷新协议')!.click();
+    await vi.waitFor(() => expect(host.textContent).toContain('协议二版'));
+    expect(button('提交审核')?.disabled).toBe(true);
+    expect(host.textContent).toContain('示例店铺');
+    expect(submit).not.toHaveBeenCalled();
   } finally {
     app.unmount();
   }

@@ -20,6 +20,7 @@ import {
 import {
   batchCreateSfWaybills,
   createOrderSfWaybills,
+  createSfWaybill,
   getPrintDeviceOptions,
 } from '#/api/mall/trade/logistics/sf';
 
@@ -32,6 +33,7 @@ import { isBatchSizeValid, summarizeBatchResults } from '../batch-shipping';
 const emit = defineEmits(['success']);
 const { push } = useRouter();
 const orders = ref<MallOrderApi.Order[]>([]);
+const retrying = ref(false);
 const devices = ref<MallSfLogisticsApi.PrintDeviceOption[]>([]);
 const deviceId = ref<number>();
 const results = ref<MallSfLogisticsApi.Waybill[]>([]);
@@ -58,6 +60,26 @@ const resultColumns = [
   { title: '运单号', dataIndex: 'waybillNo', key: 'waybillNo' },
   { title: '说明', key: 'message' },
 ];
+
+async function retryRow(orderId: number, subOrderId?: number) {
+  if (!subOrderId || retrying.value) return;
+  retrying.value = true;
+  try {
+    const result = await createSfWaybill({
+      orderId,
+      subOrderId,
+      deviceId: deviceId.value,
+    });
+    results.value = results.value.map((item) =>
+      item.orderId === orderId && item.subOrderId === subOrderId
+        ? result
+        : item,
+    );
+    emit('success');
+  } finally {
+    retrying.value = false;
+  }
+}
 
 function openWaybillManagement() {
   push({ name: 'TradeSfLogisticsWaybills' });
@@ -121,8 +143,18 @@ const [Modal, modalApi] = useVbenModal({
         {{ orders.length }} 单
       </Descriptions.Item>
       <Descriptions.Item label="订单范围">
-        <template v-if="orders.length === 1">{{ orders[0]?.no }}</template>
-        <template v-else>当前列表页选中的待发货快递订单</template>
+        <div v-for="order in orders" :key="order.id">
+          {{ order.no || order.id }}
+          <span
+            v-for="sub in (order.subOrders || []).filter(
+              (item) => item.status === 10,
+            )"
+            :key="sub.id"
+            class="ml-2"
+          >
+            {{ sub.merchantName }} · {{ sub.no }}
+          </span>
+        </div>
       </Descriptions.Item>
       <Descriptions.Item v-if="results.length === 0" label="打印工作站">
         <Select
@@ -172,14 +204,34 @@ const [Modal, modalApi] = useVbenModal({
             >
               {{ record.reused ? '已有打印任务' : '已进入打印队列' }}
             </Tag>
-            <Tag v-else color="red">{{ record.status || 'FAILED' }}</Tag>
+            <Tag v-else-if="record.printStatus === 'SUCCESS'" color="green">
+              已打印
+            </Tag>
+            <Tag v-else color="red">
+              {{ record.printStatus || record.status || 'FAILED' }}
+            </Tag>
           </template>
           <template v-else-if="column.key === 'message'">
             {{
-              isPrintTaskQueued(record.printStatus)
+              isPrintTaskQueued(record.printStatus) ||
+              record.printStatus === 'SUCCESS'
                 ? ''
-                : getPrintTaskErrorMessage(record.status, record.errorMessage)
+                : getPrintTaskErrorMessage(
+                    record.printStatus || record.status,
+                    record.errorMessage,
+                  )
             }}
+            <Button
+              v-if="
+                record.subOrderId &&
+                (record.printStatus === 'FAILED' || record.status === 'FAILED')
+              "
+              type="link"
+              :disabled="retrying"
+              @click="retryRow(record.orderId, record.subOrderId)"
+            >
+              重试此履约单
+            </Button>
           </template>
         </template>
       </Table>

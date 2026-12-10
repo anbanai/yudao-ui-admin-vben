@@ -8,6 +8,7 @@ export namespace MallOrderApi {
     id?: number; // 订单编号
     no?: string; // 订单流水号
     createTime?: Date; // 下单时间
+    combinationStatus?: number;
     type?: number; // 订单类型
     terminal?: number; // 订单来源
     userId?: number; // 用户编号
@@ -74,6 +75,7 @@ export namespace MallOrderApi {
     no?: string;
     merchantId?: number;
     merchantName?: string;
+    buyerRemark?: string;
     status?: number;
     productCount?: number;
     totalPrice?: number;

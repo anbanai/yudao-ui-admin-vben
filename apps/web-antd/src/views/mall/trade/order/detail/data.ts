@@ -8,7 +8,10 @@ import { fenToYuan, formatDateTime } from '@vben/utils';
 
 import { DictTag } from '#/components/dict-tag';
 
-import { orderAfterSaleLabel } from '../after-sale-status';
+import {
+  combinationStatusLabel,
+  orderAfterSaleLabel,
+} from '../after-sale-status';
 
 /** 订单基础信息 schema */
 export function useOrderInfoSchema(): DescriptionItemSchema[] {
@@ -70,6 +73,12 @@ export function useOrderInfoSchema(): DescriptionItemSchema[] {
 /** 订单状态信息 schema */
 export function useOrderStatusSchema(): DescriptionItemSchema[] {
   return [
+    {
+      field: 'combinationStatus',
+      label: '拼团状态',
+      show: (order) => order.type === 3,
+      render: (value) => combinationStatusLabel(value) || '暂无拼团记录',
+    },
     {
       field: 'status',
       label: '订单状态',

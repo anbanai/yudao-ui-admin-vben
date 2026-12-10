@@ -99,10 +99,14 @@ vi.mock('#/adapter/form', () => ({
           ]);
       },
     });
+    const merged: Array<Record<string, any>> = [];
     const api: Record<string, any> = {
       getValues: vi.fn(async () => values.value),
       validate: vi.fn(async () => ({ valid: true })),
-      merge: vi.fn(() => api),
+      merge(next: Record<string, any>) {
+        merged.push(next);
+        return api;
+      },
       setDisabled: vi.fn(),
       setValues: vi.fn(async (fields: Record<string, any>) => {
         if (!mounted) {
@@ -114,10 +118,17 @@ vi.mock('#/adapter/form', () => ({
         values.value[field] = value;
         config.handleValuesChange?.(values.value, [field]);
       },
-      submitAllForm: async () => ({
-        ...values.value,
-        ...(await submitAllFormMock()),
-      }),
+      submitAllForm: async (combine: boolean) => {
+        const fields = { ...values.value, ...(await submitAllFormMock()) };
+        const parts = await Promise.all(
+          [api, ...merged.splice(0)].map(async (part, index) => {
+            const { valid } = await part.validate();
+            if (!valid) return undefined;
+            return index === 0 ? fields : {};
+          }),
+        );
+        return combine ? Object.assign({}, ...parts) : parts;
+      },
       updateSchema: vi.fn(),
     };
     return [Form, api];
@@ -208,6 +219,8 @@ describe('商品 SPU 详情加载', () => {
   let app: ReturnType<typeof createApp> | undefined;
   let host: HTMLDivElement | undefined;
   let formInstance: {
+    activeTabName: string;
+    deliveryFormApi: { validate: () => Promise<{ valid: boolean }> };
     formData: { skus: Record<string, unknown>[] };
     handleSubmit: () => Promise<void>;
     markUnsavedChanges: () => void;
@@ -340,6 +353,22 @@ describe('商品 SPU 详情加载', () => {
     );
     expect(reopened.textContent).not.toContain('已按所选商家更新品牌');
     expect(productFormTestState.isMerchantDisabled()).toBe(true);
+  });
+
+  it('物流校验失败时定位物流设置并阻止提交残缺的商品', async () => {
+    const { createSpu } = await import('#/api/mall/product/spu');
+    productFormTestState.route = { name: 'ProductSpuCreate', params: {} };
+    vi.mocked(getSimpleBrandList).mockResolvedValueOnce([teaBrand]);
+    submitAllFormMock.mockResolvedValue({ name: '盖碗' });
+    const page = await openForm();
+    chooseMerchant(page, 2);
+    await vi.waitFor(() => expect(page.textContent).toContain(teaBrand.name));
+    vi.mocked(formInstance.deliveryFormApi.validate).mockResolvedValue({
+      valid: false,
+    });
+    await formInstance.handleSubmit();
+    expect(createSpu).not.toHaveBeenCalled();
+    expect(formInstance.activeTabName).toBe('delivery');
   });
 
   it('空列表和加载失败阻止保存，原页可重试刷新', async () => {

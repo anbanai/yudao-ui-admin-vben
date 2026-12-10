@@ -6,6 +6,8 @@ import type { MerchantSfConfig } from '#/api/mall/trade/logistics/sf';
 
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 
+import { useAccess } from '@vben/access';
+
 import {
   Alert as AAlert,
   Button as AButton,
@@ -82,8 +84,20 @@ const rejectReason = ref('');
 const legacyAccountId = ref<number>();
 const merchantSfConfig = ref<MerchantSfConfig>();
 let detailRequest = 0;
+const { hasAccessByCodes } = useAccess();
+const hasReviewAccess = computed(() =>
+  hasAccessByCodes(['product:merchant:review']),
+);
+const hasSfAccess = computed(() =>
+  hasAccessByCodes([
+    'trade:logistics:merchant-config:query',
+    'trade:logistics:sf-waybill:create',
+    'trade:order:update',
+  ]),
+);
 const canReview = computed(
   () =>
+    hasReviewAccess.value &&
     detail.value?.type !== 'LEGACY' &&
     detail.value?.status === MerchantStatus.PENDING &&
     (detail.value?.merchantStatus === MerchantStatus.PENDING ||
@@ -133,7 +147,9 @@ async function load() {
         name: filters.name || undefined,
         status: filters.status,
       }),
-      getMerchantBusinessTypePage({ pageNo: 1, pageSize: 200 }),
+      hasAccessByCodes(['product:merchant:update'])
+        ? getMerchantBusinessTypePage({ pageNo: 1, pageSize: 200 })
+        : Promise.resolve({ list: [] }),
     ]);
     applications.value = result.list;
     total.value = result.total;
@@ -166,13 +182,13 @@ async function selectVersion(id: number, request = ++detailRequest) {
       : undefined;
     if (request !== detailRequest || !detailOpen.value) return;
     detail.value = selected;
-    if (selected.merchantId) {
+    previousDetail.value = previousApplication;
+    legacyAccountId.value = selected.currentOwnerAccountId;
+    if (selected.merchantId && hasSfAccess.value) {
       const config = await getMerchantSfConfig(selected.merchantId);
       if (request !== detailRequest || !detailOpen.value) return;
       merchantSfConfig.value = config;
     }
-    previousDetail.value = previousApplication;
-    legacyAccountId.value = selected.currentOwnerAccountId;
   } catch {
     if (request === detailRequest)
       message.error('申请详情加载失败，请重新打开');
@@ -247,7 +263,7 @@ function confirmApprove() {
 }
 
 async function handleReject() {
-  if (!detail.value?.id) return;
+  if (!detail.value?.id || !canReview.value) return;
   if (!rejectReason.value.trim()) {
     message.warning('请填写补充材料意见');
     return;
@@ -417,7 +433,10 @@ onMounted(load);
           show-icon
           message="历史导入版本保留原始状态。未完成审核的商家需关联自助注册账号，由商家补全材料、同意协议并重新提交。"
         />
-        <div v-if="detail.type === 'LEGACY'" class="mb-4 flex gap-2">
+        <div
+          v-if="hasReviewAccess && detail.type === 'LEGACY'"
+          class="mb-4 flex gap-2"
+        >
           <AInputNumber
             v-model:value="legacyAccountId"
             :disabled="Boolean(detail.currentOwnerAccountId)"
@@ -466,10 +485,19 @@ onMounted(load);
               detail.businessTypes?.map(getBusinessTypeLabel).join('、') || '-'
             }}
           </ADescriptionsItem>
+          <ADescriptionsItem label="商家服务协议">
+            {{ detail.agreementVersion || '—' }}
+          </ADescriptionsItem>
+          <ADescriptionsItem label="隐私政策">
+            {{ detail.privacyPolicyVersion || '—' }}
+          </ADescriptionsItem>
+          <ADescriptionsItem label="签署时间" :span="2">
+            {{ formatTime(detail.consentTime) }}
+          </ADescriptionsItem>
         </ADescriptions>
 
-        <div class="panel-heading">顺丰发货设置</div>
-        <ADescriptions bordered size="small">
+        <div v-if="hasSfAccess" class="panel-heading">顺丰发货设置</div>
+        <ADescriptions v-if="hasSfAccess" bordered size="small">
           <ADescriptionsItem label="寄件配置">
             {{
               merchantSfConfig
@@ -582,8 +610,9 @@ onMounted(load);
         </template>
         <div
           v-if="
-            detail.merchantStatus === MerchantStatus.APPROVED ||
-            detail.merchantStatus === MerchantStatus.FROZEN
+            hasReviewAccess &&
+            (detail.merchantStatus === MerchantStatus.APPROVED ||
+              detail.merchantStatus === MerchantStatus.FROZEN)
           "
           class="review-actions"
         >

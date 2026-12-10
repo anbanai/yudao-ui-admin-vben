@@ -11,7 +11,7 @@ import { Card as ACard, Alert, Button, Descriptions } from 'ant-design-vue';
 import { getMerchantShopProfile } from '#/api/merchant/workbench';
 
 const router = useRouter();
-const loading = ref(false);
+const loading = ref(true);
 const profile = ref<MerchantWorkbenchApi.ShopProfile>();
 
 async function load() {
@@ -35,15 +35,17 @@ onMounted(load);
         <Descriptions.Item label="店铺名称">
           {{ profile.storeName || '—' }}
         </Descriptions.Item>
-        <Descriptions.Item v-if="profile.logoUrl" label="店铺 Logo">
+        <Descriptions.Item label="店铺 Logo">
           <img
+            v-if="profile.logoUrl"
             :src="profile.logoUrl"
             alt="店铺 Logo"
             class="size-16 object-contain"
           />
+          <span v-else>未设置</span>
         </Descriptions.Item>
         <Descriptions.Item label="店铺简介">
-          {{ profile.description || '—' }}
+          {{ profile.description || '未设置' }}
         </Descriptions.Item>
       </Descriptions>
       <Alert v-else-if="!loading" type="error" message="店铺资料加载失败">

@@ -7,15 +7,18 @@ import type { MerchantWorkbenchApi } from '#/api/merchant/workbench';
 import { onMounted, reactive, ref } from 'vue';
 
 import { Page } from '@vben/common-ui';
-import { fenToYuan } from '@vben/utils';
+import { TradeOrderStatusEnum } from '@vben/constants';
+import { fenToYuan, formatDateTime } from '@vben/utils';
 
 import {
+  Alert as AAlert,
   Button as AButton,
   Form as AForm,
   FormItem as AFormItem,
   Input as AInput,
   InputNumber as AInputNumber,
   Modal as AModal,
+  RangePicker as ARangePicker,
   Select as ASelect,
   Switch as ASwitch,
   Table as ATable,
@@ -60,6 +63,22 @@ type WorkbenchTab = 'after-sales' | 'brands' | 'orders' | 'products';
 const props = defineProps<{ ordersOnly?: boolean }>();
 const activeTab = ref<WorkbenchTab>(props.ordersOnly ? 'orders' : 'products');
 const loading = ref(false);
+const loadFailed = ref(false);
+const orderFilters = reactive({
+  no: '',
+  status: undefined as number | undefined,
+  createTime: undefined as [string, string] | undefined,
+});
+const orderQuery = ref<{
+  createTime?: [string, string];
+  no?: string;
+  status?: number;
+}>({});
+const orderStatuses = Object.values(TradeOrderStatusEnum);
+const statusOptions = orderStatuses.map(({ status, name }) => ({
+  value: status,
+  label: name,
+}));
 const rows = ref<Record<string, any>[]>([]);
 const total = ref(0);
 const pageNo = ref(1);
@@ -149,6 +168,7 @@ let listRequest = 0;
 async function load() {
   const request = ++listRequest;
   loading.value = true;
+  loadFailed.value = false;
   try {
     const params = { pageNo: pageNo.value, pageSize: pageSize.value };
     let result;
@@ -157,7 +177,7 @@ async function load() {
     } else if (activeTab.value === 'brands') {
       result = await getMerchantBrandPage(params);
     } else if (activeTab.value === 'orders') {
-      result = await getMerchantOrderPage(params);
+      result = await getMerchantOrderPage({ ...params, ...orderQuery.value });
     } else {
       result = await getMerchantAfterSalePage(params);
     }
@@ -168,7 +188,7 @@ async function load() {
     if (request !== listRequest) return;
     rows.value = [];
     total.value = 0;
-    message.error('数据加载失败，请稍后重试');
+    loadFailed.value = true;
   } finally {
     if (request === listRequest) loading.value = false;
   }
@@ -186,9 +206,30 @@ async function loadProductOptions() {
 function switchTab(key: number | string) {
   const tab = tabs.find((item) => item.key === key);
   if (!tab) return;
+  rows.value = [];
+  total.value = 0;
   activeTab.value = tab.key;
   pageNo.value = 1;
   void load();
+}
+
+function searchOrders() {
+  orderQuery.value = {
+    no: orderFilters.no?.trim() || undefined,
+    status: orderFilters.status,
+    createTime: orderFilters.createTime,
+  };
+  pageNo.value = 1;
+  void load();
+}
+
+function resetOrderFilters() {
+  Object.assign(orderFilters, {
+    no: '',
+    status: undefined,
+    createTime: undefined,
+  });
+  searchOrders();
 }
 
 function resetProductForm() {
@@ -479,7 +520,46 @@ onMounted(() => {
           新建品牌
         </AButton>
       </div>
+      <AForm
+        v-if="activeTab === 'orders'"
+        :model="orderFilters"
+        layout="inline"
+        class="mb-3 gap-y-2"
+        @finish="searchOrders"
+      >
+        <AFormItem label="履约单号">
+          <AInput
+            v-model:value="orderFilters.no"
+            allow-clear
+            placeholder="请输入履约单号"
+          />
+        </AFormItem>
+        <AFormItem label="履约状态">
+          <ASelect
+            v-model:value="orderFilters.status"
+            allow-clear
+            class="w-32"
+            :options="statusOptions"
+            placeholder="全部状态"
+          />
+        </AFormItem>
+        <AFormItem label="创建时间">
+          <ARangePicker
+            v-model:value="orderFilters.createTime"
+            show-time
+            value-format="YYYY-MM-DD HH:mm:ss"
+          />
+        </AFormItem>
+        <AButton html-type="submit" type="primary">搜索</AButton>
+        <AButton class="ml-2" @click="resetOrderFilters">重置</AButton>
+      </AForm>
+      <AAlert v-if="loadFailed" type="error" message="数据加载失败">
+        <template #action>
+          <AButton size="small" @click="load">重试</AButton>
+        </template>
+      </AAlert>
       <ATable
+        v-else
         :columns="columns[activeTab]"
         :data-source="rows"
         :loading="loading"
@@ -507,6 +587,17 @@ onMounted(() => {
             >
               {{ record.no || record.id }}
             </AButton>
+          </template>
+          <template v-if="activeTab === 'orders' && column.key === 'status'">
+            {{
+              orderStatuses.find((item) => item.status === record.status)
+                ?.name || '未知状态'
+            }}
+          </template>
+          <template
+            v-if="activeTab === 'orders' && column.key === 'deliveryTime'"
+          >
+            {{ formatDateTime(record.deliveryTime) || '—' }}
           </template>
           <template v-if="activeTab === 'orders' && column.key === 'payPrice'">
             ¥{{ fenToYuan(record.payPrice ?? 0) }}
