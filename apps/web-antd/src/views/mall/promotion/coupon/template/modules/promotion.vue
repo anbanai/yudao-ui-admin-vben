@@ -77,6 +77,24 @@ async function copyPath() {
     message.warning('自动复制失败，请手动选中路径复制');
   }
 }
+async function sharePromotion() {
+  const promotion = result.value;
+  const currentTemplate = template.value;
+  if (!promotion || !currentTemplate) return;
+  const text = `${currentTemplate.name}\n打开微信小程序领取：${promotion.miniProgramPath}`;
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: currentTemplate.name, text });
+      return;
+    }
+    await navigator.clipboard.writeText(text);
+    message.success('已复制推广内容');
+  } catch (error) {
+    if ((error as DOMException)?.name !== 'AbortError') {
+      message.warning('分享失败，请复制推广内容后发送');
+    }
+  }
+}
 </script>
 <template>
   <Modal title="优惠券推广">
@@ -105,9 +123,10 @@ async function copyPath() {
         <p>小程序路径</p>
         <Input.TextArea :value="result.miniProgramPath" readonly :rows="3" />
         <Button @click="copyPath">复制路径</Button>
+        <Button @click="sharePromotion">分享推广内容</Button>
         <Button :loading="generatingPoster" @click="downloadPoster">
-下载领券海报
-</Button>
+          下载领券海报
+        </Button>
       </template>
     </div>
   </Modal>
