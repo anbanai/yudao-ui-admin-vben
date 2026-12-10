@@ -33,6 +33,7 @@ export namespace MallSpuApi {
     buyLimit?: number; // 限购数量，0 表示不限购
     buyLimitLevel?: 'ALL' | `L${number}`; // 等级限购
     pointDiscountRate?: number; // 积分抵扣比例，范围 0-1
+    memberPriceEnabled?: boolean; // 是否启用平台会员等级折扣
     memberShopEnabled?: boolean; // 是否加入会员商城
     skus?: Sku[]; // sku数组
     description?: string; // 商品详情
@@ -64,7 +65,6 @@ export namespace MallSpuApi {
     spuId?: number; // SPU 编号
     properties?: Property[]; // 属性数组
     price?: number | string; // 商品价格
-    memberPrices?: Record<string, number | string>; // 会员等级 ID 对应会员价
     marketPrice?: number | string; // 市场价
     costPrice?: number | string; // 成本价
     barCode?: string; // 商品条码

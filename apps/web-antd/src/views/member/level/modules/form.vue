@@ -5,7 +5,7 @@ import { computed, ref } from 'vue';
 
 import { useVbenModal } from '@vben/common-ui';
 
-import { message } from 'ant-design-vue';
+import { Modal as ConfirmModal, message } from 'ant-design-vue';
 
 import { useVbenForm } from '#/adapter/form';
 import { createLevel, getLevel, updateLevel } from '#/api/member/level';
@@ -41,21 +41,36 @@ const [Modal, modalApi] = useVbenModal({
       return;
     }
     modalApi.lock();
-    // 提交表单
-    const values = (await formApi.getValues()) as MemberLevelApi.Level & {
-      consumptionThresholdYuan: number;
-      pointTradeGiveMultiplierDisplay: number;
-    };
-    const data = {
-      ...values,
-      consumptionThreshold: Math.round(values.consumptionThresholdYuan * 100),
-      pointTradeGiveMultiplier: Math.round(
-        values.pointTradeGiveMultiplierDisplay * 1000,
-      ),
-    };
-    delete (data as Partial<typeof data>).pointTradeGiveMultiplierDisplay;
-    delete (data as Partial<typeof data>).consumptionThresholdYuan;
     try {
+      const values = (await formApi.getValues()) as MemberLevelApi.Level & {
+        consumptionThresholdYuan: number;
+        pointTradeGiveMultiplierDisplay: number;
+      };
+      const discountChanged =
+        values.discountPercent !== formData.value?.discountPercent;
+      if (formData.value?.id && discountChanged) {
+        const confirmed = await new Promise<boolean>((resolve) => {
+          ConfirmModal.confirm({
+            title: '确认会员等级折扣变更',
+            content:
+              '此改动会影响所有启用会员价的商品中该会员等级对应的价格，商品价格将按新的等级折扣重新计算。',
+            okText: '确认保存',
+            cancelText: '取消',
+            onOk: () => resolve(true),
+            onCancel: () => resolve(false),
+          });
+        });
+        if (!confirmed) return;
+      }
+      const data = {
+        ...values,
+        consumptionThreshold: Math.round(values.consumptionThresholdYuan * 100),
+        pointTradeGiveMultiplier: Math.round(
+          values.pointTradeGiveMultiplierDisplay * 1000,
+        ),
+      };
+      delete (data as Partial<typeof data>).pointTradeGiveMultiplierDisplay;
+      delete (data as Partial<typeof data>).consumptionThresholdYuan;
       await (formData.value?.id ? updateLevel(data) : createLevel(data));
       // 关闭并提示
       await modalApi.close();

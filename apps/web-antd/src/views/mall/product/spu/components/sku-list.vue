@@ -9,6 +9,7 @@ import type {
 import { computed, onMounted, ref, watch } from 'vue';
 
 import {
+  convertToInteger,
   copyValueToTarget,
   formatToFraction,
   getNestedValue,
@@ -72,30 +73,26 @@ function formatDetailMoney(value: null | number | string | undefined) {
   return Number.isFinite(amount) ? amount.toFixed(2) : '0.00';
 }
 
+function getMemberPrice(
+  price: null | number | string | undefined,
+  discountPercent: number,
+) {
+  const amount = Number(price);
+  if (!Number.isFinite(amount) || amount <= 0) return '';
+  const priceInCents = convertToInteger(amount);
+  return (Math.round((priceInCents * discountPercent) / 100) / 100).toFixed(2);
+}
+
+function toggleMemberPrice() {
+  formData.value.memberPriceEnabled = !formData.value.memberPriceEnabled;
+}
+
 const skuList = ref<MallSpuApi.Sku[]>([createEmptySku()]);
 const memberLevels = ref<MemberLevelApi.Level[]>([]);
 
 onMounted(async () => {
   memberLevels.value = await getSimpleLevelList();
 });
-
-watch(
-  () => formData.value.skus,
-  (skus) => {
-    skus?.forEach((sku) => (sku.memberPrices ??= {}));
-    if (
-      formData.value.memberShopEnabled &&
-      !skus?.some((sku) =>
-        Object.values(sku.memberPrices ?? {}).some(
-          (price) => Number(price) > 0,
-        ),
-      )
-    ) {
-      formData.value.memberShopEnabled = false;
-    }
-  },
-  { immediate: true, deep: true },
-);
 
 watch(
   () => props.batchResetKey,
@@ -156,19 +153,6 @@ function validateSku() {
       message.warning(warningInfo);
       throw new Error(warningInfo);
     }
-    for (const [levelId, value] of Object.entries(sku.memberPrices ?? {})) {
-      if (value === undefined || value === null || value === '') continue;
-      const memberPrice = Number(value);
-      if (
-        !Number.isFinite(memberPrice) ||
-        memberPrice <= 0 ||
-        memberPrice >= Number(sku.price)
-      ) {
-        const messageText = `会员价必须大于 0 且低于销售价（等级 ID ${levelId}）`;
-        message.warning(messageText);
-        throw new Error(messageText);
-      }
-    }
   }
 }
 
@@ -198,6 +182,20 @@ defineExpose({
 <template>
   <div class="w-full">
     <!-- 情况一：添加/修改 -->
+    <div
+      v-if="!isDetail && !isBatch && !isActivityComponent"
+      class="mb-3 flex items-center gap-3"
+    >
+      <Button
+        :type="formData.memberPriceEnabled ? 'primary' : 'default'"
+        @click="toggleMemberPrice"
+      >
+        {{ formData.memberPriceEnabled ? '关闭会员价' : '会员价' }}
+      </Button>
+      <span class="text-gray-500">
+        开启后按平台会员等级折扣自动计算各规格价格
+      </span>
+    </div>
     <VxeTable
       v-if="!isDetail && !isActivityComponent"
       :data="isBatch ? skuList : formData?.skus || []"
@@ -256,23 +254,19 @@ defineExpose({
           />
         </template>
       </VxeColumn>
-      <VxeColumn
-        v-for="level in memberLevels"
-        :key="`member-${level.id}`"
-        align="center"
-        :title="`${level.name}会员价`"
-        width="168"
-      >
-        <template #default="{ row }">
-          <InputNumber
-            v-model:value="row.memberPrices![level.id!]"
-            :min="0"
-            :precision="2"
-            :step="0.1"
-            class="w-full"
-          />
-        </template>
-      </VxeColumn>
+      <template v-if="formData.memberPriceEnabled && !isBatch">
+        <VxeColumn
+          v-for="level in memberLevels"
+          :key="`member-${level.id}`"
+          align="center"
+          :title="`${level.name}会员价（${Number(level.discountPercent) / 10}折）`"
+          width="168"
+        >
+          <template #default="{ row }">
+            <span>{{ getMemberPrice(row.price, level.discountPercent) }}</span>
+          </template>
+        </VxeColumn>
+      </template>
       <VxeColumn align="center" title="库存" width="168">
         <template #default="{ row }">
           <InputNumber v-model:value="row.stock" :min="0" class="w-full" />
@@ -395,17 +389,19 @@ defineExpose({
           {{ formatDetailMoney(row.price) }}
         </template>
       </VxeColumn>
-      <VxeColumn
-        v-for="level in memberLevels"
-        :key="`member-${level.id}`"
-        align="center"
-        :title="`${level.name}会员价(元)`"
-        width="100"
-      >
-        <template #default="{ row }">
-          {{ formatDetailMoney(row.memberPrices?.[level.id!]) }}
-        </template>
-      </VxeColumn>
+      <template v-if="formData.memberPriceEnabled">
+        <VxeColumn
+          v-for="level in memberLevels"
+          :key="`member-${level.id}`"
+          align="center"
+          :title="`${level.name}会员价(元)`"
+          width="100"
+        >
+          <template #default="{ row }">
+            {{ getMemberPrice(row.price, level.discountPercent) }}
+          </template>
+        </VxeColumn>
+      </template>
       <VxeColumn align="center" title="市场价(元)" width="80">
         <template #default="{ row }">
           {{

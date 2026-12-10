@@ -34,10 +34,12 @@ describe('sku 表格状态边界', () => {
     expect(source).toMatch(/skus\.length === 0/);
   });
 
-  it('会员价可以留空，但已填写的会员价仍需低于销售价', () => {
-    expect(source).not.toContain('加入会员商城前请至少配置一个会员价。');
-    expect(source).toContain('for (const [levelId, value] of Object.entries');
-    expect(source).toContain('memberPrice >= Number(sku.price)');
+  it('会员价按平台等级折扣显示，不保存商品独立折扣', () => {
+    expect(source).toContain('formData.memberPriceEnabled');
+    expect(source).toContain(
+      'getMemberPrice(row.price, level.discountPercent)',
+    );
+    expect(source).not.toContain('memberPrices');
   });
 
   it('批量设置草稿绑定规格矩阵变化并在变化后重置', () => {
