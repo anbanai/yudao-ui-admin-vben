@@ -143,6 +143,25 @@ export const schema: VbenFormSchema[] = [
     },
   },
   {
+    fieldName: 'deliveryShippingNotice',
+    label: '运费提醒',
+    component: 'Textarea',
+    componentProps: {
+      maxlength: 1000,
+      placeholder:
+        '因打包时预估运费和快递实际收取费用存在差异，若多收取了运费，请联系小助理退还多余的运费。',
+    },
+    dependencies: {
+      triggerFields: ['type'],
+      resolve({ values }) {
+        return {
+          show: values.type === 'delivery',
+        };
+      },
+    },
+    help: '留空时不在结算页显示，最多 1000 个字符',
+  },
+  {
     fieldName: 'brokerageEnabled',
     label: '启用分佣',
     component: 'Switch',

@@ -9,6 +9,7 @@ export namespace MallTradeConfigApi {
     deliveryExpressFreeEnabled: boolean;
     deliveryExpressFreePrice: number;
     deliveryPickUpEnabled: boolean;
+    deliveryShippingNotice?: null | string;
     brokerageEnabled?: boolean;
     brokerageEnabledCondition?: number;
     brokerageBindMode?: number;

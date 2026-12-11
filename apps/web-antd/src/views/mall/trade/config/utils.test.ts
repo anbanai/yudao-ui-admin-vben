@@ -43,6 +43,17 @@ describe('trade config tab state', () => {
     ).toBe('');
   });
 
+  it('preserves the loaded shipping notice when another tab omits it', () => {
+    const notice = '运费以快递实际收取金额为准';
+
+    expect(
+      mergeTradeConfigFormValues(
+        { deliveryShippingNotice: notice },
+        { type: 'brokerage' },
+      ).deliveryShippingNotice,
+    ).toBe(notice);
+  });
+
   it('resolves legacy customer service configs from their image value', () => {
     expect(resolveTradeConfigKefuType({})).toBe(1);
     expect(resolveTradeConfigKefuType({ kefuWechatQrCodeUrl: '/qr.png' })).toBe(
