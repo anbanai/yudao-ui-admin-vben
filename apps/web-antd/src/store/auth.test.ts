@@ -301,6 +301,9 @@ describe('authentication lifecycle', () => {
     mocks.application.mockResolvedValue({ merchantStatus: 40 });
     await auth.fetchUserInfo();
     expect(mocks.access.accessMenus[0].children).not.toContainEqual(
+      expect.objectContaining({ path: 'freight-templates' }),
+    );
+    expect(mocks.access.accessMenus[0].children).not.toContainEqual(
       expect.objectContaining({ path: 'sf-settings' }),
     );
     expect(mocks.access.accessMenus[0].children).not.toContainEqual(
@@ -314,6 +317,7 @@ describe('authentication lifecycle', () => {
     expect(menus[0]?.children?.map((item) => item.path)).toEqual([
       'workbench',
       'orders',
+      'freight-templates',
       'sf-settings',
       'profile',
     ]);

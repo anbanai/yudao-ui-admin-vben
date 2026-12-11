@@ -8,6 +8,10 @@ export namespace MallDeliveryExpressTemplateApi {
     id: number; // 编号
     name: string; // 模板名称
     chargeMode: number; // 计费方式
+    merchantId?: number;
+    billingCardId?: number;
+    senderCity?: string;
+    productCount?: number;
     sort: number; // 排序
     charges: DeliveryExpressTemplateCharge[]; // 计费区域列表
     frees: DeliveryExpressTemplateFree[]; // 包邮区域列表
@@ -45,10 +49,12 @@ export function getDeliveryExpressTemplate(id: number) {
 }
 
 /** 查询快递运费模板详情 */
-export function getSimpleTemplateList() {
+export function getSimpleTemplateList(merchantId: number | string) {
   return requestClient.get<
     MallDeliveryExpressTemplateApi.DeliveryExpressTemplate[]
-  >('/trade/delivery/express-template/list-all-simple');
+  >('/trade/delivery/express-template/list-all-simple', {
+    params: { merchantId },
+  });
 }
 
 /** 新增快递运费模板 */

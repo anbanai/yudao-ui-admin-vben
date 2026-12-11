@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import type { MallDeliveryExpressTemplateApi } from '#/api/mall/trade/delivery/expressTemplate';
+import type { ShippingCard } from '#/api/mall/trade/logistics/shipping-card';
 import type { SystemAreaApi } from '#/api/system/area';
 
 import { computed, onMounted, ref } from 'vue';
@@ -7,7 +8,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useVbenModal } from '@vben/common-ui';
 import { cloneDeep, fenToYuan, yuanToFen } from '@vben/utils';
 
-import { message } from 'ant-design-vue';
+import { Alert, Button, message, Select } from 'ant-design-vue';
 
 import { useVbenForm } from '#/adapter/form';
 import {
@@ -15,6 +16,18 @@ import {
   getDeliveryExpressTemplate,
   updateDeliveryExpressTemplate,
 } from '#/api/mall/trade/delivery/expressTemplate';
+import {
+  confirmMerchantShippingCard,
+  confirmShippingCard,
+  getMerchantShippingCards,
+  getShippingCards,
+} from '#/api/mall/trade/logistics/shipping-card';
+import {
+  createMerchantTemplate,
+  getMerchantTemplate,
+  getMerchantTemplateAreas,
+  updateMerchantTemplate,
+} from '#/api/merchant/express-template';
 import { getAreaTree } from '#/api/system/area';
 import { $t } from '#/locales';
 
@@ -22,12 +35,64 @@ import { useFormSchema } from '../data';
 import ChargeItemForm from './charge-item-form.vue';
 import FreeItemForm from './free-item-form.vue';
 
+const props = defineProps<{ merchantConsole?: boolean }>();
 const emit = defineEmits(['success']);
 const formData = ref<MallDeliveryExpressTemplateApi.DeliveryExpressTemplate>();
 const chargeMode = ref(1);
 const chargeItemFormRef = ref<InstanceType<typeof ChargeItemForm>>();
 const freeItemFormRef = ref<InstanceType<typeof FreeItemForm>>();
 const areaTree = ref<SystemAreaApi.Area[]>([]);
+
+const merchantId = ref<number>();
+const cards = ref<ShippingCard[]>([]);
+const loadingCards = ref(false);
+const cardError = ref('');
+const confirming = ref(false);
+let generation = 0;
+async function loadCards() {
+  const owner = merchantId.value;
+  const version = ++generation;
+  cards.value = [];
+  cardError.value = '';
+  confirming.value = false;
+  loadingCards.value = !!owner || !!props.merchantConsole;
+  if (!props.merchantConsole && !owner) return;
+  try {
+    const rows = props.merchantConsole
+      ? await getMerchantShippingCards()
+      : await getShippingCards(owner!);
+    if (version === generation) cards.value = rows;
+  } catch {
+    if (version === generation) cardError.value = '月结卡加载失败';
+  } finally {
+    if (version === generation) loadingCards.value = false;
+  }
+}
+async function chooseCard(id: unknown) {
+  if (typeof id !== 'number') return;
+  const owner = merchantId.value;
+  if ((!owner && !props.merchantConsole) || confirming.value) return;
+  const version = generation;
+  confirming.value = true;
+  cardError.value = '';
+  await formApi.setFieldValue('billingCardId', undefined);
+  try {
+    const result = props.merchantConsole
+      ? await confirmMerchantShippingCard(id)
+      : await confirmShippingCard(owner!, id);
+    if (generation !== version) return;
+    if (result.status === 'VERIFIED')
+      await formApi.setFieldValue('billingCardId', id);
+    else
+      cardError.value =
+        result.verificationMessage || '月结卡授权尚未确认，请重试';
+  } catch {
+    if (generation === version)
+      cardError.value = '顺丰授权确认失败，请重新选择月结卡';
+  } finally {
+    if (generation === version) confirming.value = false;
+  }
+}
 
 const getTitle = computed(() => {
   return formData.value?.id
@@ -44,9 +109,20 @@ const [Form, formApi] = useVbenForm({
   },
   wrapperClass: 'grid-cols-3',
   layout: 'vertical',
-  schema: useFormSchema(),
+  schema: useFormSchema(props.merchantConsole).filter(
+    (field) => !props.merchantConsole || field.fieldName !== 'merchantId',
+  ),
   showDefaultActions: false,
   handleValuesChange: (values, changedFields) => {
+    if (
+      !props.merchantConsole &&
+      changedFields.includes('merchantId') &&
+      merchantId.value !== values.merchantId
+    ) {
+      merchantId.value = values.merchantId;
+      void formApi.setFieldValue('billingCardId', undefined);
+      void loadCards();
+    }
     // 目的：触发子表单的 columns 变化
     if (changedFields.includes('chargeMode')) {
       chargeMode.value = values.chargeMode;
@@ -81,6 +157,7 @@ const handleUpdateFrees = async (
 /** 创建或更新快递模板 */
 const [Modal, modalApi] = useVbenModal({
   async onConfirm() {
+    if (loadingCards.value || confirming.value) return;
     const { valid } = await formApi.validate();
     if (!valid) {
       return;
@@ -100,11 +177,18 @@ const [Modal, modalApi] = useVbenModal({
     }
 
     modalApi.lock();
-    // 提交表单
-    const data = cloneDeep(
-      await formApi.getValues(),
-    ) as MallDeliveryExpressTemplateApi.DeliveryExpressTemplate;
     try {
+      const data = cloneDeep(
+        await formApi.getValues(),
+      ) as MallDeliveryExpressTemplateApi.DeliveryExpressTemplate;
+      if (props.merchantConsole) {
+        const card = cards.value.find((item) => item.id === data.billingCardId);
+        if (!card?.merchantId) {
+          message.warning('请选择本商家的寄件月结卡');
+          return;
+        }
+        data.merchantId = card.merchantId;
+      }
       // 转换金额单位
       data.charges?.forEach(
         (
@@ -119,9 +203,13 @@ const [Modal, modalApi] = useVbenModal({
           item.freePrice = yuanToFen(item.freePrice);
         },
       );
-      await (formData.value?.id
-        ? updateDeliveryExpressTemplate(data)
-        : createDeliveryExpressTemplate(data));
+      const create = props.merchantConsole
+        ? createMerchantTemplate
+        : createDeliveryExpressTemplate;
+      const update = props.merchantConsole
+        ? updateMerchantTemplate
+        : updateDeliveryExpressTemplate;
+      await (formData.value?.id ? update(data) : create(data));
       // 关闭并提示
       await modalApi.close();
       emit('success');
@@ -134,17 +222,25 @@ const [Modal, modalApi] = useVbenModal({
     if (!isOpen) {
       formData.value = undefined;
       chargeMode.value = 1;
+      merchantId.value = undefined;
+      generation++;
+      cards.value = [];
       return;
     }
     // 加载数据
     const data =
       modalApi.getData() as MallDeliveryExpressTemplateApi.DeliveryExpressTemplate;
     if (!data || !data.id) {
+      if (props.merchantConsole) await loadCards();
       return;
     }
     modalApi.lock();
     try {
-      formData.value = await getDeliveryExpressTemplate(data.id);
+      formData.value = await (
+        props.merchantConsole ? getMerchantTemplate : getDeliveryExpressTemplate
+      )(data.id);
+      merchantId.value = formData.value.merchantId;
+      void loadCards();
       chargeMode.value = formData.value.chargeMode;
       // 转换金额单位
       formData.value.charges?.forEach(
@@ -170,13 +266,53 @@ const [Modal, modalApi] = useVbenModal({
 
 /** 初始化 */
 onMounted(async () => {
-  areaTree.value = await getAreaTree();
+  areaTree.value = await (
+    props.merchantConsole ? getMerchantTemplateAreas : getAreaTree
+  )();
 });
 </script>
 
 <template>
   <Modal class="w-1/2" :title="getTitle">
     <Form class="mx-3">
+      <template #billingCardId="{ componentProps }">
+        <div>
+          <Select
+            :value="componentProps.value"
+            class="w-full"
+            show-search
+            option-filter-prop="label"
+            :disabled="
+              (!merchantConsole && !merchantId) || confirming || loadingCards
+            "
+            :loading="loadingCards || confirming"
+            :placeholder="
+              merchantConsole || merchantId
+                ? '选择并向顺丰确认授权'
+                : '请先选择所属商家'
+            "
+            :options="
+              cards.map((card) => ({
+                value: card.id,
+                label: [
+                  card.name,
+                  card.maskedMonthlyCard,
+                  card.senderCity,
+                  card.status === 'VERIFIED' ? '已授权' : '待确认',
+                ]
+                  .filter(Boolean)
+                  .join(' · '),
+              }))
+            "
+            @update:value="chooseCard"
+          />
+          <Alert v-if="cardError" type="warning" :message="cardError">
+            <template #action>
+              <Button size="small" @click="loadCards">刷新</Button>
+            </template>
+          </Alert>
+        </div>
+      </template>
       <template #charges>
         <ChargeItemForm
           ref="chargeItemFormRef"

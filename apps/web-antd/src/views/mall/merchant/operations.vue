@@ -30,6 +30,7 @@ import {
   Upload,
 } from 'ant-design-vue';
 
+import { getMerchantSimpleTemplates } from '#/api/merchant/express-template';
 import {
   buildMerchantProductPayload,
   buildMerchantProductUpdatePayload,
@@ -98,11 +99,15 @@ const productSkus = ref<Array<{ label: string; price: number; stock: number }>>(
   [],
 );
 const productCategories = ref<MerchantWorkbenchApi.Category[]>([]);
+const templates = ref<Awaited<ReturnType<typeof getMerchantSimpleTemplates>>>(
+  [],
+);
 const merchantBrands = ref<MerchantWorkbenchApi.Brand[]>([]);
 const productForm = reactive({
   name: '',
   categoryId: undefined as number | undefined,
   brandId: undefined as number | undefined,
+  deliveryTemplateId: undefined as number | undefined,
   price: undefined as number | undefined,
   stock: 0,
   imageUrl: '',
@@ -240,6 +245,7 @@ function resetProductForm() {
     name: '',
     categoryId: undefined,
     brandId: undefined,
+    deliveryTemplateId: undefined,
     price: undefined,
     stock: 0,
     imageUrl: '',
@@ -250,6 +256,7 @@ function resetProductForm() {
 async function openProduct(row?: MerchantWorkbenchApi.Product) {
   try {
     resetProductForm();
+    templates.value = [];
     if (row?.id) {
       productId.value = row.id;
       const detail = await getMerchantProductDetail(row.id);
@@ -267,11 +274,18 @@ async function openProduct(row?: MerchantWorkbenchApi.Product) {
         name: detail.name || '',
         categoryId: detail.categoryId,
         brandId: detail.brandId,
+        deliveryTemplateId: detail.deliveryTemplateId,
         price: sku?.price === undefined ? undefined : sku.price / 100,
         stock: sku?.stock ?? 0,
         imageUrl: detail.picUrl || '',
         description: detail.description || '',
       });
+    }
+    if (
+      !originalProduct.value ||
+      originalProduct.value.deliveryTypes?.includes(1)
+    ) {
+      templates.value = await getMerchantSimpleTemplates();
     }
     productOpen.value = true;
   } catch {
@@ -292,6 +306,7 @@ async function saveProduct() {
   try {
     const values = {
       brandId: productForm.brandId!,
+      deliveryTemplateId: productForm.deliveryTemplateId,
       categoryId: productForm.categoryId!,
       description: productForm.description,
       imageUrl: productForm.imageUrl,
@@ -716,6 +731,24 @@ onMounted(() => {
                 }))
               "
               placeholder="请选择本商家的品牌"
+            />
+          </AFormItem>
+          <AFormItem
+            v-if="
+              !originalProduct || originalProduct.deliveryTypes?.includes(1)
+            "
+            label="运费模板"
+            required
+          >
+            <ASelect
+              v-model:value="productForm.deliveryTemplateId"
+              :options="
+                templates.map(({ id, name, senderCity }) => ({
+                  value: id,
+                  label: senderCity ? `${name} · ${senderCity}` : name,
+                }))
+              "
+              placeholder="请选择本商家的运费模板"
             />
           </AFormItem>
           <AFormItem

@@ -159,6 +159,9 @@ vi.mock('#/api/mall/product/youzan-import', () => ({
   })),
   getAuthorizedYouzanProductMerchants: vi.fn(),
 }));
+vi.mock('#/api/mall/trade/delivery/expressTemplate', () => ({
+  getSimpleTemplateList: vi.fn(async () => []),
+}));
 vi.mock('#/api/mall/product/brand', () => ({ getSimpleBrandList: vi.fn() }));
 
 vi.mock('#/views/mall/product/spu/components', () => ({

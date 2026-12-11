@@ -1,0 +1,238 @@
+import { createApp, defineComponent, h, nextTick, ref } from 'vue';
+
+import { afterEach, expect, it, vi } from 'vitest';
+
+import {
+  confirmMerchantShippingCard,
+  confirmShippingCard,
+  getMerchantShippingCards,
+  getShippingCards,
+} from '#/api/mall/trade/logistics/shipping-card';
+import {
+  createMerchantTemplate,
+  getMerchantTemplateAreas,
+} from '#/api/merchant/express-template';
+
+import TemplateForm from './form.vue';
+
+let modal: {
+  onConfirm: () => Promise<void>;
+  onOpenChange: (open: boolean) => Promise<void>;
+};
+
+vi.mock('@vben/common-ui', () => ({
+  useVbenModal: (config: typeof modal) => {
+    modal = config;
+    return [
+      defineComponent(
+        (_, { slots }) =>
+          () =>
+            h('main', slots.default?.()),
+      ),
+      {
+        lock: vi.fn(),
+        unlock: vi.fn(),
+        close: vi.fn(),
+        getData: () => undefined,
+      },
+    ];
+  },
+}));
+vi.mock('@vben/utils', () => ({
+  cloneDeep: (value: object) => structuredClone(value),
+  fenToYuan: vi.fn(),
+  yuanToFen: vi.fn(),
+}));
+vi.mock('#/api/mall/trade/delivery/expressTemplate', () => ({
+  createDeliveryExpressTemplate: vi.fn(),
+  getDeliveryExpressTemplate: vi.fn(),
+  updateDeliveryExpressTemplate: vi.fn(),
+}));
+vi.mock('#/api/mall/trade/logistics/shipping-card', () => ({
+  confirmShippingCard: vi.fn(),
+  getShippingCards: vi.fn(),
+  confirmMerchantShippingCard: vi.fn(),
+  getMerchantShippingCards: vi.fn(),
+}));
+vi.mock('#/api/merchant/express-template', () => ({
+  getMerchantTemplateAreas: vi.fn(),
+  getMerchantTemplate: vi.fn(),
+  createMerchantTemplate: vi.fn(),
+  updateMerchantTemplate: vi.fn(),
+}));
+vi.mock('#/api/system/area', () => ({ getAreaTree: async () => [] }));
+vi.mock('#/locales', () => ({ $t: () => '' }));
+vi.mock('../data', () => ({ useFormSchema: () => [] }));
+vi.mock('./charge-item-form.vue', () => ({
+  default: defineComponent({
+    methods: { validate() {} },
+    render: () => h('div'),
+  }),
+}));
+vi.mock('./free-item-form.vue', () => ({
+  default: defineComponent({
+    methods: { validate() {} },
+    render: () => h('div'),
+  }),
+}));
+vi.mock('#/adapter/form', () => ({
+  useVbenForm: (config: {
+    handleValuesChange: (values: object, fields: string[]) => void;
+  }) => {
+    const billingCardId = ref<number>();
+    return [
+      defineComponent(
+        (_, { slots }) =>
+          () =>
+            h('div', [
+              h('button', {
+                id: 'owner1',
+                onClick: () =>
+                  config.handleValuesChange({ merchantId: 1 }, ['merchantId']),
+              }),
+              h('button', {
+                id: 'owner2',
+                onClick: () =>
+                  config.handleValuesChange({ merchantId: 2 }, ['merchantId']),
+              }),
+              slots.charges?.(),
+              slots.frees?.(),
+              slots.billingCardId?.({
+                componentProps: { value: billingCardId.value },
+              }),
+            ]),
+      ),
+      {
+        validate: async () => ({ valid: true }),
+        getValues: async () => ({
+          name: '同城',
+          merchantId: 99,
+          billingCardId: billingCardId.value,
+        }),
+        setFieldValue: (_field: string, value?: number) => {
+          billingCardId.value = value;
+        },
+      },
+    ];
+  },
+}));
+vi.mock('ant-design-vue', () => ({
+  Alert: defineComponent({
+    props: ['message'],
+    setup: (props) => () => h('p', props.message),
+  }),
+  Button: 'button',
+  message: { warning: vi.fn(), error: vi.fn(), success: vi.fn() },
+  Select: defineComponent({
+    props: ['options', 'value', 'disabled'],
+    emits: ['update:value'],
+    setup(props, { emit }) {
+      return () =>
+        h(
+          'button',
+          {
+            id: 'card',
+            disabled: props.disabled,
+            onClick: () => emit('update:value', props.options[0]?.value),
+          },
+          props.value ?? props.options[0]?.label,
+        );
+    },
+  }),
+}));
+
+let app: ReturnType<typeof createApp>;
+afterEach(() => {
+  app.unmount();
+  vi.resetAllMocks();
+});
+it('discards confirmations after switching merchants and requires a verified result before assigning a card', async () => {
+  type Card = Awaited<ReturnType<typeof confirmShippingCard>>;
+  const card: Card = {
+    id: 12,
+    merchantId: 1,
+    name: '卡 A',
+    maskedMonthlyCard: '******1234',
+    senderCity: '杭州',
+    senderProvince: '',
+    senderName: '',
+    senderPhone: '',
+    senderAddress: '',
+    status: 'PENDING',
+  };
+  const second = { ...card, id: 22, merchantId: 2, name: '卡 B' };
+  let first!: (card: Card) => void;
+  vi.mocked(getShippingCards)
+    .mockResolvedValueOnce([card])
+    .mockResolvedValueOnce([second]);
+  vi.mocked(confirmShippingCard)
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          first = resolve;
+        }),
+    )
+    .mockResolvedValueOnce({ ...second, verificationMessage: '尚未授权' })
+    .mockResolvedValueOnce({ ...second, status: 'VERIFIED' });
+  const root = document.createElement('div');
+  app = createApp(TemplateForm);
+  app.mount(root);
+  const button = (id: string) => root.querySelector<HTMLButtonElement>(id)!;
+  expect(button('#card').disabled).toBe(true);
+  button('#owner1').click();
+  await vi.waitFor(() => expect(button('#card').textContent).toContain('卡 A'));
+  button('#card').click();
+  await vi.waitFor(() =>
+    expect(confirmShippingCard).toHaveBeenCalledWith(1, 12),
+  );
+  button('#owner2').click();
+  await vi.waitFor(() => expect(button('#card').textContent).toContain('卡 B'));
+  first({ ...card, status: 'VERIFIED' });
+  await nextTick();
+  expect(button('#card').textContent).toContain('卡 B');
+  button('#card').click();
+  await vi.waitFor(() => expect(root.textContent).toContain('尚未授权'));
+  expect(button('#card').textContent).toContain('卡 B');
+  button('#card').click();
+  await vi.waitFor(() => expect(button('#card').textContent).toBe('22'));
+  expect(confirmShippingCard).toHaveBeenLastCalledWith(2, 22);
+});
+
+it('loads the current merchant’s areas and cards and saves the verified card owner', async () => {
+  const card: Awaited<ReturnType<typeof confirmMerchantShippingCard>> = {
+    id: 77,
+    merchantId: 42,
+    name: '广州卡',
+    maskedMonthlyCard: '******1234',
+    senderCity: '广州',
+    senderProvince: '广东',
+    senderName: '张三',
+    senderPhone: '13800000000',
+    senderAddress: '测试路',
+    status: 'VERIFIED',
+  };
+  vi.mocked(getMerchantShippingCards).mockResolvedValue([card]);
+  vi.mocked(getMerchantTemplateAreas).mockResolvedValue([]);
+  vi.mocked(confirmMerchantShippingCard).mockResolvedValue(card);
+  const root = document.createElement('div');
+  app = createApp(TemplateForm, { merchantConsole: true });
+  app.mount(root);
+  await modal.onOpenChange(true);
+  await nextTick();
+  expect(getMerchantTemplateAreas).toHaveBeenCalledOnce();
+  expect(getMerchantShippingCards).toHaveBeenCalledOnce();
+  expect(getShippingCards).not.toHaveBeenCalled();
+  await modal.onConfirm();
+  expect(createMerchantTemplate).not.toHaveBeenCalled();
+  root.querySelector<HTMLButtonElement>('#card')!.click();
+  await vi.waitFor(() =>
+    expect(root.querySelector('#card')?.textContent).toBe('77'),
+  );
+  await modal.onConfirm();
+  expect(confirmMerchantShippingCard).toHaveBeenCalledWith(77);
+  expect(createMerchantTemplate).toHaveBeenCalledWith({
+    name: '同城',
+    merchantId: 42,
+    billingCardId: 77,
+  });
+});

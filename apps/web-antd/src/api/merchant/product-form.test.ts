@@ -12,6 +12,7 @@ describe('buildMerchantProductPayload', () => {
         brandId: 12,
         categoryId: 4,
         description: '清香回甘',
+        deliveryTemplateId: 22,
         imageUrl: 'https://cdn.example.test/tea.png',
         name: '春茶',
         price: '39.90',
@@ -22,6 +23,7 @@ describe('buildMerchantProductPayload', () => {
       categoryId: 4,
       description: '清香回甘',
       deliveryTypes: [1],
+      deliveryTemplateId: 22,
       giveIntegral: 0,
       name: '春茶',
       picUrl: 'https://cdn.example.test/tea.png',
@@ -40,20 +42,65 @@ describe('buildMerchantProductPayload', () => {
   });
 
   it('rejects missing product fields and invalid price or stock', () => {
+    const valid = {
+      brandId: 12,
+      categoryId: 4,
+      deliveryTemplateId: 22,
+      imageUrl: 'https://cdn.example.test/tea.png',
+      name: '春茶',
+      price: '3.99',
+      stock: 5,
+    };
+
     expect(() =>
-      buildMerchantProductPayload({
-        brandId: 12,
-        categoryId: 4,
-        imageUrl: '',
-        name: '春茶',
-        price: '0',
-        stock: -1,
-      }),
-    ).toThrow();
+      buildMerchantProductPayload({ ...valid, imageUrl: '' }),
+    ).toThrow('请完整填写商品信息');
+    expect(() => buildMerchantProductPayload({ ...valid, price: '0' })).toThrow(
+      '请填写大于 0 的商品价格',
+    );
+    expect(() => buildMerchantProductPayload({ ...valid, stock: -1 })).toThrow(
+      '请完整填写商品信息',
+    );
+    expect(() =>
+      buildMerchantProductPayload({ ...valid, deliveryTemplateId: undefined }),
+    ).toThrow('请选择本商家的运费模板');
   });
 });
 
 describe('merchant product edits', () => {
+  it('requires a template for express products and accepts a different template on edit', () => {
+    const original = { deliveryTypes: [1], skus: [{ id: 71 }] };
+    const values = {
+      brandId: 12,
+      categoryId: 4,
+      imageUrl: 'image',
+      name: '商品',
+      price: 1,
+      stock: 2,
+    };
+    const skus = [{ price: 1, stock: 2 }];
+    expect(() => buildMerchantProductPayload(values)).toThrow(
+      '请选择本商家的运费模板',
+    );
+    expect(() =>
+      buildMerchantProductUpdatePayload(original, values, skus),
+    ).toThrow('请选择本商家的运费模板');
+    expect(
+      buildMerchantProductUpdatePayload(
+        { ...original, deliveryTemplateId: 1 },
+        { ...values, deliveryTemplateId: 2 },
+        skus,
+      ).deliveryTemplateId,
+    ).toBe(2);
+    expect(
+      buildMerchantProductUpdatePayload(
+        { ...original, deliveryTypes: [2] },
+        values,
+        skus,
+      ).deliveryTemplateId,
+    ).toBeUndefined();
+  });
+
   it('preserves all SKU properties, gallery, logistics and marketing configuration', () => {
     const original = {
       id: 7,

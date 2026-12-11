@@ -8,7 +8,6 @@ import { getSimpleBrandList } from '#/api/mall/product/brand';
 import { getCategoryList } from '#/api/mall/product/category';
 import { getSelectableGroupList } from '#/api/mall/product/group';
 import { getSimpleMerchantList } from '#/api/mall/product/merchant';
-import { getSimpleTemplateList } from '#/api/mall/trade/delivery/expressTemplate';
 import { getSimpleLevelList } from '#/api/member/level';
 
 /** 基础设置的表单 */
@@ -297,7 +296,7 @@ export function useSkuFormSchema(
 }
 
 /** 物流设置的表单 */
-export function useDeliveryFormSchema(): VbenFormSchema[] {
+export function useDeliveryFormSchema(deferTemplate = false): VbenFormSchema[] {
   return [
     {
       fieldName: 'id',
@@ -316,23 +315,19 @@ export function useDeliveryFormSchema(): VbenFormSchema[] {
     {
       fieldName: 'deliveryTemplateId',
       label: '运费模板',
-      component: 'ApiSelect',
-      componentProps: {
-        api: getSimpleTemplateList,
-        labelField: 'name',
-        valueField: 'id',
-      },
+      component: 'Select',
       dependencies: {
         triggerFields: ['deliveryTypes'],
         resolve({ values }) {
           return {
             show:
+              !deferTemplate &&
               !!values.deliveryTypes &&
               values.deliveryTypes.includes(DeliveryTypeEnum.EXPRESS.type),
           };
         },
       },
-      rules: 'required',
+      rules: deferTemplate ? undefined : 'required',
     },
   ];
 }

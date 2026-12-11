@@ -2,6 +2,7 @@ export interface MerchantProductFormValues {
   brandId: number;
   categoryId: number;
   description?: string;
+  deliveryTemplateId?: number;
   imageUrl: string;
   name: string;
   price: number | string;
@@ -16,7 +17,7 @@ function toCents(value: number | string) {
   return Math.round(amount * 100);
 }
 
-export function buildMerchantProductPayload(values: MerchantProductFormValues) {
+function productFields(values: MerchantProductFormValues) {
   const name = values.name.trim();
   const imageUrl = values.imageUrl.trim();
   if (
@@ -40,6 +41,7 @@ export function buildMerchantProductPayload(values: MerchantProductFormValues) {
     categoryId: values.categoryId,
     description,
     deliveryTypes: [1],
+    deliveryTemplateId: values.deliveryTemplateId,
     giveIntegral: 0,
     introduction: description,
     keyword: name,
@@ -64,6 +66,11 @@ export function buildMerchantProductPayload(values: MerchantProductFormValues) {
   };
 }
 
+export function buildMerchantProductPayload(values: MerchantProductFormValues) {
+  if (!values.deliveryTemplateId) throw new Error('请选择本商家的运费模板');
+  return productFields(values);
+}
+
 /** Preserve existing specifications, logistics, gallery and marketing settings on edit. */
 export function buildMerchantProductUpdatePayload(
   original: Record<string, any>,
@@ -74,7 +81,11 @@ export function buildMerchantProductUpdatePayload(
   if (!skus?.length || skuValues.length !== skus.length) {
     throw new Error('请重新加载完整商品规格');
   }
-  const basic = buildMerchantProductPayload({
+  const deliveryTemplateId =
+    values.deliveryTemplateId ?? original.deliveryTemplateId;
+  if (original.deliveryTypes?.includes(1) && !deliveryTemplateId)
+    throw new Error('请选择本商家的运费模板');
+  const basic = productFields({
     ...values,
     price: skuValues[0]!.price,
     stock: skuValues[0]!.stock,
@@ -83,6 +94,7 @@ export function buildMerchantProductUpdatePayload(
     ...original,
     brandId: basic.brandId,
     categoryId: basic.categoryId,
+    deliveryTemplateId,
     description: basic.description,
     name: basic.name,
     picUrl: basic.picUrl,

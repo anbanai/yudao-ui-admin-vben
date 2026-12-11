@@ -46,10 +46,11 @@ const brandsByMerchant = reactive<
 >({});
 const brandErrors = reactive<Record<string, boolean>>({});
 const brandsLoading = reactive<Record<string, boolean>>({});
-const templates = reactive<{ id: number; name: string }[]>([]);
+const templates = reactive<Record<string, { id: number; name: string }[]>>({});
+const loadingTemplates = reactive<Record<string, boolean>>({});
 const overrides = reactive<Record<string, number>>({});
 const merchantError = reactive({ value: false });
-const templateError = reactive({ value: false });
+const templateError = reactive<Record<string, boolean>>({});
 const deliveryOptions = Object.values(DeliveryTypeEnum).map(
   ({ name, type }) => ({ label: name, value: type }),
 );
@@ -120,13 +121,20 @@ const ready = computed(() => {
   );
 });
 
-let templateRequest: Promise<void> | undefined;
-async function loadTemplates() {
-  templateError.value = false;
+async function loadTemplates(merchantId: string) {
+  if (loadingTemplates[merchantId]) return;
+  loadingTemplates[merchantId] = true;
+  templateError[merchantId] = false;
   try {
-    templates.splice(0, templates.length, ...(await getSimpleTemplateList()));
+    const rows = await getSimpleTemplateList(merchantId);
+    templates[merchantId] = rows.map((item) => ({
+      ...item,
+      name: item.senderCity ? `${item.name} · ${item.senderCity}` : item.name,
+    }));
   } catch {
-    templateError.value = true;
+    templateError[merchantId] = true;
+  } finally {
+    loadingTemplates[merchantId] = false;
   }
 }
 async function loadBrands(merchantId: string) {
@@ -192,10 +200,8 @@ function setDeliveryTypes(merchantId: string, selected: (number | string)[]) {
   settings.deliveryTypes = deliveryTypes;
   if (!deliveryTypes.includes(DeliveryTypeEnum.EXPRESS.type)) {
     settings.deliveryTemplateId = undefined;
-  } else if (templates.length === 0 && !templateRequest) {
-    templateRequest = loadTemplates().finally(() => {
-      templateRequest = undefined;
-    });
+  } else if (!templates[merchantId]?.length) {
+    void loadTemplates(merchantId);
   }
 }
 function start() {
@@ -409,13 +415,18 @@ onMounted(loadMerchants);
           <Select
             v-model:value="merchantSettings[merchantId]!.deliveryTemplateId"
             :aria-label="`运费模板 ${merchantId}`"
-            :options="templates"
+            :options="templates[merchantId]"
+            :loading="loadingTemplates[merchantId]"
             :field-names="{ label: 'name', value: 'id' }"
             placeholder="选择快递运费模板"
             show-search
             option-filter-prop="name"
           />
-          <Button v-if="templateError.value" type="link" @click="loadTemplates">
+          <Button
+            v-if="templateError[merchantId]"
+            type="link"
+            @click="loadTemplates(merchantId)"
+          >
             重新加载运费模板
           </Button>
         </FormItem>

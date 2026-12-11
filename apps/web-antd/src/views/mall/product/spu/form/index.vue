@@ -46,6 +46,7 @@ import {
   useSkuFormSchema,
 } from './data';
 import CreateOfflineImportDraft from './modules/create-offline-import-draft.vue';
+import MerchantTemplateSelect from './modules/merchant-template-select.vue';
 import ProductAttributes from './modules/product-attributes.vue';
 import ProductPropertyAddForm from './modules/product-property-add-form.vue';
 import { useMerchantBrands } from './use-merchant-brands';
@@ -61,6 +62,9 @@ const importMode = ['yzBatch', 'yzMerchant', 'yzProduct'].some(
   (key) => key in query,
 );
 const draftMode = importMode && !importMerchant;
+const templateMerchant = ref<number | string | undefined>(
+  importMerchant || undefined,
+);
 const canEditDraft = computed(() =>
   hasAccessByCodes(['product:youzan:import']),
 );
@@ -192,6 +196,18 @@ const [InfoForm, infoFormApi] = useVbenForm({
   showDefaultActions: false,
   handleValuesChange: (values, fields) => {
     if (
+      !initializingForm.value &&
+      fields.includes('merchantId') &&
+      templateMerchant.value !== values.merchantId
+    ) {
+      templateMerchant.value = values.merchantId;
+      void deliveryFormApi.setFieldValue(
+        'deliveryTemplateId',
+        undefined,
+        false,
+      );
+    }
+    if (
       linkedBrand &&
       !initializingForm.value &&
       fields.includes('merchantId')
@@ -242,7 +258,7 @@ const [DeliveryForm, deliveryFormApi] = useVbenForm({
     labelWidth: 120,
   },
   layout: 'horizontal',
-  schema: useDeliveryFormSchema(),
+  schema: useDeliveryFormSchema(draftMode),
   showDefaultActions: false,
   handleValuesChange: markUnsavedChanges,
 });
@@ -424,7 +440,11 @@ async function openCreateOffline() {
   }
 }
 
-async function createOffline(merchant: string, brandId: number) {
+async function createOffline(
+  merchant: string,
+  brandId: number,
+  deliveryTemplateId?: number,
+) {
   if (
     !offlineInput.value ||
     !canCreateOffline.value ||
@@ -440,6 +460,7 @@ async function createOffline(merchant: string, brandId: number) {
         ...draft,
         form: {
           ...draft.form,
+          deliveryTemplateId,
           brandId,
           status: ProductSpuStatusEnum.DISABLE.status,
         },
@@ -599,6 +620,7 @@ async function getDetail() {
   try {
     const res = await getSpu(spuId.value!);
     savedMerchantId.value = res.merchantId ?? undefined;
+    templateMerchant.value = savedMerchantId.value;
     // 金额转换：分转元
     res.skus = editableSkus(res.skus);
     legacySingleSpec.value = res.specType === false;
@@ -857,6 +879,7 @@ async function initialize() {
           }
         } else {
           formData.value.merchantId = Number(importMerchant);
+          templateMerchant.value = importMerchant;
         }
         detailLoadFailed.value = false;
       }
@@ -894,6 +917,9 @@ onMounted(initialize);
 
     <Page auto-content-height>
       <CreateOfflineImportDraft
+        :requires-template="
+          offlineInput?.form.deliveryTypes?.includes(1) === true
+        "
         v-if="offlineInput"
         :busy="submitLoading"
         :batch-id="importBatch"
@@ -1106,7 +1132,15 @@ onMounted(initialize);
             />
           </template>
         </SkuForm>
-        <DeliveryForm class="w-3/5" v-show="activeTabName === 'delivery'" />
+        <DeliveryForm class="w-3/5" v-show="activeTabName === 'delivery'">
+          <template #deliveryTemplateId="{ componentProps }">
+            <MerchantTemplateSelect
+              v-bind="componentProps"
+              :merchant-id="templateMerchant"
+              :disabled="isDetail || submitLoading"
+            />
+          </template>
+        </DeliveryForm>
         <DescriptionForm
           class="w-3/5"
           v-show="activeTabName === 'description'"

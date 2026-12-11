@@ -9,17 +9,21 @@ import {
   getMigrationProgress,
 } from '#/api/mall/product/youzan-import';
 
+import MerchantTemplateSelect from './merchant-template-select.vue';
+
 const props = defineProps<{
   batchId: string;
   busy: boolean;
   product: string;
+  requiresTemplate?: boolean;
 }>();
 const emit = defineEmits<{
   close: [];
-  create: [merchant: string, brand: number];
+  create: [merchant: string, brand: number, deliveryTemplateId?: number];
 }>();
 const merchant = ref<string>();
 const brand = ref<number>();
+const template = ref<number>();
 const lockedMerchant = ref<string>();
 const defaultBrand = ref<number>();
 const lockedBrand = ref(false);
@@ -70,6 +74,7 @@ async function loadMerchants() {
 async function chooseMerchant(id: string) {
   const current = ++request;
   merchant.value = id;
+  template.value = undefined;
   brand.value = undefined;
   brands.value = [];
   error.value = '';
@@ -104,10 +109,18 @@ onMounted(loadMerchants);
     :closable="!busy"
     :mask-closable="!busy"
     :ok-button-props="{
-      disabled: busy || loading || !!error || !merchant || !brand,
+      disabled:
+        busy ||
+        loading ||
+        !!error ||
+        !merchant ||
+        !brand ||
+        (requiresTemplate && !template),
     }"
     @cancel="!busy && emit('close')"
-    @ok="!busy && merchant && brand && emit('create', merchant, brand)"
+    @ok="
+      !busy && merchant && brand && emit('create', merchant, brand, template)
+    "
   >
     <Form layout="vertical">
       <FormItem label="所属商家" html-for="offline-youzan-merchant" required>
@@ -133,6 +146,13 @@ onMounted(loadMerchants);
           placeholder="请选择该商家的品牌"
           show-search
           option-filter-prop="label"
+        />
+      </FormItem>
+      <FormItem v-if="requiresTemplate" label="运费模板" required>
+        <MerchantTemplateSelect
+          v-model:value="template"
+          :merchant-id="merchant"
+          :disabled="busy"
         />
       </FormItem>
       <Alert v-if="error" type="error" :message="error" show-icon>

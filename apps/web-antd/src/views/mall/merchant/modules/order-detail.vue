@@ -47,6 +47,15 @@ onMounted(load);
       <Descriptions.Item label="物流单号">
         {{ detail.subOrder.logisticsNo || '—' }}
       </Descriptions.Item>
+      <Descriptions.Item
+        v-if="detail.subOrder.shippingCardName"
+        label="寄件月结卡"
+      >
+        {{ detail.subOrder.shippingCardName }}
+      </Descriptions.Item>
+      <Descriptions.Item v-if="detail.subOrder.senderCity" label="发货城市">
+        {{ detail.subOrder.senderCity }}
+      </Descriptions.Item>
       <Descriptions.Item label="发货时间">
         {{ formatDateTime(detail.subOrder.deliveryTime) || '—' }}
       </Descriptions.Item>

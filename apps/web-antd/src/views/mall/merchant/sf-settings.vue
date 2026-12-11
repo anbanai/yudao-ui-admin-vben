@@ -24,6 +24,7 @@ import {
 } from '#/api/merchant/workbench';
 
 import { SF_PAPER_SPEC_OPTIONS } from '../trade/logistics/sf/paper-spec';
+import ShippingCards from './modules/shipping-cards.vue';
 import { createSettingsForm, settingsPayload } from './sf-settings-form';
 
 const config = ref<MerchantWorkbenchApi.SfConfig>();
@@ -94,7 +95,8 @@ onMounted(load);
 
 <template>
   <Page auto-content-height title="顺丰发货设置">
-    <Card :loading="loading">
+    <ShippingCards />
+    <Card title="默认寄件与退货设置" :loading="loading">
       <Alert v-if="!config" type="warning" message="发货设置加载失败">
         <template #action>
           <Button size="small" @click="load">重新加载</Button>

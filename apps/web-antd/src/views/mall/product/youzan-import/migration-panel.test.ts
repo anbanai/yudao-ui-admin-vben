@@ -148,6 +148,7 @@ it('按商品选择不同商家品牌并分别配置配送，分类只允许匹�
     {
       id: 22,
       name: '快递模板',
+      senderCity: '杭州',
       chargeMode: 1,
       sort: 1,
       charges: [],
@@ -174,7 +175,9 @@ it('按商品选择不同商家品牌并分别配置配送，分类只允许匹�
   );
   deliveryChoices[0]!.click();
   deliveryChoices[3]!.click();
-  await select('[aria-label="运费模板 12"]', '快递模板');
+  await select('[aria-label="运费模板 12"]', '快递模板 · 杭州');
+  expect(getSimpleTemplateList).toHaveBeenCalledWith(secondMerchantId);
+  expect(getSimpleTemplateList).not.toHaveBeenCalledWith(merchantId);
   expect(start.disabled).toBe(true);
   await select('[aria-label="目标分类 饮品/茶"]', '茶（#7）');
   await select('[aria-label="目标分类 礼盒"]', '茶（#7）');

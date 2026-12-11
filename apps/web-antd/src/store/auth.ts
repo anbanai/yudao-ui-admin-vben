@@ -296,6 +296,15 @@ export const useAuthStore = defineStore('auth', () => {
                 sort: 15,
               },
               {
+                id: -106,
+                name: '运费模板',
+                path: 'freight-templates',
+                component: 'mall/merchant/freight-templates',
+                parentId: -100,
+                visible: true,
+                sort: 25,
+              },
+              {
                 id: -104,
                 name: '顺丰发货设置',
                 path: 'sf-settings',

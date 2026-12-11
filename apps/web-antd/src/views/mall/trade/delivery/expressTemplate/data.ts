@@ -5,6 +5,19 @@ import { DICT_TYPE } from '@vben/constants';
 import { getDictOptions } from '@vben/hooks';
 
 import { z } from '#/adapter/form';
+import { getSimpleMerchantList } from '#/api/mall/product/merchant';
+
+const merchantChargeModes = [
+  { value: 1, label: '按件' },
+  { value: 2, label: '按重量' },
+  { value: 3, label: '按体积' },
+];
+
+function chargeModeOptions(merchantConsole: boolean) {
+  return merchantConsole
+    ? merchantChargeModes
+    : getDictOptions(DICT_TYPE.EXPRESS_CHARGE_MODE, 'number');
+}
 
 /** 计费方式列标题映射 */
 export const CHARGE_MODE_TITLE_MAP: Record<
@@ -104,13 +117,37 @@ export function useFreesColumns(
   ];
 }
 
+function merchantField(): VbenFormSchema {
+  return {
+    fieldName: 'merchantId',
+    label: '所属商家',
+    component: 'ApiSelect',
+    componentProps: {
+      api: getSimpleMerchantList,
+      labelField: 'storeName',
+      valueField: 'id',
+      showSearch: true,
+      optionFilterProp: 'label',
+      allowClear: true,
+      placeholder: '请选择商家',
+    },
+  };
+}
+
 /** 新增/修改的表单 */
-export function useFormSchema(): VbenFormSchema[] {
+export function useFormSchema(merchantConsole = false): VbenFormSchema[] {
   return [
     {
       component: 'Input',
       fieldName: 'id',
       hide: true,
+    },
+    { ...merchantField(), rules: 'required' },
+    {
+      fieldName: 'billingCardId',
+      label: '寄件月结卡',
+      component: 'Select',
+      rules: 'required',
     },
     {
       component: 'Input',
@@ -126,7 +163,7 @@ export function useFormSchema(): VbenFormSchema[] {
       label: '计费方式',
       component: 'RadioGroup',
       componentProps: {
-        options: getDictOptions(DICT_TYPE.EXPRESS_CHARGE_MODE, 'number'),
+        options: chargeModeOptions(merchantConsole),
         buttonStyle: 'solid',
         optionType: 'button',
       },
@@ -159,8 +196,9 @@ export function useFormSchema(): VbenFormSchema[] {
 }
 
 /** 列表的搜索表单 */
-export function useGridFormSchema(): VbenFormSchema[] {
+export function useGridFormSchema(merchantConsole = false): VbenFormSchema[] {
   return [
+    merchantField(),
     {
       fieldName: 'name',
       label: '模板名称',
@@ -177,14 +215,16 @@ export function useGridFormSchema(): VbenFormSchema[] {
       componentProps: {
         placeholder: '请选择计费方式',
         allowClear: true,
-        options: getDictOptions(DICT_TYPE.EXPRESS_CHARGE_MODE, 'number'),
+        options: chargeModeOptions(merchantConsole),
       },
     },
   ];
 }
 
 /** 列表的字段 */
-export function useGridColumns(): VxeTableGridOptions['columns'] {
+export function useGridColumns(
+  merchantConsole = false,
+): VxeTableGridOptions['columns'] {
   return [
     {
       field: 'id',
@@ -197,13 +237,30 @@ export function useGridColumns(): VxeTableGridOptions['columns'] {
       minWidth: 200,
     },
     {
+      field: 'merchantId',
+      title: '商家编号',
+      minWidth: 100,
+      visible: !merchantConsole,
+    },
+    { field: 'billingCardId', title: '月结卡编号', minWidth: 100 },
+    { field: 'senderCity', title: '发货城市', minWidth: 100 },
+    { field: 'productCount', title: '关联商品数', minWidth: 110 },
+    {
       field: 'chargeMode',
       title: '计费方式',
       minWidth: 100,
-      cellRender: {
-        name: 'CellDict',
-        props: { type: DICT_TYPE.EXPRESS_CHARGE_MODE },
-      },
+      ...(merchantConsole
+        ? {
+            formatter: ({ cellValue }: { cellValue: number }) =>
+              merchantChargeModes.find((option) => option.value === cellValue)
+                ?.label || '',
+          }
+        : {
+            cellRender: {
+              name: 'CellDict',
+              props: { type: DICT_TYPE.EXPRESS_CHARGE_MODE },
+            },
+          }),
     },
     {
       field: 'sort',

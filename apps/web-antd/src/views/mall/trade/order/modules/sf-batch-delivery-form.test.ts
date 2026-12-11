@@ -1,37 +1,136 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { createApp, defineComponent, h } from 'vue';
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
-const appRoot = existsSync(
-  resolve(
-    process.cwd(),
-    'src/views/mall/trade/order/modules/sf-batch-delivery-form.vue',
-  ),
-)
-  ? process.cwd()
-  : resolve(process.cwd(), 'apps/web-antd');
-const source = readFileSync(
-  resolve(
-    appRoot,
-    'src/views/mall/trade/order/modules/sf-batch-delivery-form.vue',
-  ),
-  'utf8',
-);
+import {
+  batchCreateSfWaybills,
+  createSfWaybill,
+  getPrintDeviceOptions,
+} from '#/api/mall/trade/logistics/sf';
 
-describe('sF batch delivery confirmation flow', () => {
-  it('shows the fulfillment preview before printing and submits only after confirmation', () => {
-    expect(source).toContain('const previewRows = computed');
-    expect(source).toContain('v-if="!submitted"');
-    expect(source).toContain(':show-confirm-button="!submitted"');
-    expect(source).toContain('submitted.value = true');
-    expect(source).toContain('results.value = []');
+import BatchForm from './sf-batch-delivery-form.vue';
 
-    const openChangeStart = source.indexOf('async onOpenChange(open)');
-    const openChangeEnd = source.indexOf('\n  },\n});', openChangeStart);
-    const openChangeSource = source.slice(openChangeStart, openChangeEnd);
-    expect(openChangeSource).toContain('getPrintDeviceOptions()');
-    expect(openChangeSource).not.toContain('createOrderSfWaybills(');
-    expect(openChangeSource).not.toContain('batchCreateSfWaybills(');
+const modal = vi.hoisted(() => ({
+  open: undefined as ((open: boolean) => Promise<void>) | undefined,
+  submit: undefined as (() => Promise<void>) | undefined,
+  getData: vi.fn(),
+}));
+vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('@vben/common-ui', () => ({
+  useVbenModal: (config: {
+    onConfirm: typeof modal.submit;
+    onOpenChange: typeof modal.open;
+  }) => {
+    modal.open = config.onOpenChange;
+    modal.submit = config.onConfirm;
+    return [
+      defineComponent(
+        (_, { slots }) =>
+          () =>
+            h('main', slots.default?.()),
+      ),
+      { getData: modal.getData, lock: vi.fn(), unlock: vi.fn() },
+    ];
+  },
+}));
+vi.mock('#/api/mall/trade/logistics/sf', () => ({
+  getPrintDeviceOptions: vi.fn(),
+  batchCreateSfWaybills: vi.fn(),
+  createSfWaybill: vi.fn(),
+  createOrderSfWaybills: vi.fn(),
+}));
+let app: ReturnType<typeof createApp>;
+afterEach(() => {
+  app.unmount();
+  document.body.replaceChildren();
+  vi.clearAllMocks();
+});
+it('previews and prints individual origins with their own workstations and retries just the failed parcel', async () => {
+  const west = {
+    id: 11,
+    shippingCardId: 7,
+    shippingCardName: '西仓卡',
+    senderCity: '成都',
+    defaultDeviceId: 21,
+    status: 10,
+  };
+  const east = {
+    id: 12,
+    shippingCardId: 8,
+    shippingCardName: '东仓卡',
+    senderCity: '宁波',
+    defaultDeviceId: 22,
+    status: 10,
+  };
+  modal.getData.mockReturnValue({
+    orders: [
+      { id: 1, subOrders: [west, east] },
+      { id: 2, subOrders: [{ id: 13, status: 10 }] },
+    ],
   });
+  vi.mocked(getPrintDeviceOptions).mockResolvedValue([
+    { id: 21, name: '西仓打印机' },
+    { id: 22, name: '东仓打印机' },
+  ]);
+  const waybill = {
+    id: 31,
+    orderId: 1,
+    subOrderId: 11,
+    orderNo: '1001',
+    providerOrderNo: 'SF31',
+    status: 'CREATED' as const,
+    printStatus: 'PENDING' as const,
+    deliveryStatus: 'PENDING' as const,
+    reused: false,
+    senderCity: '成都',
+    shippingCardName: '西仓卡',
+    defaultDeviceId: 21,
+  };
+  const failed = {
+    ...waybill,
+    id: 32,
+    subOrderId: 12,
+    status: 'FAILED' as const,
+    printStatus: 'FAILED' as const,
+    senderCity: '宁波',
+    shippingCardName: '东仓卡',
+    defaultDeviceId: 22,
+  };
+  vi.mocked(batchCreateSfWaybills).mockResolvedValue([waybill, failed]);
+  vi.mocked(createSfWaybill).mockResolvedValue({
+    ...failed,
+    status: 'CREATED',
+    printStatus: 'PENDING',
+  });
+  const host = document.createElement('div');
+  document.body.append(host);
+  app = createApp(BatchForm);
+  app.mount(host);
+  await modal.open!(true);
+  for (const label of [
+    '西仓打印机',
+    '东仓打印机',
+    '成都',
+    '宁波',
+    '东仓卡',
+    '西仓卡',
+  ])
+    expect(host.textContent).toContain(label);
+  expect(host.textContent).not.toContain('旧版履约单打印工作站');
+  expect(batchCreateSfWaybills).not.toHaveBeenCalled();
+  await modal.submit!();
+  expect(batchCreateSfWaybills).toHaveBeenCalledWith({ orderIds: [1, 2] });
+  const retry = [...host.querySelectorAll('button')].find((button) =>
+    button.textContent?.includes('重试此履约单'),
+  );
+  retry!.click();
+  await vi.waitFor(() =>
+    expect(host.textContent).not.toContain('重试此履约单'),
+  );
+  expect(createSfWaybill).toHaveBeenCalledWith({ orderId: 1, subOrderId: 12 });
+  modal.getData.mockReturnValue({
+    orders: [{ id: 2, subOrders: [{ id: 13, status: 10 }] }],
+  });
+  await modal.open!(true);
+  expect(host.textContent).toContain('旧版履约单打印工作站');
 });

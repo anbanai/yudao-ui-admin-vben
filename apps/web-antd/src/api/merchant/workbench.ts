@@ -43,6 +43,10 @@ export namespace MerchantWorkbenchApi {
     status?: number;
     productCount?: number;
     payPrice?: number;
+    shippingCardId?: number;
+    shippingCardName?: string;
+    senderCity?: string;
+    defaultDeviceId?: number;
     logisticsNo?: string;
     createTime?: string;
     deliveryTime?: string;

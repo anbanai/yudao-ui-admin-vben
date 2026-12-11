@@ -40,6 +40,10 @@ export namespace MallSfLogisticsApi {
     subOrderId?: number;
     merchantId?: number;
     merchantName?: string;
+    shippingCardId?: number;
+    shippingCardName?: string;
+    senderCity?: string;
+    defaultDeviceId?: number;
     merchantMonthlyCardMasked?: string;
     orderNo: string;
     providerOrderNo: string;

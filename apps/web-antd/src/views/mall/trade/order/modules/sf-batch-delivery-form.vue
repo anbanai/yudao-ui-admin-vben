@@ -37,13 +37,38 @@ const retrying = ref(false);
 const printing = ref(false);
 const submitted = ref(false);
 const devices = ref<MallSfLogisticsApi.PrintDeviceOption[]>([]);
-const deviceId = ref<number>();
+const legacyDeviceId = ref<number>();
+const canChooseLegacyDevice = computed(
+  () =>
+    orders.value.length > 0 &&
+    orders.value.every((order) => {
+      const pending = order.subOrders?.filter((item) => item.status === 10);
+      return !!pending?.length && pending.every((item) => !item.shippingCardId);
+    }),
+);
+const legacyOverride = computed(() =>
+  canChooseLegacyDevice.value && legacyDeviceId.value
+    ? { deviceId: legacyDeviceId.value }
+    : {},
+);
+function deviceLabel(id?: number) {
+  if (!id) return '自动选择工作站';
+  return (
+    devices.value.find((device) => device.id === id)?.name || `工作站 #${id}`
+  );
+}
+const parcelColumns = [
+  { title: '月结卡名称', dataIndex: 'shippingCardName' },
+  { title: '发货城市', dataIndex: 'senderCity' },
+  { title: '打印工作站', dataIndex: 'workstation' },
+];
 const results = ref<MallSfLogisticsApi.Waybill[]>([]);
 
 const summary = computed(() => summarizeBatchResults(results.value));
 const displayResults = computed(() =>
   results.value.map((result) => ({
     ...result,
+    workstation: deviceLabel(result.deviceId ?? result.defaultDeviceId),
     orderNo:
       result.orderNo ||
       orders.value.find((order) => order.id === result.orderId)?.no ||
@@ -58,6 +83,7 @@ const resultColumns = [
     dataIndex: 'merchantMonthlyCardMasked',
     key: 'merchantMonthlyCardMasked',
   },
+  ...parcelColumns,
   { title: '结果', key: 'result' },
   { title: '运单号', dataIndex: 'waybillNo', key: 'waybillNo' },
   { title: '说明', key: 'message' },
@@ -66,6 +92,7 @@ const previewColumns = [
   { title: '订单号', dataIndex: 'orderNo', key: 'orderNo' },
   { title: '商家', dataIndex: 'merchantName', key: 'merchantName' },
   { title: '履约单号', dataIndex: 'subOrderNo', key: 'subOrderNo' },
+  ...parcelColumns,
 ];
 const previewRows = computed(() =>
   orders.value.flatMap((order) => {
@@ -79,6 +106,9 @@ const previewRows = computed(() =>
           orderNo: order.no || order.id,
           merchantName: '-',
           subOrderNo: '-',
+          shippingCardName: '—',
+          senderCity: '—',
+          workstation: '—',
         },
       ];
     }
@@ -87,6 +117,9 @@ const previewRows = computed(() =>
       orderNo: order.no || order.id,
       merchantName: subOrder.merchantName || '-',
       subOrderNo: subOrder.no || subOrder.id,
+      shippingCardName: subOrder.shippingCardName || '原寄件配置',
+      senderCity: subOrder.senderCity || '—',
+      workstation: deviceLabel(subOrder.defaultDeviceId),
     }));
   }),
 );
@@ -98,7 +131,7 @@ async function retryRow(orderId: number, subOrderId?: number) {
     const result = await createSfWaybill({
       orderId,
       subOrderId,
-      deviceId: deviceId.value,
+      ...legacyOverride.value,
     });
     results.value = results.value.map((item) =>
       item.orderId === orderId && item.subOrderId === subOrderId
@@ -133,9 +166,9 @@ const [Modal, modalApi] = useVbenModal({
         orderIds.length === 1
           ? await createOrderSfWaybills({
               orderId: orderIds[0]!,
-              deviceId: deviceId.value,
+              ...legacyOverride.value,
             })
-          : await batchCreateSfWaybills({ orderIds, deviceId: deviceId.value });
+          : await batchCreateSfWaybills({ orderIds, ...legacyOverride.value });
       submitted.value = true;
       emit('success');
       if (summary.value.failed === 0) {
@@ -159,7 +192,7 @@ const [Modal, modalApi] = useVbenModal({
       return;
     }
     const data = modalApi.getData() as { orders?: MallOrderApi.Order[] };
-    deviceId.value = undefined;
+    legacyDeviceId.value = undefined;
     devices.value = [];
     results.value = [];
     submitted.value = false;
@@ -195,9 +228,12 @@ const [Modal, modalApi] = useVbenModal({
           </span>
         </div>
       </Descriptions.Item>
-      <Descriptions.Item v-if="!submitted" label="打印工作站">
+      <Descriptions.Item
+        v-if="!submitted && canChooseLegacyDevice"
+        label="旧版履约单打印工作站"
+      >
         <Select
-          v-model:value="deviceId"
+          v-model:value="legacyDeviceId"
           allow-clear
           class="w-full"
           placeholder="自动选择在线工作站"
@@ -221,7 +257,7 @@ const [Modal, modalApi] = useVbenModal({
       v-if="!submitted"
       status="info"
       title="确认后将为所有待发货履约单自动取号并加入打印队列"
-      sub-title="系统按每个履约子单所属商家的寄件设置和 PrintBridge 默认打印机创建运单，打印成功后自动确认发货。"
+      sub-title="系统按各履约单的寄件月结卡和打印工作站创建运单，打印成功后自动确认发货。"
     />
     <template v-else>
       <div class="mb-3 flex flex-wrap items-center gap-2">

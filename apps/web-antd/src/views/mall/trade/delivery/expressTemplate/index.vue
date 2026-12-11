@@ -11,11 +11,16 @@ import {
   deleteDeliveryExpressTemplate,
   getDeliveryExpressTemplatePage,
 } from '#/api/mall/trade/delivery/expressTemplate';
+import {
+  deleteMerchantTemplate,
+  getMerchantTemplatePage,
+} from '#/api/merchant/express-template';
 import { $t } from '#/locales';
 
 import { useGridColumns, useGridFormSchema } from './data';
 import Form from './modules/form.vue';
 
+const props = defineProps<{ merchantConsole?: boolean }>();
 const [FormModal, formModalApi] = useVbenModal({
   connectedComponent: Form,
   destroyOnClose: true,
@@ -47,7 +52,11 @@ async function handleDelete(
     duration: 0,
   });
   try {
-    await deleteDeliveryExpressTemplate(row.id as number);
+    await (
+      props.merchantConsole
+        ? deleteMerchantTemplate
+        : deleteDeliveryExpressTemplate
+    )(row.id);
     message.success($t('ui.actionMessage.deleteSuccess', [row.name]));
     handleRefresh();
   } finally {
@@ -57,16 +66,22 @@ async function handleDelete(
 
 const [Grid, gridApi] = useVbenVxeGrid({
   formOptions: {
-    schema: useGridFormSchema(),
+    schema: useGridFormSchema(props.merchantConsole).filter(
+      (field) => !props.merchantConsole || field.fieldName !== 'merchantId',
+    ),
   },
   gridOptions: {
-    columns: useGridColumns(),
+    columns: useGridColumns(props.merchantConsole),
     height: 'auto',
     keepSource: true,
     proxyConfig: {
       ajax: {
         query: async ({ page }, formValues) => {
-          return await getDeliveryExpressTemplatePage({
+          return await (
+            props.merchantConsole
+              ? getMerchantTemplatePage
+              : getDeliveryExpressTemplatePage
+          )({
             pageNo: page.currentPage,
             pageSize: page.pageSize,
             ...formValues,
@@ -88,7 +103,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
 
 <template>
   <Page auto-content-height>
-    <FormModal @success="handleRefresh" />
+    <FormModal :merchant-console="merchantConsole" @success="handleRefresh" />
     <Grid table-title="快递模板列表">
       <template #toolbar-tools>
         <TableAction
@@ -97,7 +112,9 @@ const [Grid, gridApi] = useVbenVxeGrid({
               label: $t('ui.actionTitle.create', ['快递模板']),
               type: 'primary',
               icon: ACTION_ICON.ADD,
-              auth: ['trade:delivery:express-template:create'],
+              auth: merchantConsole
+                ? undefined
+                : ['trade:delivery:express-template:create'],
               onClick: handleCreate,
             },
           ]"
@@ -110,7 +127,9 @@ const [Grid, gridApi] = useVbenVxeGrid({
               label: $t('common.edit'),
               type: 'link',
               icon: ACTION_ICON.EDIT,
-              auth: ['trade:delivery:express-template:update'],
+              auth: merchantConsole
+                ? undefined
+                : ['trade:delivery:express-template:update'],
               onClick: handleEdit.bind(null, row),
             },
             {
@@ -118,7 +137,9 @@ const [Grid, gridApi] = useVbenVxeGrid({
               type: 'link',
               danger: true,
               icon: ACTION_ICON.DELETE,
-              auth: ['trade:delivery:express-template:delete'],
+              auth: merchantConsole
+                ? undefined
+                : ['trade:delivery:express-template:delete'],
               popConfirm: {
                 title: $t('ui.actionMessage.deleteConfirm', [row.name]),
                 confirm: handleDelete.bind(null, row),

@@ -8,6 +8,10 @@ const mocks = vi.hoisted(() => ({
   getConfig: vi.fn(),
 }));
 
+vi.mock('./modules/shipping-cards.vue', () => ({
+  default: defineComponent(() => () => null),
+}));
+
 vi.mock('@vben/common-ui', () => ({
   Page: defineComponent(
     (_, { slots }) =>
