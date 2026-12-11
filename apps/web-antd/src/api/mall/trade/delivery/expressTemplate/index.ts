@@ -17,6 +17,11 @@ export namespace MallDeliveryExpressTemplateApi {
     frees: DeliveryExpressTemplateFree[]; // 包邮区域列表
   }
 
+  export type TemplateSummary = Pick<
+    DeliveryExpressTemplate,
+    'chargeMode' | 'id' | 'name' | 'senderCity'
+  >;
+
   /** 运费模板计费 */
   export interface DeliveryExpressTemplateCharge {
     areaIds: number[]; // 区域编号列表

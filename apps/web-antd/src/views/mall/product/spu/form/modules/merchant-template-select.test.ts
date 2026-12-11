@@ -1,37 +1,17 @@
-import { createApp, defineComponent, h, nextTick, ref } from 'vue';
+import { createApp, h, nextTick, ref } from 'vue';
 
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { getSimpleTemplateList } from '#/api/mall/trade/delivery/expressTemplate';
+import {
+  getDeliveryExpressTemplate,
+  getSimpleTemplateList,
+} from '#/api/mall/trade/delivery/expressTemplate';
 
 import MerchantTemplateSelect from './merchant-template-select.vue';
 
 vi.mock('#/api/mall/trade/delivery/expressTemplate', () => ({
   getSimpleTemplateList: vi.fn(),
-}));
-vi.mock('ant-design-vue', () => ({
-  Button: 'button',
-  Select: defineComponent({
-    props: ['options', 'disabled'],
-    emits: ['update:value'],
-    setup(props, { emit }) {
-      return () =>
-        h(
-          'select',
-          {
-            disabled: props.disabled,
-            onChange: (event: Event) =>
-              emit(
-                'update:value',
-                Number((event.target as HTMLSelectElement).value),
-              ),
-          },
-          props.options.map((item: { label: string; value: number }) =>
-            h('option', { value: item.value }, item.label),
-          ),
-        );
-    },
-  }),
+  getDeliveryExpressTemplate: vi.fn(),
 }));
 let app: ReturnType<typeof createApp>;
 afterEach(() => {
@@ -68,19 +48,83 @@ it('waits for a merchant, ignores a superseded response and shows the matching o
       'onUpdate:value': change,
     }),
   );
+  document.body.append(host);
   app.mount(host);
   expect(getSimpleTemplateList).not.toHaveBeenCalled();
-  expect(host.querySelector('select')!.disabled).toBe(true);
+  expect(host.querySelector('input')!.disabled).toBe(true);
   owner.value = '101';
   await nextTick();
   owner.value = '202';
-  await vi.waitFor(() => expect(host.textContent).toContain('江浙 · 杭州'));
+  await vi.waitFor(() =>
+    expect(host.querySelector('input')!.disabled).toBe(false),
+  );
+  host
+    .querySelector('.ant-select-selector')!
+    .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain('江浙 · 杭州发货 · 按件计费'),
+  );
   finish([{ ...row, name: '上次选择的商家' }]);
   await nextTick();
-  expect(host.textContent).not.toContain('上次选择');
+  expect(document.body.textContent).not.toContain('上次选择');
   expect(getSimpleTemplateList).toHaveBeenNthCalledWith(1, '101');
   expect(getSimpleTemplateList).toHaveBeenNthCalledWith(2, '202');
-  host.querySelector('select')!.value = '10';
-  host.querySelector('select')!.dispatchEvent(new Event('change'));
+  document.querySelector<HTMLElement>('.ant-select-item-option')!.click();
   expect(change).toHaveBeenCalledWith(10);
+});
+
+it('shows the saved name and details for an unavailable template alongside replacements', async () => {
+  const row = {
+    id: 15,
+    name: '原运费模板',
+    chargeMode: 2,
+    senderCity: '杭州',
+    sort: 1,
+    charges: [],
+    frees: [],
+  };
+  vi.mocked(getSimpleTemplateList).mockResolvedValue([
+    { ...row, id: 16, name: '新运费模板' },
+  ]);
+  vi.mocked(getDeliveryExpressTemplate).mockRejectedValue(
+    new Error('forbidden'),
+  );
+  const host = document.createElement('div');
+  app = createApp(() =>
+    h(MerchantTemplateSelect, { merchantId: 3, value: 15, savedTemplate: row }),
+  );
+  document.body.append(host);
+  app.mount(host);
+  await vi.waitFor(() =>
+    expect(host.textContent).toContain('原运费模板 · 杭州发货 · 按重量计费'),
+  );
+  expect(host.textContent).toContain('当前不可用');
+  expect(
+    host.querySelector('.ant-select-selection-item')?.textContent,
+  ).toContain('原运费模板');
+  host
+    .querySelector('.ant-select-selector')!
+    .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain('新运费模板'),
+  );
+  expect(
+    document.querySelector('.ant-select-item-option-disabled')?.textContent,
+  ).toContain('原运费模板');
+  expect(getDeliveryExpressTemplate).not.toHaveBeenCalled();
+});
+
+it('explains a missing saved template and an empty list', async () => {
+  vi.mocked(getSimpleTemplateList).mockResolvedValue([]);
+  vi.mocked(getDeliveryExpressTemplate).mockRejectedValue(new Error('missing'));
+  const host = document.createElement('div');
+  app = createApp(() =>
+    h(MerchantTemplateSelect, { merchantId: 3, value: 15 }),
+  );
+  document.body.append(host);
+  app.mount(host);
+  await vi.waitFor(() =>
+    expect(host.textContent).toContain('原模板信息无法获取'),
+  );
+  expect(host.textContent).toContain('该商家暂无可选运费模板');
 });

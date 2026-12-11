@@ -7,11 +7,7 @@ import { getDictOptions } from '@vben/hooks';
 import { z } from '#/adapter/form';
 import { getSimpleMerchantList } from '#/api/mall/product/merchant';
 
-const merchantChargeModes = [
-  { value: 1, label: '按件' },
-  { value: 2, label: '按重量' },
-  { value: 3, label: '按体积' },
-];
+import { merchantChargeModes } from './charge-modes';
 
 function chargeModeOptions(merchantConsole: boolean) {
   return merchantConsole

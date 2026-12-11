@@ -53,6 +53,8 @@ import { useMerchantBrands } from './use-merchant-brands';
 
 const { hasAccessByCodes } = useAccess();
 const spuId = ref<number>();
+const savedTemplate =
+  ref<Awaited<ReturnType<typeof getSpu>>['deliveryTemplate']>();
 const savedMerchantId = ref<MallSpuApi.Spu['merchantId']>();
 const { params, name, query } = useRoute();
 const importBatch = String(query.yzBatch ?? '');
@@ -618,7 +620,8 @@ async function getDetail() {
   savedPayloadSnapshot.value = null;
   formLoading.value = true;
   try {
-    const res = await getSpu(spuId.value!);
+    const { deliveryTemplate, ...res } = await getSpu(spuId.value!);
+    savedTemplate.value = deliveryTemplate;
     savedMerchantId.value = res.merchantId ?? undefined;
     templateMerchant.value = savedMerchantId.value;
     // 金额转换：分转元
@@ -1137,6 +1140,7 @@ onMounted(initialize);
             <MerchantTemplateSelect
               v-bind="componentProps"
               :merchant-id="templateMerchant"
+              :saved-template="savedTemplate"
               :disabled="isDetail || submitLoading"
             />
           </template>

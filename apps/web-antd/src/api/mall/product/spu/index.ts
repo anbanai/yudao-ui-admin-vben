@@ -1,5 +1,7 @@
 import type { PageParam, PageResult } from '@vben/request';
 
+import type { MallDeliveryExpressTemplateApi } from '#/api/mall/trade/delivery/expressTemplate';
+
 import { requestClient } from '#/api/request';
 
 export namespace MallSpuApi {
@@ -144,7 +146,11 @@ export function updateStatus(data: MallSpuApi.SpuStatusUpdateReqVO) {
 
 /** 获得商品 SPU */
 export function getSpu(id: number) {
-  return requestClient.get<MallSpuApi.Spu>(`/product/spu/get-detail?id=${id}`);
+  return requestClient.get<
+    MallSpuApi.Spu & {
+      deliveryTemplate?: MallDeliveryExpressTemplateApi.TemplateSummary | null;
+    }
+  >(`/product/spu/get-detail?id=${id}`);
 }
 
 /** 获得商品 SPU 详情列表 */
