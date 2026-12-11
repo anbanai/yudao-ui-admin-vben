@@ -20,6 +20,7 @@ export function createSettingsForm(config: MerchantWorkbenchApi.SfConfig) {
     hasUnavailableSavedPaper:
       hasSavedPaper && !paperOptions.some((spec) => spec === savedPaper),
     monthlyCard: '',
+    monthlyCardConfigured: Boolean(config.monthlyCardMasked),
     delegateEnabled: config.delegateEnabled ?? false,
     serviceCode: config.serviceCode ?? '1',
     defaultWeightKg: config.defaultWeightKg ?? 1,
@@ -47,6 +48,7 @@ export function settingsPayload(
     paperSpec,
     supportedPaperSpecs,
     hasUnavailableSavedPaper: _hasUnavailableSavedPaper,
+    monthlyCardConfigured: _monthlyCardConfigured,
     monthlyCard,
     returnName,
     returnPhone,
@@ -62,7 +64,7 @@ export function settingsPayload(
   );
   return {
     ...settings,
-    monthlyCard: monthlyCard.trim() || undefined,
+    ...(monthlyCard.trim() ? { monthlyCard: monthlyCard.trim() } : {}),
     paperWidthMm: paper?.widthMm,
     paperHeightMm: paper?.heightMm,
     dpi: paper?.dpi,

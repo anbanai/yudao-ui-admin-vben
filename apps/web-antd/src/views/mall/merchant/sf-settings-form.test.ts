@@ -3,25 +3,45 @@ import { describe, expect, it } from 'vitest';
 import { createSettingsForm, settingsPayload } from './sf-settings-form';
 
 describe('merchant SF settings', () => {
-  it('retains a saved card and offers only available paper templates', () => {
+  it('keeps card management separate and offers only available paper templates', () => {
     const form = createSettingsForm({
       monthlyCardMasked: '****1234',
       supportedPaperSpecs: ['100x150'],
       configured: false,
+      shippingSettingsConfigured: false,
     });
     const payload = settingsPayload(form);
-    expect(payload.monthlyCard).toBeUndefined();
+    expect(payload).not.toHaveProperty('monthlyCard');
     expect(payload.paperWidthMm).toBe(100);
     expect(payload.paperHeightMm).toBe(150);
     expect(payload.dpi).toBe(203);
     expect(
-      createSettingsForm({ configured: false, supportedPaperSpecs: [] })
-        .paperSpec,
+      createSettingsForm({
+        configured: false,
+        shippingSettingsConfigured: false,
+        supportedPaperSpecs: [],
+      }).paperSpec,
     ).toBeUndefined();
   });
 
+  it('sends a monthly card only when entered for platform delegation', () => {
+    const form = createSettingsForm({
+      configured: false,
+      shippingSettingsConfigured: false,
+      supportedPaperSpecs: [],
+    });
+    form.delegateEnabled = true;
+    form.monthlyCard = '  DELEGATE-CARD  ';
+
+    expect(settingsPayload(form).monthlyCard).toBe('DELEGATE-CARD');
+  });
+
   it('defaults new stores to self-shipping and saves opt-in and withdrawal', () => {
-    const config = { configured: false, supportedPaperSpecs: [] };
+    const config = {
+      configured: false,
+      shippingSettingsConfigured: false,
+      supportedPaperSpecs: [],
+    };
     const form = createSettingsForm(config);
     expect(settingsPayload(form).delegateEnabled).toBe(false);
     form.delegateEnabled = true;
@@ -35,6 +55,7 @@ describe('merchant SF settings', () => {
   it('sends independent return details only when selected', () => {
     const form = createSettingsForm({
       configured: true,
+      shippingSettingsConfigured: true,
       supportedPaperSpecs: ['76x130'],
       senderName: '发件仓',
       returnName: '售后仓',
@@ -49,6 +70,7 @@ describe('merchant SF settings', () => {
   it('retains unsupported saved paper while allowing a deliberate replacement', () => {
     const form = createSettingsForm({
       configured: true,
+      shippingSettingsConfigured: true,
       dpi: 203,
       paperHeightMm: 150,
       paperWidthMm: 100,
@@ -71,6 +93,7 @@ describe('merchant SF settings', () => {
   it('preserves a known paper size when the platform has no templates', () => {
     const form = createSettingsForm({
       configured: true,
+      shippingSettingsConfigured: true,
       dpi: 203,
       paperHeightMm: 150,
       paperWidthMm: 100,

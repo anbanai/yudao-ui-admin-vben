@@ -105,6 +105,7 @@ export namespace MerchantWorkbenchApi {
   export interface SfConfig extends Omit<SfConfigUpdate, 'monthlyCard'> {
     monthlyCardMasked?: string;
     configured: boolean;
+    shippingSettingsConfigured: boolean;
     supportedPaperSpecs: string[];
   }
 

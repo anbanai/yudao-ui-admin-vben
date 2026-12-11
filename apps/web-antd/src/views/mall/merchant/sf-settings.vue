@@ -42,7 +42,9 @@ const paperOptions = computed(() => {
   });
 });
 const shippingReady = computed(
-  () => config.value?.configured && !form.value?.hasUnavailableSavedPaper,
+  () =>
+    config.value?.shippingSettingsConfigured &&
+    !form.value?.hasUnavailableSavedPaper,
 );
 const products = [
   { value: '1', label: '顺丰特快' },
@@ -115,32 +117,10 @@ onMounted(load);
           show-icon
           type="warning"
           message="顺丰发货设置尚未完成"
-          description="发货前请补齐本店月结卡、寄件产品、重量、可用面单纸张和发件地址。独立退货地址可以先保存。"
+          description="请补齐默认寄件产品、重量、可用面单纸张和退货地址。各仓月结卡、发件资料与工作站在上方统一管理。"
         />
-        <h3 class="mb-4 text-base font-medium">结算与寄件</h3>
+        <h3 class="mb-4 text-base font-medium">默认寄件设置</h3>
         <div class="grid gap-x-5 md:grid-cols-2">
-          <Form.Item
-            label="顺丰月结卡号"
-            name="monthlyCard"
-            :rules="[
-              {
-                required: !config.monthlyCardMasked,
-                whitespace: true,
-                message: '请输入本店月结卡号',
-              },
-            ]"
-          >
-            <Input.Password
-              v-model:value="form.monthlyCard"
-              autocomplete="new-password"
-              :maxlength="64"
-              :placeholder="
-                config.monthlyCardMasked
-                  ? `当前 ${config.monthlyCardMasked}，留空保留`
-                  : '请输入本店月结卡号'
-              "
-            />
-          </Form.Item>
           <Form.Item
             label="默认寄件产品"
             name="serviceCode"
@@ -193,6 +173,30 @@ onMounted(load);
           <Checkbox v-model:checked="form.delegateEnabled">
             允许平台使用本店月结卡和发件地址，为其他店铺发货
           </Checkbox>
+        </Form.Item>
+        <Form.Item
+          v-if="form.delegateEnabled"
+          label="代发专用月结卡号"
+          name="monthlyCard"
+          :rules="[
+            {
+              required: !form.monthlyCardConfigured,
+              whitespace: true,
+              message: '请输入平台代发使用的月结卡号',
+            },
+          ]"
+          extra="此卡仅供平台跨店代发使用。商品运单使用的月结卡在上方寄件月结卡列表中维护。"
+        >
+          <Input.Password
+            v-model:value="form.monthlyCard"
+            autocomplete="new-password"
+            :maxlength="64"
+            :placeholder="
+              form.monthlyCardConfigured
+                ? '已配置，留空保留'
+                : '请输入代发专用月结卡号'
+            "
+          />
         </Form.Item>
         <h3 class="mb-4 text-base font-medium">发件信息</h3>
         <div class="grid gap-x-5 md:grid-cols-2">
