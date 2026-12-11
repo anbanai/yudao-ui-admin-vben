@@ -146,6 +146,12 @@ function updateSortType(value: unknown) {
             <Checkbox v-model:checked="formData.fields.price.show" />
           </div>
         </FormItem>
+        <FormItem label="市场价" name="fields.marketPrice.show">
+          <div class="flex gap-2">
+            <ColorInput v-model="formData.fields.marketPrice.color" />
+            <Checkbox v-model:checked="formData.fields.marketPrice.show" />
+          </div>
+        </FormItem>
       </Card>
       <Card title="角标" class="property-group" :bordered="false">
         <FormItem label="角标" name="badge.show">

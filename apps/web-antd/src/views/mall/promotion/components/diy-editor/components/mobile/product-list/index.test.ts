@@ -51,8 +51,10 @@ describe('product list preview', () => {
       list: [{ id: 3, name: '分组商品' }],
     });
     api.products.mockResolvedValue([
-      { id: 1, name: '商品甲' },
-      { id: 2, name: '商品乙' },
+      { id: 1, name: '商品甲', price: 6800, marketPrice: 6800 },
+      { id: 2, name: '商品乙', price: 6800, marketPrice: 8800 },
+      { id: 3, name: '商品丙', price: 6800, marketPrice: null },
+      { id: 4, name: '商品丁', price: null, marketPrice: 8800 },
     ]);
   });
   afterEach(() => {
@@ -86,6 +88,23 @@ describe('product list preview', () => {
     expect(host.textContent!.indexOf('商品乙')).toBeLessThan(
       host.textContent!.indexOf('商品甲'),
     );
+  });
+
+  it('shows market price only when it exceeds the selling price', async () => {
+    const property = reactive<ProductListProperty>({
+      ...structuredClone(component.property),
+      spuIds: [1, 2],
+    });
+    const host = mount(property);
+    await settle();
+
+    const marketPrices = host.querySelectorAll('.line-through');
+    expect(marketPrices).toHaveLength(1);
+    expect(marketPrices[0]?.textContent).toContain('88');
+
+    property.fields.marketPrice.show = false;
+    await settle();
+    expect(host.querySelectorAll('.line-through')).toHaveLength(0);
   });
 
   it('does not request products for empty or unavailable groups and preserves their ids', async () => {

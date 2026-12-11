@@ -52,7 +52,10 @@ import {
   normalizeGroupIds,
   normalizeProductGroupProperty,
 } from './components/mobile/product-group/utils';
-import { getProductListValidationError } from './components/mobile/product-list/utils';
+import {
+  getProductListValidationError,
+  normalizeProductListProperty,
+} from './components/mobile/product-list/utils';
 import { component as TAB_BAR_COMPONENT } from './components/mobile/tab-bar/config';
 import TabBar from './components/mobile/tab-bar/index.vue';
 import { MALL_DIY_ASSETS, normalizeMallDiyAssetUrls } from './static-assets';
@@ -186,6 +189,8 @@ watch(
           property = normalizeProductGroupProperty(migratedItem.property);
         } else if (migratedItem.id === 'ProductCategory') {
           property = normalizeProductCategoryProperty(migratedItem.property);
+        } else if (migratedItem.id === 'ProductList') {
+          property = normalizeProductListProperty(migratedItem.property);
         }
         return { ...component, property };
       });

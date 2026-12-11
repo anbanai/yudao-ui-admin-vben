@@ -10,6 +10,7 @@ export interface ProductListProperty {
   showMore?: boolean;
   layoutType: 'horizSwiper' | 'threeCol' | 'twoCol'; // 布局类型：双列 | 三列 | 水平滑动
   fields: {
+    marketPrice: ProductListFieldProperty; // 商品市场价
     name: ProductListFieldProperty; // 商品名称
     price: ProductListFieldProperty; // 商品价格
   }; // 商品字段
@@ -38,6 +39,7 @@ export const component = {
   property: {
     layoutType: 'twoCol',
     fields: {
+      marketPrice: { show: true, color: '#c4c4c4' },
       name: { show: true, color: '#000' },
       price: { show: true, color: '#ff3000' },
     },

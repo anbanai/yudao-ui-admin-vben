@@ -4,6 +4,33 @@ import {
   buildProductGroupQuery,
   normalizeGroupIds,
 } from '../product-group/utils';
+import { component as PRODUCT_LIST_COMPONENT } from './config';
+
+type LegacyProductListProperty = Partial<
+  Omit<ProductListProperty, 'fields'>
+> & {
+  fields?: Partial<ProductListProperty['fields']>;
+};
+
+export function normalizeProductListProperty(
+  property: LegacyProductListProperty = {},
+): ProductListProperty {
+  const defaults = PRODUCT_LIST_COMPONENT.property;
+  return {
+    ...defaults,
+    ...property,
+    fields: {
+      name: { ...defaults.fields.name, ...property.fields?.name },
+      price: { ...defaults.fields.price, ...property.fields?.price },
+      marketPrice: {
+        ...defaults.fields.marketPrice,
+        ...property.fields?.marketPrice,
+      },
+    },
+    badge: { ...defaults.badge, ...property.badge },
+    style: { ...defaults.style, ...property.style },
+  };
+}
 
 export function buildProductListGroupQuery(
   property: Partial<ProductListProperty>,

@@ -244,6 +244,22 @@ onMounted(() => {
             >
               ￥{{ fenToYuan(spu.price || 0) }}
             </span>
+            <span
+              v-if="
+                property.fields.price.show &&
+                property.fields.marketPrice?.show !== false &&
+                Number.isFinite(Number(spu.price)) &&
+                Number(spu.price) > 0 &&
+                Number.isFinite(Number(spu.marketPrice)) &&
+                Number(spu.marketPrice) > Number(spu.price)
+              "
+              class="ml-1 text-xs line-through"
+              :style="{
+                color: property.fields.marketPrice?.color || '#c4c4c4',
+              }"
+            >
+              ￥{{ fenToYuan(Number(spu.marketPrice)) }}
+            </span>
           </div>
         </div>
       </div>

@@ -8,10 +8,23 @@ import {
 import {
   buildProductListGroupQuery,
   getProductListValidationError,
+  normalizeProductListProperty,
   orderManualProducts,
 } from './utils';
 
 describe('product list sources', () => {
+  it('adds market price defaults to legacy layouts and preserves saved field settings', () => {
+    const normalized = normalizeProductListProperty({
+      fields: { name: { show: false, color: '#123456' } },
+    });
+
+    expect(normalized.fields.name).toEqual({ show: false, color: '#123456' });
+    expect(normalized.fields.marketPrice).toEqual({
+      show: true,
+      color: '#c4c4c4',
+    });
+  });
+
   it('treats historical configurations as manual and only validates the active source', () => {
     expect(getProductListValidationError({ spuIds: [5] })).toBeUndefined();
     expect(getProductListValidationError({ groupIds: [1], spuIds: [] })).toBe(

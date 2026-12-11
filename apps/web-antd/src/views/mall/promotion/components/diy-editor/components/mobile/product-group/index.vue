@@ -56,7 +56,15 @@ const isVerticalMenu = computed(
   () => showTabs.value && menu.value.layout === 'vertical',
 );
 const productListProperty = computed(
-  () => ({ ...props.property, spuIds: [] }) as ProductListProperty,
+  () =>
+    ({
+      ...props.property,
+      fields: {
+        ...props.property.fields,
+        marketPrice: { show: true, color: '#c4c4c4' },
+      },
+      spuIds: [],
+    }) as ProductListProperty,
 );
 const queryProperty = computed(() => ({
   ...props.property,
