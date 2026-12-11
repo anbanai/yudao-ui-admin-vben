@@ -101,7 +101,9 @@ const [Modal, modalApi] = useVbenModal({
       await formApi.setValues({
         ...formData.value,
         consumptionThresholdYuan:
-          (formData.value.consumptionThreshold ?? 0) / 100,
+          typeof formData.value.consumptionThreshold === 'number'
+            ? formData.value.consumptionThreshold / 100
+            : undefined,
         pointTradeGiveMultiplierDisplay:
           (formData.value.pointTradeGiveMultiplier ?? 1000) / 1000,
       });

@@ -3,6 +3,7 @@ import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 
 import { CommonStatusEnum, DICT_TYPE } from '@vben/constants';
 import { getDictOptions } from '@vben/hooks';
+import { fenToYuan } from '@vben/utils';
 
 import { z } from '#/adapter/form';
 import { getRangePickerDefaultProps } from '#/utils';
@@ -33,18 +34,6 @@ export function useFormSchema(): VbenFormSchema[] {
         min: 0,
         precision: 0,
         placeholder: '请输入等级',
-      },
-      rules: 'required',
-    },
-    {
-      fieldName: 'experience',
-      label: '升级经验值',
-      component: 'InputNumber',
-      componentProps: {
-        class: '!w-full',
-        min: 0,
-        precision: 0,
-        placeholder: '请输入升级经验值',
       },
       rules: 'required',
     },
@@ -180,9 +169,13 @@ export function useGridColumns(): VxeTableGridOptions['columns'] {
       minWidth: 80,
     },
     {
-      field: 'experience',
-      title: '升级经验',
-      minWidth: 100,
+      field: 'consumptionThreshold',
+      title: '年度累计消费门槛（元）',
+      minWidth: 180,
+      formatter: ({ cellValue }) =>
+        cellValue === null || cellValue === undefined
+          ? '未设置'
+          : fenToYuan(cellValue),
     },
     {
       field: 'discountPercent',
