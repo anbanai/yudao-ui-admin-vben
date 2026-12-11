@@ -16,6 +16,7 @@ export interface ShippingCard extends ShippingCardAddress {
   merchantId: number;
   name: string;
   maskedMonthlyCard: string;
+  shippingDetailsComplete?: boolean;
   defaultDeviceId?: number;
   status: 'PENDING' | 'VERIFIED';
   verificationMessage?: string;

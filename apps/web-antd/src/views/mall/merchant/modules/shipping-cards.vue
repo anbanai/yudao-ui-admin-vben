@@ -187,7 +187,7 @@ onMounted(load);
         </template>
         <template v-else-if="column.key === 'status'">
           <Tag :color="record.status === 'VERIFIED' ? 'green' : 'orange'">
-            {{ record.status === 'VERIFIED' ? '已授权' : '待确认' }}
+            {{ record.status === 'VERIFIED' ? '已授权' : '未核验/待确认' }}
           </Tag>
           <div v-if="record.verificationMessage">
             {{ record.verificationMessage }}
@@ -207,7 +207,7 @@ onMounted(load);
             :loading="checking === record.id"
             @click="confirm(record.id)"
           >
-            {{ record.status === 'VERIFIED' ? '复核授权' : '重试授权确认' }}
+            {{ record.status === 'VERIFIED' ? '重新核验授权' : '手动核验授权' }}
           </Button>
         </template>
       </template>
@@ -215,7 +215,7 @@ onMounted(load);
     <Modal
       v-model:open="open"
       :title="editing ? '编辑月结卡寄件资料' : '新增顺丰月结卡'"
-      :ok-text="editing ? '保存' : '保存并确认授权'"
+      ok-text="保存"
       :confirm-loading="saving"
       destroy-on-close
       @ok="save"
@@ -234,7 +234,7 @@ onMounted(load);
         <Form.Item
           v-else
           label="顺丰月结卡号"
-          extra="首次使用生产月结卡，请先在顺丰开放平台控制台进入「开发者/ERP 对接 → 应用详情 → 绑定月结」。保存时系统会向顺丰核验授权。"
+          extra="保存后即可配置模板和商品。授权核验为可选项，可在月结卡列表手动触发。实际出单仍由顺丰校验月结卡号和账号权限。"
           name="monthlyCard"
           :rules="[
             {

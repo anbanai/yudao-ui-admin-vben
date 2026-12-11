@@ -1,3 +1,5 @@
+import type { ShippingCard } from '#/api/mall/trade/logistics/shipping-card';
+
 import { createApp, defineComponent, h, nextTick, ref } from 'vue';
 
 import { afterEach, expect, it, vi } from 'vitest';
@@ -132,7 +134,7 @@ vi.mock('ant-design-vue', () => ({
           'button',
           {
             id: 'card',
-            disabled: props.disabled,
+            disabled: props.disabled || props.options[0]?.disabled,
             onClick: () => emit('update:value', props.options[0]?.value),
           },
           props.value ?? props.options[0]?.label,
@@ -146,9 +148,8 @@ afterEach(() => {
   app.unmount();
   vi.resetAllMocks();
 });
-it('discards confirmations after switching merchants and requires a verified result before assigning a card', async () => {
-  type Card = Awaited<ReturnType<typeof confirmShippingCard>>;
-  const card: Card = {
+it('allows selecting a pending card without calling optional authorization checks', async () => {
+  const card: ShippingCard = {
     id: 12,
     merchantId: 1,
     name: '卡 A',
@@ -161,19 +162,9 @@ it('discards confirmations after switching merchants and requires a verified res
     status: 'PENDING',
   };
   const second = { ...card, id: 22, merchantId: 2, name: '卡 B' };
-  let first!: (card: Card) => void;
   vi.mocked(getShippingCards)
     .mockResolvedValueOnce([card])
     .mockResolvedValueOnce([second]);
-  vi.mocked(confirmShippingCard)
-    .mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          first = resolve;
-        }),
-    )
-    .mockResolvedValueOnce({ ...second, verificationMessage: '尚未授权' })
-    .mockResolvedValueOnce({ ...second, status: 'VERIFIED' });
   const root = document.createElement('div');
   app = createApp(TemplateForm);
   app.mount(root);
@@ -182,23 +173,42 @@ it('discards confirmations after switching merchants and requires a verified res
   button('#owner1').click();
   await vi.waitFor(() => expect(button('#card').textContent).toContain('卡 A'));
   button('#card').click();
-  await vi.waitFor(() =>
-    expect(confirmShippingCard).toHaveBeenCalledWith(1, 12),
-  );
+  await vi.waitFor(() => expect(button('#card').textContent).toBe('12'));
+  expect(confirmShippingCard).not.toHaveBeenCalled();
   button('#owner2').click();
   await vi.waitFor(() => expect(button('#card').textContent).toContain('卡 B'));
-  first({ ...card, status: 'VERIFIED' });
-  await nextTick();
-  expect(button('#card').textContent).toContain('卡 B');
-  button('#card').click();
-  await vi.waitFor(() => expect(root.textContent).toContain('尚未授权'));
-  expect(button('#card').textContent).toContain('卡 B');
   button('#card').click();
   await vi.waitFor(() => expect(button('#card').textContent).toBe('22'));
-  expect(confirmShippingCard).toHaveBeenLastCalledWith(2, 22);
+  expect(confirmShippingCard).not.toHaveBeenCalled();
 });
 
-it('loads the current merchant’s areas and cards and saves the verified card owner', async () => {
+it('explains why an incomplete registered card cannot be selected', async () => {
+  vi.mocked(getMerchantShippingCards).mockResolvedValue([
+    {
+      id: 77,
+      merchantId: 42,
+      name: '旧卡',
+      maskedMonthlyCard: '****1234',
+      senderName: '',
+      senderAddress: '',
+      senderCity: '',
+      senderPhone: '',
+      senderProvince: '',
+      status: 'VERIFIED',
+      shippingDetailsComplete: false,
+    },
+  ]);
+  const root = document.createElement('div');
+  app = createApp(TemplateForm, { merchantConsole: true });
+  app.mount(root);
+  await modal.onOpenChange(true);
+  await vi.waitFor(() =>
+    expect(root.textContent).toContain('请补全寄件资料和默认工作站'),
+  );
+  expect(root.querySelector<HTMLButtonElement>('#card')?.disabled).toBe(true);
+});
+
+it('loads the current merchant’s areas and cards and saves the pending card owner', async () => {
   const card: Awaited<ReturnType<typeof confirmMerchantShippingCard>> = {
     id: 77,
     merchantId: 42,
@@ -209,11 +219,10 @@ it('loads the current merchant’s areas and cards and saves the verified card o
     senderName: '张三',
     senderPhone: '13800000000',
     senderAddress: '测试路',
-    status: 'VERIFIED',
+    status: 'PENDING',
   };
   vi.mocked(getMerchantShippingCards).mockResolvedValue([card]);
   vi.mocked(getMerchantTemplateAreas).mockResolvedValue([]);
-  vi.mocked(confirmMerchantShippingCard).mockResolvedValue(card);
   const root = document.createElement('div');
   app = createApp(TemplateForm, { merchantConsole: true });
   app.mount(root);
@@ -229,7 +238,7 @@ it('loads the current merchant’s areas and cards and saves the verified card o
     expect(root.querySelector('#card')?.textContent).toBe('77'),
   );
   await modal.onConfirm();
-  expect(confirmMerchantShippingCard).toHaveBeenCalledWith(77);
+  expect(confirmMerchantShippingCard).not.toHaveBeenCalled();
   expect(createMerchantTemplate).toHaveBeenCalledWith({
     name: '同城',
     merchantId: 42,

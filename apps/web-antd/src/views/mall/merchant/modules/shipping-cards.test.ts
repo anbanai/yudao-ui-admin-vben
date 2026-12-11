@@ -72,7 +72,7 @@ it('shows masked card, origin and device then updates authorization after retry'
   for (const text of ['文一路', '杭州市', '杭州打印机', '请先授权'])
     expect(host.textContent).toContain(text);
   const button = [...host.querySelectorAll('button')].find((item) =>
-    item.textContent?.includes('重试授权确认'),
+    item.textContent?.includes('手动核验授权'),
   );
   button!.click();
   await vi.waitFor(() => expect(host.textContent).toContain('已授权'));

@@ -17,8 +17,6 @@ import {
   updateDeliveryExpressTemplate,
 } from '#/api/mall/trade/delivery/expressTemplate';
 import {
-  confirmMerchantShippingCard,
-  confirmShippingCard,
   getMerchantShippingCards,
   getShippingCards,
 } from '#/api/mall/trade/logistics/shipping-card';
@@ -47,14 +45,12 @@ const merchantId = ref<number>();
 const cards = ref<ShippingCard[]>([]);
 const loadingCards = ref(false);
 const cardError = ref('');
-const confirming = ref(false);
 let generation = 0;
 async function loadCards() {
   const owner = merchantId.value;
   const version = ++generation;
   cards.value = [];
   cardError.value = '';
-  confirming.value = false;
   loadingCards.value = !!owner || !!props.merchantConsole;
   if (!props.merchantConsole && !owner) return;
   try {
@@ -71,27 +67,9 @@ async function loadCards() {
 async function chooseCard(id: unknown) {
   if (typeof id !== 'number') return;
   const owner = merchantId.value;
-  if ((!owner && !props.merchantConsole) || confirming.value) return;
-  const version = generation;
-  confirming.value = true;
+  if ((!owner && !props.merchantConsole) || loadingCards.value) return;
   cardError.value = '';
-  await formApi.setFieldValue('billingCardId', undefined);
-  try {
-    const result = props.merchantConsole
-      ? await confirmMerchantShippingCard(id)
-      : await confirmShippingCard(owner!, id);
-    if (generation !== version) return;
-    if (result.status === 'VERIFIED')
-      await formApi.setFieldValue('billingCardId', id);
-    else
-      cardError.value =
-        result.verificationMessage || '月结卡授权尚未确认，请重试';
-  } catch {
-    if (generation === version)
-      cardError.value = '顺丰授权确认失败，请重新选择月结卡';
-  } finally {
-    if (generation === version) confirming.value = false;
-  }
+  await formApi.setFieldValue('billingCardId', id);
 }
 
 const getTitle = computed(() => {
@@ -157,7 +135,7 @@ const handleUpdateFrees = async (
 /** 创建或更新快递模板 */
 const [Modal, modalApi] = useVbenModal({
   async onConfirm() {
-    if (loadingCards.value || confirming.value) return;
+    if (loadingCards.value) return;
     const { valid } = await formApi.validate();
     if (!valid) {
       return;
@@ -181,8 +159,12 @@ const [Modal, modalApi] = useVbenModal({
       const data = cloneDeep(
         await formApi.getValues(),
       ) as MallDeliveryExpressTemplateApi.DeliveryExpressTemplate;
+      const card = cards.value.find((item) => item.id === data.billingCardId);
+      if (card?.shippingDetailsComplete === false) {
+        message.warning('请先补全月结卡的寄件资料和默认工作站');
+        return;
+      }
       if (props.merchantConsole) {
-        const card = cards.value.find((item) => item.id === data.billingCardId);
         if (!card?.merchantId) {
           message.warning('请选择本商家的寄件月结卡');
           return;
@@ -277,28 +259,35 @@ onMounted(async () => {
     <Form class="mx-3">
       <template #billingCardId="{ componentProps }">
         <div>
+          <Alert
+            class="mb-2"
+            type="info"
+            message="授权核验为可选项，可在月结卡列表手动核验。未核验也可配置和使用，实际出单仍由顺丰校验月结卡。"
+          />
           <Select
             :value="componentProps.value"
             class="w-full"
             show-search
             option-filter-prop="label"
-            :disabled="
-              (!merchantConsole && !merchantId) || confirming || loadingCards
-            "
-            :loading="loadingCards || confirming"
+            :disabled="(!merchantConsole && !merchantId) || loadingCards"
+            :loading="loadingCards"
             :placeholder="
               merchantConsole || merchantId
-                ? '选择并向顺丰确认授权'
+                ? '选择寄件月结卡'
                 : '请先选择所属商家'
             "
             :options="
               cards.map((card) => ({
                 value: card.id,
+                disabled: card.shippingDetailsComplete === false,
                 label: [
                   card.name,
                   card.maskedMonthlyCard,
                   card.senderCity,
                   card.status === 'VERIFIED' ? '已授权' : '待确认',
+                  card.shippingDetailsComplete === false
+                    ? '请补全寄件资料和默认工作站'
+                    : '',
                 ]
                   .filter(Boolean)
                   .join(' · '),
