@@ -8,6 +8,16 @@ export function setTradeConfigTab<T>(
   return { ...formData, type: activeKey };
 }
 
+export function resolveTradeConfigKefuType(config: {
+  kefuType?: number;
+  kefuWechatQrCodeUrl?: string;
+}): number {
+  if (config.kefuType !== undefined && config.kefuType !== null) {
+    return config.kefuType;
+  }
+  return config.kefuWechatQrCodeUrl ? 2 : 1;
+}
+
 /** Merge form values without allowing an omitted field to erase loaded config. */
 export function mergeTradeConfigFormValues<T extends Record<string, any>>(
   loadedValues: T | undefined,

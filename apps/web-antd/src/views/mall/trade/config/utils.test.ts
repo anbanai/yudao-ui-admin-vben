@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { mergeTradeConfigFormValues, setTradeConfigTab } from './utils';
+import {
+  mergeTradeConfigFormValues,
+  resolveTradeConfigKefuType,
+  setTradeConfigTab,
+} from './utils';
 
 describe('trade config tab state', () => {
   it('ignores tab changes before the config has loaded', () => {
@@ -37,5 +41,18 @@ describe('trade config tab state', () => {
         { kefuWechatQrCodeUrl: '' },
       ).kefuWechatQrCodeUrl,
     ).toBe('');
+  });
+
+  it('resolves legacy customer service configs from their image value', () => {
+    expect(resolveTradeConfigKefuType({})).toBe(1);
+    expect(resolveTradeConfigKefuType({ kefuWechatQrCodeUrl: '/qr.png' })).toBe(
+      2,
+    );
+    expect(
+      resolveTradeConfigKefuType({
+        kefuType: 1,
+        kefuWechatQrCodeUrl: '/qr.png',
+      }),
+    ).toBe(1);
   });
 });

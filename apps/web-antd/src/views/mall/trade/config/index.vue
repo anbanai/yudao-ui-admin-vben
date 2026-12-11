@@ -13,7 +13,11 @@ import { getTradeConfig, saveTradeConfig } from '#/api/mall/trade/config';
 import { $t } from '#/locales';
 
 import { schema } from './data';
-import { mergeTradeConfigFormValues, setTradeConfigTab } from './utils';
+import {
+  mergeTradeConfigFormValues,
+  resolveTradeConfigKefuType,
+  setTradeConfigTab,
+} from './utils';
 
 const activeKey = ref('afterSale');
 const formData = ref<MallTradeConfigApi.Config & { type?: string }>();
@@ -32,6 +36,7 @@ async function getConfigInfo() {
       return;
     }
     formData.value = nextFormData;
+    formData.value.kefuType = resolveTradeConfigKefuType(formData.value);
     // 转换金额单位
     formData.value.deliveryExpressFreePrice = Number.parseFloat(
       fenToYuan(formData.value.deliveryExpressFreePrice!),

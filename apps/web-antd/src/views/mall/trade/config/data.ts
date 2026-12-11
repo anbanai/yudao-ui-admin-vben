@@ -16,13 +16,18 @@ export const schema: VbenFormSchema[] = [
     defaultValue: 'afterSale',
   },
   {
-    fieldName: 'kefuWechatQrCodeUrl',
-    label: '客服图片',
-    component: 'ImageUpload',
+    fieldName: 'kefuType',
+    label: '客服模式',
+    component: 'RadioGroup',
     componentProps: {
-      maxNumber: 1,
-      placeholder: '请上传企微二维码或企微联系人图片',
+      options: [
+        { label: '通用聊天客服', value: 1 },
+        { label: '图片弹框客服', value: 2 },
+      ],
+      buttonStyle: 'solid',
+      optionType: 'button',
     },
+    rules: 'required',
     dependencies: {
       triggerFields: ['type'],
       resolve({ values }) {
@@ -31,6 +36,25 @@ export const schema: VbenFormSchema[] = [
         };
       },
     },
+    help: '通用聊天客服进入在线客服会话，图片弹框客服展示上传的二维码或联系人图片',
+  },
+  {
+    fieldName: 'kefuWechatQrCodeUrl',
+    label: '客服图片',
+    component: 'ImageUpload',
+    componentProps: {
+      maxNumber: 1,
+      placeholder: '请上传企微二维码或企微联系人图片',
+    },
+    dependencies: {
+      triggerFields: ['type', 'kefuType'],
+      resolve({ values }) {
+        return {
+          show: values.type === 'kefu' && values.kefuType === 2,
+        };
+      },
+    },
+    rules: 'required',
     help: '建议上传企微二维码或企微联系人图片，用户将在小程序中长按识别',
   },
   {
