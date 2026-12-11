@@ -154,7 +154,9 @@ export function processCouponLoadData(
   });
 }
 
-function supportsCouponStacking(values: CouponTemplateFormValues) {
+function supportsCouponStacking(
+  values: Pick<CouponTemplateFormValues, 'couponType' | 'discountType'>,
+) {
   return (
     values.couponType === 2 ||
     values.discountType !== PromotionDiscountTypeEnum.PERCENT.type
@@ -462,11 +464,13 @@ export function useFormSchema(
       dependencies: {
         triggerFields: ['couponType', 'discountType'],
         resolve({ values }) {
+          const couponType = values.couponType;
+          const discountType = values.discountType;
           const options =
-            values.couponType === 2
+            couponType === 2
               ? []
               : [{ label: '仅原价购买时可用', value: 'originalPriceOnly' }];
-          if (supportsCouponStacking(values)) {
+          if (supportsCouponStacking({ couponType, discountType })) {
             options.push({ label: '优惠券可叠加使用', value: 'canStack' });
           }
           return { componentProps: { options } };

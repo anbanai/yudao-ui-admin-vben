@@ -29,4 +29,43 @@ describe('getOrderRemarkItems', () => {
       getOrderRemarkItems({ remark: undefined, userRemark: ' \n ' }),
     ).toEqual([]);
   });
+
+  it('includes buyer remarks from each merchant fulfillment order', () => {
+    expect(
+      getOrderRemarkItems({
+        subOrders: [
+          {
+            id: 101,
+            merchantId: 1,
+            merchantName: '商家甲',
+            buyerRemark: '工作日送达',
+          },
+          {
+            id: 102,
+            merchantId: 2,
+            merchantName: '商家乙',
+            buyerRemark: '请联系收件人',
+          },
+        ],
+      }),
+    ).toEqual([
+      { key: 'sub-101', label: '买家留言（商家甲）', content: '工作日送达' },
+      { key: 'sub-102', label: '买家留言（商家乙）', content: '请联系收件人' },
+    ]);
+  });
+
+  it('keeps the whole-order note and omits blank merchant messages', () => {
+    expect(
+      getOrderRemarkItems({
+        userRemark: '原订单留言',
+        subOrders: [
+          { id: 101, merchantName: '甲', buyerRemark: '   ' },
+          { id: 102, merchantId: 8, buyerRemark: '周一收货' },
+        ],
+      }),
+    ).toEqual([
+      { key: 'user', label: '用户备注', content: '原订单留言' },
+      { key: 'sub-102', label: '买家留言（商家 #8）', content: '周一收货' },
+    ]);
+  });
 });

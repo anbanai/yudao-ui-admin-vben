@@ -22,6 +22,19 @@ const reprintActionSource = readFileSync(
 );
 
 describe('trade order page layout', () => {
+  it('keeps group progress beside the order status in the fixed-height row', () => {
+    const statusSlot = source
+      .split('<template #order_status="{ row }">')[1]
+      ?.split('</template>')[0];
+    expect(statusSlot).toContain(
+      'inline-flex items-center gap-1 whitespace-nowrap',
+    );
+    expect(statusSlot).toContain(
+      'row.type === 3 && combinationStatusLabel(row.combinationStatus)',
+    );
+    expect(statusSlot).toContain('<DictTag');
+  });
+
   it('uses the page content height for the order table', () => {
     expect(source).toMatch(
       /<Page\s+auto-content-height\s+content-class="flex flex-col overflow-hidden"\s*>/,

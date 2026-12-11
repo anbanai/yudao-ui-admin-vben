@@ -24,6 +24,7 @@ import FreeItemForm from './free-item-form.vue';
 
 const emit = defineEmits(['success']);
 const formData = ref<MallDeliveryExpressTemplateApi.DeliveryExpressTemplate>();
+const chargeMode = ref(1);
 const chargeItemFormRef = ref<InstanceType<typeof ChargeItemForm>>();
 const freeItemFormRef = ref<InstanceType<typeof FreeItemForm>>();
 const areaTree = ref<SystemAreaApi.Area[]>([]);
@@ -48,7 +49,7 @@ const [Form, formApi] = useVbenForm({
   handleValuesChange: (values, changedFields) => {
     // 目的：触发子表单的 columns 变化
     if (changedFields.includes('chargeMode')) {
-      formData.value!.chargeMode = values.chargeMode;
+      chargeMode.value = values.chargeMode;
     }
   },
 });
@@ -132,6 +133,7 @@ const [Modal, modalApi] = useVbenModal({
   async onOpenChange(isOpen: boolean) {
     if (!isOpen) {
       formData.value = undefined;
+      chargeMode.value = 1;
       return;
     }
     // 加载数据
@@ -143,6 +145,7 @@ const [Modal, modalApi] = useVbenModal({
     modalApi.lock();
     try {
       formData.value = await getDeliveryExpressTemplate(data.id);
+      chargeMode.value = formData.value.chargeMode;
       // 转换金额单位
       formData.value.charges?.forEach(
         (
@@ -178,7 +181,7 @@ onMounted(async () => {
         <ChargeItemForm
           ref="chargeItemFormRef"
           :items="formData?.charges"
-          :charge-mode="formData?.chargeMode"
+          :charge-mode="chargeMode"
           :area-tree="areaTree"
           @update:items="handleUpdateCharges"
         />
@@ -187,7 +190,7 @@ onMounted(async () => {
         <FreeItemForm
           ref="freeItemFormRef"
           :items="formData?.frees"
-          :charge-mode="formData?.chargeMode"
+          :charge-mode="chargeMode"
           :area-tree="areaTree"
           @update:items="handleUpdateFrees"
         />

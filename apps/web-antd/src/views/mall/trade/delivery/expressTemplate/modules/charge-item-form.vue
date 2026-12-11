@@ -164,7 +164,7 @@ defineExpose({
     <template #startCount="{ row }">
       <InputNumber
         v-model:value="row.startCount"
-        :min="1"
+        :min="chargeMode === 1 ? 1 : 0"
         @change="handleRowChange(row)"
       />
     </template>
@@ -179,7 +179,7 @@ defineExpose({
     <template #extraCount="{ row }">
       <InputNumber
         v-model:value="row.extraCount"
-        :min="1"
+        :min="chargeMode === 1 ? 1 : 0"
         @change="handleRowChange(row)"
       />
     </template>

@@ -197,16 +197,23 @@ onActivated(() => {
         />
       </template>
       <template #order_status="{ row }">
-        <span v-if="orderAfterSaleLabel(row.status, row.items)">{{
-          orderAfterSaleLabel(row.status, row.items)
-        }}</span>
-        <DictTag
-          v-else
-          :type="DICT_TYPE.TRADE_ORDER_STATUS"
-          :value="row.status"
-        />
-        <div v-if="row.type === 3">
-          {{ combinationStatusLabel(row.combinationStatus) }}
+        <div class="inline-flex items-center gap-1 whitespace-nowrap">
+          <span v-if="orderAfterSaleLabel(row.status, row.items)">{{
+            orderAfterSaleLabel(row.status, row.items)
+          }}</span>
+          <DictTag
+            v-else
+            :type="DICT_TYPE.TRADE_ORDER_STATUS"
+            :value="row.status"
+          />
+          <Tag
+            v-if="
+              row.type === 3 && combinationStatusLabel(row.combinationStatus)
+            "
+            color="blue"
+          >
+            {{ combinationStatusLabel(row.combinationStatus) }}
+          </Tag>
         </div>
       </template>
       <template #expand_content="{ row }">

@@ -308,7 +308,7 @@ export function useGridColumns(): VxeGridPropTypes.Columns {
       field: 'status',
       title: '订单状态',
       slots: { default: 'order_status' },
-      minWidth: 80,
+      minWidth: 190,
     },
     {
       title: '操作',
