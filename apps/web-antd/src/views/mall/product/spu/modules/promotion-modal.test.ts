@@ -251,40 +251,12 @@ describe('product promotion modal', () => {
     );
   });
 
-  it('按最新商品编号读取积分活动并把兑换条件传入海报', async () => {
-    mocks.getPointActivityPage.mockResolvedValue({
-      list: [
-        {
-          products: [
-            {
-              activityStatus: 0,
-              count: 2,
-              point: 700,
-              price: 0,
-              skuId: 22,
-              spuId: 88,
-              stock: 12,
-            },
-          ],
-          spuId: 88,
-          status: 0,
-          stock: 12,
-        },
-      ],
-    });
+  it('普通商品推广不依赖积分活动查询', async () => {
     await openActiveProduct();
-
-    expect(mocks.getPointActivityPage).toHaveBeenCalledWith({
-      pageNo: 1,
-      pageSize: 1,
-      spuId: 88,
-      status: 0,
-    });
-    expect(mocks.renderPromotionAsset.mock.calls[0]?.[0].context).toMatchObject({
-      pointCountText: '每次最多兑换 2 件',
-      pointStockText: '活动剩余 12 件',
-      pointText: '兑换 700 积分',
-    });
+    expect(mocks.getPointActivityPage).not.toHaveBeenCalled();
+    expect(
+      mocks.renderPromotionAsset.mock.calls[0]?.[0].context,
+    ).not.toHaveProperty('pointText');
   });
 
   it('商品校验完成后先解锁弹窗再生成预览', async () => {
@@ -486,11 +458,7 @@ describe('product promotion modal', () => {
       revokeObjectUrl.mock.calls
         .map(([url]) => url)
         .toSorted((left, right) => left.localeCompare(right)),
-    ).toEqual([
-      'blob:preview-1',
-      'blob:preview-2',
-      'blob:preview-3',
-    ]);
+    ).toEqual(['blob:preview-1', 'blob:preview-2', 'blob:preview-3']);
   });
 
   it('按素材类型下载对应的安全文件名', async () => {

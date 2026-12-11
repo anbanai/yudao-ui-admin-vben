@@ -17,7 +17,7 @@ export interface PromotionRenderInput {
 export const PROMOTION_ASSET_SIZES = {
   card: { height: 800, width: 1000 },
   h5: { height: 800, width: 800 },
-  poster: { height: 1000, width: 600 },
+  poster: { height: 1016, width: 772 },
 } as const;
 
 const SHOP_LOGO_URL = '/branding/logo-mark.png';
@@ -118,44 +118,51 @@ async function drawPoster(
   dependencies: PromotionRenderDependencies,
 ) {
   const { context: promotion } = input;
-  paintBackground(context, 600, 1000);
-  await drawCoverImage(context, promotion.picUrl, dependencies, 0, 0, 600, 600);
-  drawTitle(context, promotion.productName, 32, 660, 536, 32);
-  drawPrice(context, promotion, 32, 748);
-  drawPointOffer(context, promotion, 32, 795);
-  await drawIdentity(context, promotion, dependencies, 32, 870);
+  const { width, height } = PROMOTION_ASSET_SIZES.poster;
+  paintBackground(context, width, height);
+  await drawCoverImage(
+    context,
+    promotion.picUrl,
+    dependencies,
+    0,
+    0,
+    width,
+    width,
+  );
+  context.textBaseline = 'top';
+  context.font = '33px sans-serif';
+  context.fillStyle = '#222';
+  const [title] = wrapCanvasText(
+    promotion.productName,
+    535,
+    1,
+    context.measureText.bind(context),
+  );
+  context.fillText(title ?? '', 38, 816);
+
+  const price = promotion.posterPriceText ?? promotion.priceText;
+  const amount = price.replace(/起$/, '');
+  const priceY = 925;
+  context.font = 'bold 56px serif';
+  context.fillStyle = '#cc0000';
+  context.fillText(amount, 38, priceY, 470);
+  if (price.endsWith('起')) {
+    const suffixX = 38 + Math.min(context.measureText(amount).width, 470);
+    context.font = 'bold 32px serif';
+    context.fillText('起', suffixX, priceY + 23);
+  }
   await drawQrImage(
     context,
     input.miniProgramQrCode!,
     dependencies,
-    430,
-    760,
-    140,
+    581,
+    800,
+    146,
   );
-  drawScanPrompt(context, SCAN_PROMPT, 410, 925, 160);
-}
-
-function drawPointOffer(
-  context: CanvasRenderingContext2D,
-  promotion: PromotionContext,
-  x: number,
-  y: number,
-) {
-  if (!promotion.pointText) return;
-  context.fillStyle = '#b45309';
-  context.font = '600 20px sans-serif';
-  context.textBaseline = 'top';
-  context.fillText(promotion.pointText, x, y);
-  if (promotion.pointCountText) {
-    context.fillStyle = '#4b5563';
-    context.font = '18px sans-serif';
-    context.fillText(promotion.pointCountText, x, y + 28);
-  }
-  if (promotion.pointStockText) {
-    context.fillStyle = '#6b7280';
-    context.font = '16px sans-serif';
-    context.fillText(promotion.pointStockText, x, y + 54);
-  }
+  context.font = '25px serif';
+  context.textAlign = 'center';
+  context.fillStyle = '#333';
+  context.fillText('扫码立即购买', 654, 963);
 }
 
 async function drawCard(

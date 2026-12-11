@@ -22,9 +22,7 @@ const promotionContext: PromotionContext = {
   miniProgramScene: 'spm=27.2.88.3.2',
   picUrl: 'https://static.example.com/product.png',
   priceText: '¥99.00',
-  pointCountText: '每次最多兑换 2 件',
-  pointStockText: '活动剩余 12 件',
-  pointText: '兑换 700 积分',
+  posterPriceText: '¥88-146起',
   productId: 88,
   productName: '明前绿茶礼盒',
 };
@@ -34,7 +32,7 @@ describe('推广图片渲染', () => {
     expect(PROMOTION_ASSET_SIZES).toEqual({
       card: { height: 800, width: 1000 },
       h5: { height: 800, width: 800 },
-      poster: { height: 1000, width: 600 },
+      poster: { height: 1016, width: 772 },
     });
   });
 
@@ -51,7 +49,7 @@ describe('推广图片渲染', () => {
   });
 
   it.each([
-    ['poster', 600, 1000],
+    ['poster', 772, 1016],
     ['card', 1000, 800],
     ['h5', 800, 800],
   ] as const)('renders %s at %sx%s', async (type, width, height) => {
@@ -96,7 +94,7 @@ describe('推广图片渲染', () => {
       {
         context: promotionContext,
         miniProgramQrCode: 'data:image/png;base64,qr',
-        type: 'poster',
+        type: 'card',
       },
       deps,
     );
@@ -113,22 +111,23 @@ describe('推广图片渲染', () => {
       },
       deps,
     );
-    expect(lastCanvas()?.context.filledTexts).toContain('扫码进入商品详情');
+    expect(lastCanvas()?.context.filledTexts).toContain(
+      type === 'poster' ? '扫码立即购买' : '扫码进入商品详情',
+    );
   });
 
-  it('积分商品海报展示兑换积分、数量上限和剩余库存', async () => {
+  it('普通商品海报的价格、起价后缀和扫码提示按模板定位', async () => {
     const { deps, lastCanvas } = createFakeRenderDependencies();
     await renderPromotionAsset(
-      {
-        context: promotionContext,
-        miniProgramQrCode: 'data:image/png;base64,qr',
-        type: 'poster',
-      },
+      { context: promotionContext, miniProgramQrCode: 'qr', type: 'poster' },
       deps,
     );
-    expect(lastCanvas()?.context.filledTexts).toEqual(
-      expect.arrayContaining(['兑换 700 积分', '每次最多兑换 2 件', '活动剩余 12 件']),
-    );
+    expect(lastCanvas()?.context.textPositions).toEqual([
+      ['明前绿茶礼盒', 38, 816],
+      ['¥88-146', 38, 925],
+      ['起', 108, 948],
+      ['扫码立即购买', 654, 963],
+    ]);
   });
 
   it('rejects when canvas export returns a null Blob', async () => {
@@ -208,9 +207,11 @@ class FakeCanvasContext {
   textAlign: CanvasTextAlign = 'left';
   textBaseline: CanvasTextBaseline = 'alphabetic';
 
+  readonly textPositions: [string, number, number][] = [];
   drawImage() {}
   fillRect() {}
-  fillText(text: string) {
+  fillText(text: string, x: number, y: number) {
+    this.textPositions.push([text, x, y]);
     this.filledTexts.push(text);
   }
   measureText(text: string) {

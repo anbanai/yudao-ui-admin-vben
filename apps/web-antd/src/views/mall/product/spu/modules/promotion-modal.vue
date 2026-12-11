@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { PromotionAssetType, PromotionContext } from '../promotion-share';
+
 import type { MallSpuApi } from '#/api/mall/product/spu';
 import type { MemberUserApi } from '#/api/member/user';
 
@@ -12,7 +14,6 @@ import { IconifyIcon } from '@vben/icons';
 import { Button, message, Segmented, Spin, Tabs } from 'ant-design-vue';
 
 import { getSpu } from '#/api/mall/product/spu';
-import { getPointActivityPage } from '#/api/mall/promotion/point';
 import { getWxaQrcode } from '#/api/member/social';
 
 import { renderPromotionAsset } from '../promotion-renderer';
@@ -22,12 +23,6 @@ import {
   buildPromotionFilename,
   createMemberIdentity,
   createShopIdentity,
-  findPointOffer,
-} from '../promotion-share';
-import type {
-  PromotionAssetType,
-  PromotionContext,
-  PromotionPointOffer,
 } from '../promotion-share';
 import PromotionMemberSelect from './promotion-member-select.vue';
 
@@ -48,7 +43,6 @@ const H5_CONFIG_MESSAGE = '请配置 VITE_MALL_H5_DOMAIN';
 const { hasAccessByCodes } = useAccess();
 const canSelectMember = hasAccessByCodes(['member:user:query']);
 const product = ref<MallSpuApi.Spu>();
-const pointOffer = ref<PromotionPointOffer>();
 const loadError = ref('');
 const activeTab = ref<ActiveTab>('poster');
 const identityMode = ref<IdentityMode>('shop');
@@ -85,7 +79,6 @@ const promotionContext = computed<PromotionContext | undefined>(() => {
     return buildPromotionContext({
       h5Domain: import.meta.env.VITE_MALL_H5_DOMAIN,
       identity,
-      pointOffer: pointOffer.value,
       product: product.value,
     });
   } catch {
@@ -106,7 +99,7 @@ const currentPreview = computed(() =>
   activeTab.value === 'link' ? undefined : previewStates[activeTab.value],
 );
 const previewAspectClass = computed(() => ({
-  'aspect-[3/5]': activeTab.value === 'poster',
+  'aspect-[772/1016]': activeTab.value === 'poster',
   'aspect-[5/4]': activeTab.value === 'card',
   'aspect-square': activeTab.value === 'h5',
 }));
@@ -138,7 +131,6 @@ function resetSession() {
   lifecycleRequestId += 1;
   invalidatePreviews();
   product.value = undefined;
-  pointOffer.value = undefined;
   loadError.value = '';
   activeTab.value = 'poster';
   identityMode.value = 'shop';
@@ -194,7 +186,6 @@ async function ensureAsset(type: PromotionAssetType) {
       h5Domain: import.meta.env.VITE_MALL_H5_DOMAIN,
       h5Url: context.h5Url,
       identity: context.identity,
-      pointOffer: pointOffer.value,
     },
   );
   const state = previewStates[type];
@@ -333,20 +324,9 @@ async function loadProduct(requestId: number) {
   lockModal(requestId);
   let shouldGeneratePreview = false;
   try {
-    const [latestProduct, pointActivityPage] = await Promise.all([
-      getSpu(row.id),
-      getPointActivityPage({
-        pageNo: 1,
-        pageSize: 1,
-        spuId: row.id,
-        status: 0,
-      }).catch(() => undefined),
-    ]);
+    const latestProduct = await getSpu(row.id);
     if (requestId !== lifecycleRequestId) return;
     product.value = latestProduct;
-    pointOffer.value = pointActivityPage
-      ? findPointOffer(row.id, pointActivityPage.list)
-      : undefined;
     loadError.value = '';
     if (latestProduct.status !== ProductSpuStatusEnum.ENABLE.status) {
       loadError.value = '仅支持推广已上架商品';
