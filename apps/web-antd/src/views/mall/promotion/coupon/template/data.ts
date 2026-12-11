@@ -37,9 +37,9 @@ export type CouponTemplateFormValues = Omit<
 > & {
   discountLimitPrice?: number | string;
   discountPrice?: number | string;
-  stackingOptions?: Array<'originalPriceOnly' | 'canStack'>;
   productCategoryIds?: number | number[];
   productSpuIds?: number[];
+  stackingOptions?: Array<'canStack' | 'originalPriceOnly'>;
   usePrice?: number | string;
   validTimes?: Date[];
 };
