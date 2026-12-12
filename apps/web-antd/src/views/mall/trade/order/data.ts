@@ -180,7 +180,16 @@ export function useGridFormSchema(): VbenFormSchema[] {
       fieldName: 'receiverMobile',
       label: '收件人手机号',
       component: 'Input',
-      componentProps: { placeholder: '请输入收件人手机号', allowClear: true },
+      componentProps: { placeholder: '请输入手机号或后四位', allowClear: true },
+    },
+    {
+      fieldName: 'logisticsNo',
+      label: '物流单号',
+      component: 'Input',
+      componentProps: {
+        placeholder: '请输入物流单号或部分单号',
+        allowClear: true,
+      },
     },
     {
       fieldName: 'userId',

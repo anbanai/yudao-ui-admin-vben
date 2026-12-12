@@ -64,6 +64,7 @@ describe('trade order search form', () => {
       subNo: '履约单号',
       merchantName: '履约商家',
       receiverMobile: '收件人手机号',
+      logisticsNo: '物流单号',
       userMobile: '会员手机号',
     });
   });
