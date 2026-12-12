@@ -45,6 +45,7 @@ watch(
 <template>
   <Artwork
     v-if="template"
+    newcomer
     :image="property.style?.bgType === 'img' ? property.style.bgImg : undefined"
   />
   <p v-else>

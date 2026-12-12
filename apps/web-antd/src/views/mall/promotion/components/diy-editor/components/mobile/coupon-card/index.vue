@@ -70,6 +70,7 @@ watch(
     <Artwork
       v-for="coupon in newcomerCoupons"
       :key="coupon.id"
+      newcomer
       :button="property.button"
       :image="property.couponImages?.[coupon.id]?.trim()"
     />

@@ -4,6 +4,7 @@ import { ref, watch } from 'vue';
 const props = defineProps<{
   button?: { bgColor: string; color: string };
   image?: string;
+  newcomer?: boolean;
   vertical?: boolean;
 }>();
 const loaded = ref(false);
@@ -30,7 +31,7 @@ watch(
     <span
       v-if="loaded"
       class="coupon-button"
-      :class="{ vertical }"
+      :class="{ newcomer, vertical }"
       :style="{
         color: button?.color || '#fff',
         backgroundColor: button ? button.bgColor || 'transparent' : '#b64b35',
@@ -52,6 +53,15 @@ watch(
   white-space: nowrap;
   border-radius: 2.5px;
   transform: translateY(-50%);
+}
+
+.newcomer {
+  right: 5%;
+  box-sizing: border-box;
+  width: 66px;
+  max-width: 20%;
+  padding: 0;
+  text-align: center;
 }
 
 .vertical {

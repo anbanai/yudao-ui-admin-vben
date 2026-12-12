@@ -33,47 +33,56 @@ vi.mock('#/api/mall/promotion/coupon/couponTemplate', () => {
 });
 
 describe('首页优惠券装修预览', () => {
-  const previews: Array<[Component, Record<string, unknown>, string]> = [
+  function mountPreview(component: Component, props?: Record<string, unknown>) {
+    const host = document.createElement('div');
+    const app = createApp(component, props);
+    app.mount(host);
+    return { app, host };
+  }
+
+  const previews: Array<[Component, Record<string, unknown>, string, boolean]> =
     [
-      NewcomerCoupon,
-      {
-        templateId: 1,
-        title: '旧标题',
-        buttonText: '旧按钮',
-        style: { bgType: 'img', bgImg: 'art.jpg' },
-      },
-      'art.jpg',
-    ],
-    [
-      CouponCard,
-      {
-        couponIds: [2],
-        columns: 2,
-        space: 0,
-        bgImg: 'legacy-art.jpg',
-        couponImages: { 2: 'ordinary-art.jpg' },
-        button: { color: '#444', bgColor: '' },
-      },
-      'ordinary-art.jpg',
-    ],
-    [
-      CouponCard,
-      {
-        couponIds: [1],
-        columns: 1,
-        space: 0,
-        couponImages: { 1: 'newcomer-art.jpg' },
-      },
-      'newcomer-art.jpg',
-    ],
-  ];
+      [
+        NewcomerCoupon,
+        {
+          templateId: 1,
+          title: '旧标题',
+          buttonText: '旧按钮',
+          style: { bgType: 'img', bgImg: 'art.jpg' },
+        },
+        'art.jpg',
+        true,
+      ],
+      [
+        CouponCard,
+        {
+          couponIds: [2],
+          columns: 2,
+          space: 0,
+          bgImg: 'legacy-art.jpg',
+          couponImages: { 2: 'ordinary-art.jpg' },
+          button: { color: '#444', bgColor: '' },
+        },
+        'ordinary-art.jpg',
+        false,
+      ],
+      [
+        CouponCard,
+        {
+          couponIds: [1],
+          columns: 1,
+          space: 0,
+          couponImages: { 1: 'newcomer-art.jpg' },
+        },
+        'newcomer-art.jpg',
+        true,
+      ],
+    ];
   it.each(previews)(
     '只显示券面图和领取按钮',
-    async (component, property, expectedImage) => {
-      const host = document.createElement('div');
-      const app = createApp(component, { property });
+    async (component, property, expectedImage, newcomer) => {
+      const { app, host } = mountPreview(component, { property });
       try {
-        app.mount(host);
         await vi.waitFor(() =>
           expect(host.querySelector('img')?.getAttribute('src')).toBe(
             expectedImage,
@@ -83,6 +92,9 @@ describe('首页优惠券装修预览', () => {
         host.querySelector('img')!.dispatchEvent(new Event('load'));
         await nextTick();
         expect(host.textContent?.trim()).toBe('立即领取');
+        expect(host.querySelector('span')?.classList.contains('newcomer')).toBe(
+          newcomer,
+        );
         expect(host.querySelector('span')?.classList.contains('vertical')).toBe(
           property.columns === 2,
         );
@@ -93,10 +105,8 @@ describe('首页优惠券装修预览', () => {
   );
 
   it('does not show a claim button without complete coupon artwork', () => {
-    const host = document.createElement('div');
-    const app = createApp(Artwork, { image: '' });
+    const { app, host } = mountPreview(Artwork, { image: '' });
     try {
-      app.mount(host);
       expect(host.querySelector('img')).toBeNull();
       expect(host.querySelector('span')).toBeNull();
     } finally {
@@ -105,8 +115,7 @@ describe('首页优惠券装修预览', () => {
   });
 
   it('does not use a shared background for a missing per-template image', async () => {
-    const host = document.createElement('div');
-    const app = createApp(CouponCard, {
+    const { app, host } = mountPreview(CouponCard, {
       property: {
         couponIds: [2],
         columns: 1,
@@ -117,7 +126,6 @@ describe('首页优惠券装修预览', () => {
       },
     });
     try {
-      app.mount(host);
       await vi.waitFor(() =>
         expect(host.querySelector('.flex-row')).toBeTruthy(),
       );
@@ -129,14 +137,12 @@ describe('首页优惠券装修预览', () => {
   });
   it('hides failed artwork until a replacement image loads', async () => {
     const image = ref('broken.jpg');
-    const host = document.createElement('div');
-    const app = createApp({
+    const { app, host } = mountPreview({
       components: { Artwork },
       setup: () => ({ image }),
       template: '<Artwork :image="image" />',
     });
     try {
-      app.mount(host);
       host.querySelector('img')!.dispatchEvent(new Event('error'));
       await nextTick();
       expect(host.querySelector('img, span')).toBeNull();
