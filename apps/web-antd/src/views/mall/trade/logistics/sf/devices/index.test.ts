@@ -190,13 +190,15 @@ it('downloads regenerated workstation configuration after enrollment', async () 
         _instance: {
           setupState: {
             enroll: () => Promise<void>;
+            selectedMerchantId: number;
           };
         };
       }
     )._instance.setupState;
+    setupState.selectedMerchantId = 41;
     await setupState.enroll();
 
-    expect(enrollPrintDevice).toHaveBeenCalledWith();
+    expect(enrollPrintDevice).toHaveBeenCalledWith(41);
     expect(downloadFileFromBlobPart).toHaveBeenCalledWith({
       fileName: 'printbridge-config.json',
       source: expect.any(Blob),
@@ -208,7 +210,7 @@ it('downloads regenerated workstation configuration after enrollment', async () 
   }
 });
 
-it('registers a tenant-wide workstation without a merchant selection', async () => {
+it('uses the selected merchant as the workstation name prefix', async () => {
   const host = document.createElement('div');
   const app = createApp(Devices);
   vi.mocked(enrollPrintDevice).mockResolvedValue({
@@ -226,13 +228,15 @@ it('registers a tenant-wide workstation without a merchant selection', async () 
         _instance: {
           setupState: {
             enroll: () => Promise<void>;
+            selectedMerchantId: number;
           };
         };
       }
     )._instance.setupState;
+    setupState.selectedMerchantId = 41;
     await setupState.enroll();
 
-    expect(enrollPrintDevice).toHaveBeenCalledWith();
+    expect(enrollPrintDevice).toHaveBeenCalledWith(41);
     expect(downloadFileFromBlobPart).toHaveBeenCalledWith({
       fileName: 'printbridge-config.json',
       source: expect.any(Blob),

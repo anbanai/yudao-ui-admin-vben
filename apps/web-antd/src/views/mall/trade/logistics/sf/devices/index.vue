@@ -34,6 +34,7 @@ const loading = ref(false);
 const devices = ref<MallSfLogisticsApi.Device[]>([]);
 const now = useNow();
 const merchants = ref<{ id: number; name: string; storeName?: string }[]>([]);
+const selectedMerchantId = ref<number>();
 const enrolling = ref(false);
 const supportedPaperSpecs = ref<string[]>([]);
 const paperSpec = ref<SfPaperSpecValue>();
@@ -69,6 +70,7 @@ function getMerchantName(id?: null | number) {
 }
 async function loadMerchants() {
   merchants.value = await getSimpleMerchantList();
+  selectedMerchantId.value ??= merchants.value[0]?.id;
 }
 async function loadPaperSpecs() {
   const paperSpecs = await getMerchantSfSupportedPaperSpecs();
@@ -84,10 +86,10 @@ function downloadConfig(configFile: string) {
   });
 }
 async function enroll() {
-  if (enrolling.value) return;
+  if (enrolling.value || !selectedMerchantId.value) return;
   enrolling.value = true;
   try {
-    const result = await enrollPrintDevice();
+    const result = await enrollPrintDevice(selectedMerchantId.value);
     if (!result.configFile) throw new Error('服务端未生成配置文件');
     downloadConfig(result.configFile);
     message.success(
@@ -122,9 +124,26 @@ onMounted(() => {
 <template>
   <Page title="打印设备" auto-content-height>
     <Space class="mb-4" wrap>
-      <Button type="primary" :loading="enrolling" @click="enroll">
+      <Button
+        type="primary"
+        :loading="enrolling"
+        :disabled="!selectedMerchantId"
+        @click="enroll"
+      >
         平台下载配置并注册工作站
       </Button>
+      <Select
+        v-model:value="selectedMerchantId"
+        class="w-52"
+        placeholder="选择工作站名称前缀"
+        :loading="!merchants.length"
+        :options="
+          merchants.map((merchant) => ({
+            label: merchant.storeName || merchant.name,
+            value: merchant.id,
+          }))
+        "
+      />
       <Select
         v-model:value="paperSpec"
         class="w-52"
@@ -143,7 +162,7 @@ onMounted(() => {
       type="info"
       show-icon
       message="工作站由平台统一管理"
-      description="工作站由当前租户统一管理，可打印当前租户内所有商家的物流订单。下载配置后在对应电脑的 PrintBridge 中导入，打印任务使用该电脑当前的系统默认打印机。"
+      description="工作站由当前租户统一管理，可打印当前租户内所有商家的物流订单。选择商家后，工作站名称会使用商家简称和唯一编号。下载配置后在对应电脑的 PrintBridge 中导入，打印任务使用该电脑当前的系统默认打印机。"
     />
     <Table
       row-key="id"
