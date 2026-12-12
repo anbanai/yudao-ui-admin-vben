@@ -38,7 +38,7 @@ it('waits for a merchant, ignores a superseded response and shows the matching o
           finish = resolve;
         }),
     )
-    .mockResolvedValueOnce([row]);
+    .mockResolvedValue([row]);
   const owner = ref<string>();
   const change = vi.fn();
   const host = document.createElement('div');
@@ -127,4 +127,80 @@ it('explains a missing saved template and an empty list', async () => {
     expect(host.textContent).toContain('原模板信息无法获取'),
   );
   expect(host.textContent).toContain('该商家暂无可选运费模板');
+});
+
+it('refreshes on opening so a newly created template can be selected without changing merchant', async () => {
+  const original = {
+    id: 17,
+    name: '原模板',
+    chargeMode: 1,
+    senderCity: '乐山',
+    sort: 0,
+    charges: [],
+    frees: [],
+  };
+  const added = { ...original, id: 20, name: '新增模板' };
+  vi.mocked(getSimpleTemplateList)
+    .mockResolvedValueOnce([original])
+    .mockResolvedValue([original, added]);
+  const change = vi.fn();
+  const host = document.createElement('div');
+  app = createApp(() =>
+    h(MerchantTemplateSelect, {
+      merchantId: 6,
+      value: 17,
+      'onUpdate:value': change,
+    }),
+  );
+  document.body.append(host);
+  app.mount(host);
+  await vi.waitFor(() =>
+    expect(host.querySelector('input')!.disabled).toBe(false),
+  );
+  host
+    .querySelector('.ant-select-selector')!
+    .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain('新增模板'),
+  );
+  expect(
+    host.querySelector('.ant-select-selection-item')?.textContent,
+  ).toContain('原模板');
+  expect(change).not.toHaveBeenCalled();
+  const option = [
+    ...document.querySelectorAll<HTMLElement>('.ant-select-item-option'),
+  ].find((item) => item.textContent?.includes('新增模板'))!;
+  option.click();
+  expect(change).toHaveBeenCalledWith(20);
+  expect(getSimpleTemplateList).toHaveBeenCalledTimes(2);
+});
+
+it('finds the first newly created template when the merchant previously had none', async () => {
+  vi.mocked(getSimpleTemplateList)
+    .mockResolvedValueOnce([])
+    .mockResolvedValue([
+      {
+        id: 20,
+        name: '第一个模板',
+        chargeMode: 1,
+        senderCity: '乐山',
+        sort: 0,
+        charges: [],
+        frees: [],
+      },
+    ]);
+  const host = document.createElement('div');
+  app = createApp(() => h(MerchantTemplateSelect, { merchantId: 6 }));
+  document.body.append(host);
+  app.mount(host);
+  await vi.waitFor(() =>
+    expect(host.textContent).toContain('该商家暂无可选运费模板'),
+  );
+  host
+    .querySelector('.ant-select-selector')!
+    .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain('第一个模板'),
+  );
+  expect(host.querySelector('input')!.disabled).toBe(false);
 });

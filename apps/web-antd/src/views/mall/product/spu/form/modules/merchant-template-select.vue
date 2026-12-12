@@ -20,6 +20,7 @@ const emit = defineEmits<{
 }>();
 const options = ref<{ label: string; value: number }[]>([]);
 const loading = ref(false);
+const refreshing = ref(false);
 const error = ref(false);
 let version = 0;
 
@@ -36,10 +37,11 @@ function templateLabel(
   ].join(' · ');
 }
 
-async function load() {
+async function load(resetOptions = true) {
   const request = ++version;
-  options.value = [];
+  if (resetOptions) options.value = [];
   error.value = false;
+  refreshing.value = !resetOptions;
   loading.value = !!props.merchantId;
   if (!props.merchantId) return;
   try {
@@ -52,10 +54,21 @@ async function load() {
   } catch {
     if (request === version) error.value = true;
   } finally {
-    if (request === version) loading.value = false;
+    if (request === version) {
+      loading.value = false;
+      refreshing.value = false;
+    }
   }
 }
-watch(() => props.merchantId, load, { immediate: true });
+watch(
+  () => props.merchantId,
+  () => load(),
+  { immediate: true },
+);
+
+function handleDropdownVisibleChange(open: boolean) {
+  if (open) void load(false);
+}
 
 const selected = computed(() =>
   options.value.find((option) => String(option.value) === String(props.value)),
@@ -88,13 +101,14 @@ function change(value: unknown) {
       :value="selected?.value ?? value"
       :options="displayOptions"
       :loading="loading"
-      :disabled="disabled || !merchantId || loading || error"
+      :disabled="disabled || !merchantId || (loading && !refreshing) || error"
       show-search
       option-filter-prop="label"
       :placeholder="merchantId ? '请选择本商家的运费模板' : '请先选择所属商家'"
       @update:value="change"
+      @dropdown-visible-change="handleDropdownVisibleChange"
     />
-    <Button v-if="error" type="link" size="small" @click="load">
+    <Button v-if="error" type="link" size="small" @click="load()">
       重新加载运费模板
     </Button>
     <div

@@ -24,6 +24,7 @@ export namespace MallDeliveryExpressTemplateApi {
 
   /** 运费模板计费 */
   export interface DeliveryExpressTemplateCharge {
+    id?: number; // 已有规则编号
     areaIds: number[]; // 区域编号列表
     startCount: number; // 首件数量
     startPrice: number; // 首件价格，单位：分
@@ -33,6 +34,7 @@ export namespace MallDeliveryExpressTemplateApi {
 
   /** 运费模板包邮 */
   export interface DeliveryExpressTemplateFree {
+    id?: number; // 已有规则编号
     areaIds: number[]; // 区域编号列表
     freeCount: number; // 包邮件数
     freePrice: number; // 包邮金额，单位：分

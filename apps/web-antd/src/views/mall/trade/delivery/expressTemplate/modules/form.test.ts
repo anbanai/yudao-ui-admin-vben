@@ -1,9 +1,15 @@
+import type { MallDeliveryExpressTemplateApi } from '#/api/mall/trade/delivery/expressTemplate';
 import type { ShippingCard } from '#/api/mall/trade/logistics/shipping-card';
 
 import { createApp, defineComponent, h, nextTick, ref } from 'vue';
 
 import { afterEach, expect, it, vi } from 'vitest';
 
+import {
+  createDeliveryExpressTemplate,
+  getDeliveryExpressTemplate,
+  updateDeliveryExpressTemplate,
+} from '#/api/mall/trade/delivery/expressTemplate';
 import {
   confirmMerchantShippingCard,
   confirmShippingCard,
@@ -12,7 +18,9 @@ import {
 } from '#/api/mall/trade/logistics/shipping-card';
 import {
   createMerchantTemplate,
+  getMerchantTemplate,
   getMerchantTemplateAreas,
+  updateMerchantTemplate,
 } from '#/api/merchant/express-template';
 
 import TemplateForm from './form.vue';
@@ -21,6 +29,8 @@ let modal: {
   onConfirm: () => Promise<void>;
   onOpenChange: (open: boolean) => Promise<void>;
 };
+let modalData: undefined | { copy?: boolean; id: number };
+const updateSchema = vi.fn();
 
 vi.mock('@vben/common-ui', () => ({
   useVbenModal: (config: typeof modal) => {
@@ -35,15 +45,15 @@ vi.mock('@vben/common-ui', () => ({
         lock: vi.fn(),
         unlock: vi.fn(),
         close: vi.fn(),
-        getData: () => undefined,
+        getData: () => modalData,
       },
     ];
   },
 }));
 vi.mock('@vben/utils', () => ({
-  cloneDeep: (value: object) => structuredClone(value),
-  fenToYuan: vi.fn(),
-  yuanToFen: vi.fn(),
+  cloneDeep: (value: object) => JSON.parse(JSON.stringify(value)),
+  fenToYuan: (value: number) => String(value / 100),
+  yuanToFen: (value: number) => Math.round(value * 100),
 }));
 vi.mock('#/api/mall/trade/delivery/expressTemplate', () => ({
   createDeliveryExpressTemplate: vi.fn(),
@@ -81,7 +91,12 @@ vi.mock('#/adapter/form', () => ({
   useVbenForm: (config: {
     handleValuesChange: (values: object, fields: string[]) => void;
   }) => {
-    const billingCardId = ref<number>();
+    const values = ref<
+      Partial<MallDeliveryExpressTemplateApi.DeliveryExpressTemplate>
+    >({
+      name: '同城',
+      merchantId: 99,
+    });
     return [
       defineComponent(
         (_, { slots }) =>
@@ -89,30 +104,34 @@ vi.mock('#/adapter/form', () => ({
             h('div', [
               h('button', {
                 id: 'owner1',
-                onClick: () =>
-                  config.handleValuesChange({ merchantId: 1 }, ['merchantId']),
+                onClick: () => {
+                  values.value.merchantId = 1;
+                  config.handleValuesChange(values.value, ['merchantId']);
+                },
               }),
               h('button', {
                 id: 'owner2',
-                onClick: () =>
-                  config.handleValuesChange({ merchantId: 2 }, ['merchantId']),
+                onClick: () => {
+                  values.value.merchantId = 2;
+                  config.handleValuesChange(values.value, ['merchantId']);
+                },
               }),
               slots.charges?.(),
               slots.frees?.(),
               slots.billingCardId?.({
-                componentProps: { value: billingCardId.value },
+                componentProps: { value: values.value.billingCardId },
               }),
             ]),
       ),
       {
         validate: async () => ({ valid: true }),
-        getValues: async () => ({
-          name: '同城',
-          merchantId: 99,
-          billingCardId: billingCardId.value,
-        }),
-        setFieldValue: (_field: string, value?: number) => {
-          billingCardId.value = value;
+        getValues: async () => values.value,
+        setValues: async (data: typeof values.value) => {
+          Object.assign(values.value, data);
+        },
+        updateSchema,
+        setFieldValue: (field: string, value?: number) => {
+          Object.assign(values.value, { [field]: value });
         },
       },
     ];
@@ -146,6 +165,7 @@ vi.mock('ant-design-vue', () => ({
 let app: ReturnType<typeof createApp>;
 afterEach(() => {
   app.unmount();
+  modalData = undefined;
   vi.resetAllMocks();
 });
 it('allows selecting a pending card without calling optional authorization checks', async () => {
@@ -243,5 +263,134 @@ it('loads the current merchant’s areas and cards and saves the pending card ow
     name: '同城',
     merchantId: 42,
     billingCardId: 77,
+  });
+});
+
+it('copies shared template rules into a new merchant template with fresh identifiers and unchanged prices', async () => {
+  const original = {
+    id: 12,
+    name: '全国配送',
+    chargeMode: 1,
+    sort: 0,
+    charges: [
+      {
+        id: 101,
+        areaIds: [110_000],
+        startCount: 1,
+        startPrice: 800,
+        extraCount: 1,
+        extraPrice: 200,
+      },
+    ],
+    frees: [{ id: 102, areaIds: [110_000], freeCount: 2, freePrice: 10_000 }],
+  };
+  vi.mocked(getDeliveryExpressTemplate).mockResolvedValue(original);
+  vi.mocked(getShippingCards).mockResolvedValue([
+    {
+      id: 4,
+      merchantId: 1,
+      name: '乐山卡',
+      shippingDetailsComplete: true,
+    } as ShippingCard,
+  ]);
+  modalData = { id: 12, copy: true };
+  const root = document.createElement('div');
+  app = createApp(TemplateForm);
+  app.mount(root);
+  await modal.onOpenChange(true);
+  root.querySelector<HTMLButtonElement>('#owner1')!.click();
+  await vi.waitFor(() =>
+    expect(root.querySelector('#card')?.textContent).toContain('乐山卡'),
+  );
+  root.querySelector<HTMLButtonElement>('#card')!.click();
+  await nextTick();
+  await modal.onConfirm();
+
+  expect(updateDeliveryExpressTemplate).not.toHaveBeenCalled();
+  expect(createDeliveryExpressTemplate).toHaveBeenCalledOnce();
+  const saved = vi.mocked(createDeliveryExpressTemplate).mock.calls[0]![0];
+  expect(saved.id).toBeUndefined();
+  expect(saved.charges[0]).toEqual({ ...original.charges[0], id: undefined });
+  expect(saved.frees[0]).toEqual({ ...original.frees[0], id: undefined });
+  expect(saved.billingCardId).toBe(4);
+  expect(saved.merchantId).toBe(1);
+  expect(original.charges[0]!.id).toBe(101);
+  expect(original.charges[0]!.startPrice).toBe(800);
+});
+
+it('locks merchant ownership during editing and preserves rule identifiers and prices', async () => {
+  const template = {
+    id: 20,
+    merchantId: 6,
+    billingCardId: 4,
+    name: '新增模板',
+    chargeMode: 1,
+    sort: 0,
+    charges: [
+      {
+        id: 103,
+        areaIds: [110_000],
+        startCount: 1,
+        startPrice: 800,
+        extraCount: 1,
+        extraPrice: 200,
+      },
+    ],
+    frees: [],
+  };
+  vi.mocked(getDeliveryExpressTemplate).mockResolvedValue(template);
+  vi.mocked(getShippingCards).mockResolvedValue([
+    {
+      id: 4,
+      merchantId: 6,
+      shippingDetailsComplete: true,
+    } as ShippingCard,
+  ]);
+  modalData = { id: 20 };
+  app = createApp(TemplateForm);
+  app.mount(document.createElement('div'));
+  await modal.onOpenChange(true);
+  await nextTick();
+  expect(updateSchema).toHaveBeenCalledWith([
+    { fieldName: 'merchantId', componentProps: { disabled: true } },
+  ]);
+  await modal.onConfirm();
+  expect(updateDeliveryExpressTemplate).toHaveBeenCalledWith(template);
+  expect(createDeliveryExpressTemplate).not.toHaveBeenCalled();
+});
+
+it('copies a merchant template through the merchant console using its own card', async () => {
+  vi.mocked(getMerchantTemplate).mockResolvedValue({
+    id: 20,
+    merchantId: 42,
+    billingCardId: 77,
+    name: '商家包邮',
+    chargeMode: 1,
+    sort: 0,
+    charges: [],
+    frees: [{ id: 103, areaIds: [110_000], freeCount: 0, freePrice: 0 }],
+  });
+  vi.mocked(getMerchantShippingCards).mockResolvedValue([
+    { id: 77, merchantId: 42, shippingDetailsComplete: true } as ShippingCard,
+  ]);
+  vi.mocked(getMerchantTemplateAreas).mockResolvedValue([]);
+  modalData = { id: 20, copy: true };
+  app = createApp(TemplateForm, { merchantConsole: true });
+  app.mount(document.createElement('div'));
+  await modal.onOpenChange(true);
+  await nextTick();
+  await modal.onConfirm();
+
+  expect(getMerchantTemplate).toHaveBeenCalledWith(20);
+  expect(getDeliveryExpressTemplate).not.toHaveBeenCalled();
+  expect(updateMerchantTemplate).not.toHaveBeenCalled();
+  expect(createMerchantTemplate).toHaveBeenCalledWith({
+    merchantId: 42,
+    billingCardId: 77,
+    name: '商家包邮（副本）',
+    chargeMode: 1,
+    sort: 0,
+    charges: [],
+    frees: [{ areaIds: [110_000], freeCount: 0, freePrice: 0 }],
   });
 });

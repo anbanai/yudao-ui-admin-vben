@@ -234,9 +234,13 @@ export function useGridColumns(
     },
     {
       field: 'merchantId',
-      title: '商家编号',
-      minWidth: 100,
+      title: '模板归属',
+      minWidth: 140,
       visible: !merchantConsole,
+      formatter: ({ cellValue }: { cellValue?: number }) =>
+        cellValue === null || cellValue === undefined
+          ? '历史共享模板'
+          : `商家 #${cellValue}`,
     },
     { field: 'billingCardId', title: '月结卡编号', minWidth: 100 },
     { field: 'senderCity', title: '发货城市', minWidth: 100 },
@@ -271,7 +275,7 @@ export function useGridColumns(
     },
     {
       title: '操作',
-      width: 130,
+      width: 200,
       fixed: 'right',
       slots: { default: 'actions' },
     },

@@ -35,7 +35,12 @@ import FreeItemForm from './free-item-form.vue';
 
 const props = defineProps<{ merchantConsole?: boolean }>();
 const emit = defineEmits(['success']);
-const formData = ref<MallDeliveryExpressTemplateApi.DeliveryExpressTemplate>();
+type TemplateFormValues = Omit<
+  MallDeliveryExpressTemplateApi.DeliveryExpressTemplate,
+  'id'
+> & { id?: number };
+const formData = ref<TemplateFormValues>();
+const copying = ref(false);
 const chargeMode = ref(1);
 const chargeItemFormRef = ref<InstanceType<typeof ChargeItemForm>>();
 const freeItemFormRef = ref<InstanceType<typeof FreeItemForm>>();
@@ -73,6 +78,7 @@ async function chooseCard(id: unknown) {
 }
 
 const getTitle = computed(() => {
+  if (copying.value) return '复制快递模板';
   return formData.value?.id
     ? $t('ui.actionTitle.edit', ['快递模板'])
     : $t('ui.actionTitle.create', ['快递模板']);
@@ -112,8 +118,7 @@ const [Form, formApi] = useVbenForm({
 const handleUpdateCharges = async (
   charges: MallDeliveryExpressTemplateApi.DeliveryExpressTemplateCharge[],
 ) => {
-  formData.value =
-    await formApi.getValues<MallDeliveryExpressTemplateApi.DeliveryExpressTemplate>();
+  formData.value = await formApi.getValues<TemplateFormValues>();
   formData.value.charges = charges;
   await formApi.setValues({
     charges,
@@ -124,8 +129,7 @@ const handleUpdateCharges = async (
 const handleUpdateFrees = async (
   frees: MallDeliveryExpressTemplateApi.DeliveryExpressTemplateFree[],
 ) => {
-  formData.value =
-    await formApi.getValues<MallDeliveryExpressTemplateApi.DeliveryExpressTemplate>();
+  formData.value = await formApi.getValues<TemplateFormValues>();
   formData.value.frees = frees;
   await formApi.setValues({
     frees,
@@ -203,6 +207,7 @@ const [Modal, modalApi] = useVbenModal({
   async onOpenChange(isOpen: boolean) {
     if (!isOpen) {
       formData.value = undefined;
+      copying.value = false;
       chargeMode.value = 1;
       merchantId.value = undefined;
       generation++;
@@ -210,17 +215,53 @@ const [Modal, modalApi] = useVbenModal({
       return;
     }
     // 加载数据
-    const data =
-      modalApi.getData() as MallDeliveryExpressTemplateApi.DeliveryExpressTemplate;
+    const data = modalApi.getData() as
+      | undefined
+      | {
+          copy?: boolean;
+          id?: number;
+        };
+    copying.value = !!data?.copy;
     if (!data || !data.id) {
+      if (!props.merchantConsole) {
+        formApi.updateSchema([
+          { fieldName: 'merchantId', componentProps: { disabled: false } },
+        ]);
+      }
       if (props.merchantConsole) await loadCards();
       return;
     }
     modalApi.lock();
     try {
-      formData.value = await (
-        props.merchantConsole ? getMerchantTemplate : getDeliveryExpressTemplate
-      )(data.id);
+      formData.value = cloneDeep(
+        await (
+          props.merchantConsole
+            ? getMerchantTemplate
+            : getDeliveryExpressTemplate
+        )(data.id),
+      );
+      if (copying.value) {
+        formData.value.id = undefined;
+        formData.value.name += '（副本）';
+        formData.value.productCount = undefined;
+        formData.value.charges?.forEach((rule) => {
+          rule.id = undefined;
+        });
+        formData.value.frees?.forEach((rule) => {
+          rule.id = undefined;
+        });
+      }
+      if (!props.merchantConsole) {
+        formApi.updateSchema([
+          {
+            fieldName: 'merchantId',
+            componentProps: {
+              disabled:
+                !copying.value && typeof formData.value.merchantId === 'number',
+            },
+          },
+        ]);
+      }
       merchantId.value = formData.value.merchantId;
       void loadCards();
       chargeMode.value = formData.value.chargeMode;
@@ -256,6 +297,12 @@ onMounted(async () => {
 
 <template>
   <Modal class="w-1/2" :title="getTitle">
+    <Alert
+      v-if="copying"
+      class="mx-3 mb-3"
+      type="info"
+      message="将创建独立的运费模板。请选择所属商家和寄件月结卡，保存后可在商品中选择新模板。"
+    />
     <Form class="mx-3">
       <template #billingCardId="{ componentProps }">
         <div>

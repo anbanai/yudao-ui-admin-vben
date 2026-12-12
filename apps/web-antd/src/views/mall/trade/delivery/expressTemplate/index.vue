@@ -43,6 +43,12 @@ function handleEdit(
   formModalApi.setData(row).open();
 }
 
+function handleCopy(
+  row: MallDeliveryExpressTemplateApi.DeliveryExpressTemplate,
+) {
+  formModalApi.setData({ id: row.id, copy: true }).open();
+}
+
 /** 删除快递模板 */
 async function handleDelete(
   row: MallDeliveryExpressTemplateApi.DeliveryExpressTemplate,
@@ -127,10 +133,19 @@ const [Grid, gridApi] = useVbenVxeGrid({
               label: $t('common.edit'),
               type: 'link',
               icon: ACTION_ICON.EDIT,
+              ifShow: row.merchantId != null || !row.productCount,
               auth: merchantConsole
                 ? undefined
                 : ['trade:delivery:express-template:update'],
               onClick: handleEdit.bind(null, row),
+            },
+            {
+              label: '复制',
+              type: 'link',
+              auth: merchantConsole
+                ? undefined
+                : ['trade:delivery:express-template:create'],
+              onClick: handleCopy.bind(null, row),
             },
             {
               label: $t('common.delete'),
