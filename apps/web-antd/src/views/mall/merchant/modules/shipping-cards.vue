@@ -152,6 +152,12 @@ onMounted(load);
       </Button>
     </template>
     <Alert
+      class="mb-4"
+      type="info"
+      show-icon
+      message="授权核验为可选操作。资料齐全即可配置运费模板并提交顺丰下单，出单结果以顺丰返回为准。"
+    />
+    <Alert
       v-if="loadFailed"
       type="warning"
       message="寄件月结卡或工作站加载失败"
