@@ -306,11 +306,6 @@ onMounted(async () => {
     <Form class="mx-3">
       <template #billingCardId="{ componentProps }">
         <div>
-          <Alert
-            class="mb-2"
-            type="info"
-            message="授权核验为可选项，可在月结卡列表手动核验。未核验也可配置和使用，实际出单仍由顺丰校验月结卡。"
-          />
           <Select
             :value="componentProps.value"
             class="w-full"
@@ -331,7 +326,9 @@ onMounted(async () => {
                   card.name,
                   card.maskedMonthlyCard,
                   card.senderCity,
-                  card.status === 'VERIFIED' ? '已授权' : '待确认',
+                  card.shippingDetailsComplete
+                    ? '寄件资料完整'
+                    : '待补全寄件资料',
                   card.shippingDetailsComplete === false
                     ? '请补全寄件资料和默认工作站'
                     : '',

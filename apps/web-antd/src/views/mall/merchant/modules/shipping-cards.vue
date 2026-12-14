@@ -22,7 +22,6 @@ import {
 } from 'ant-design-vue';
 
 import {
-  confirmMerchantShippingCard,
   createMerchantShippingCard,
   getMerchantPrintDevices,
   getMerchantShippingCards,
@@ -36,7 +35,6 @@ const loadFailed = ref(false);
 const open = ref(false);
 const editing = ref<ShippingCard>();
 const saving = ref(false);
-const checking = ref<number>();
 const formRef = ref<FormInstance>();
 function emptyForm(): CreateShippingCard {
   return {
@@ -64,7 +62,7 @@ const columns = [
   { title: '卡号', dataIndex: 'maskedMonthlyCard' },
   { title: '发件地址', key: 'address' },
   { title: '默认打印工作站', key: 'device' },
-  { title: '顺丰授权', key: 'status' },
+  { title: '寄件资料', key: 'details' },
   { title: '操作', key: 'action' },
 ];
 
@@ -128,16 +126,6 @@ async function save() {
     saving.value = false;
   }
 }
-async function confirm(id: number) {
-  if (checking.value !== undefined) return;
-  checking.value = id;
-  try {
-    await confirmMerchantShippingCard(id);
-  } finally {
-    await load();
-    checking.value = undefined;
-  }
-}
 onMounted(load);
 </script>
 <template>
@@ -155,7 +143,7 @@ onMounted(load);
       class="mb-4"
       type="info"
       show-icon
-      message="授权核验为可选操作。资料齐全即可配置运费模板并提交顺丰下单，出单结果以顺丰返回为准。"
+      message="资料齐全即可配置运费模板并提交顺丰下单，实际出单结果以顺丰返回为准。"
     />
     <Alert
       v-if="loadFailed"
@@ -191,29 +179,16 @@ onMounted(load);
         <template v-else-if="column.key === 'device'">
           {{ deviceName(record.defaultDeviceId) }}
         </template>
-        <template v-else-if="column.key === 'status'">
-          <Tag :color="record.status === 'VERIFIED' ? 'green' : 'orange'">
-            {{ record.status === 'VERIFIED' ? '已授权' : '未核验/待确认' }}
+        <template v-else-if="column.key === 'details'">
+          <Tag :color="record.shippingDetailsComplete ? 'green' : 'orange'">
+            {{
+              record.shippingDetailsComplete ? '寄件资料完整' : '待补全寄件资料'
+            }}
           </Tag>
-          <div v-if="record.verificationMessage">
-            {{ record.verificationMessage }}
-          </div>
         </template>
         <template v-else-if="column.key === 'action'">
-          <Button
-            type="link"
-            :disabled="checking !== undefined"
-            @click="startEdit(record.id)"
-          >
+          <Button type="link" @click="startEdit(record.id)">
             编辑寄件资料
-          </Button>
-          <Button
-            type="link"
-            :disabled="checking !== undefined"
-            :loading="checking === record.id"
-            @click="confirm(record.id)"
-          >
-            {{ record.status === 'VERIFIED' ? '重新核验授权' : '手动核验授权' }}
           </Button>
         </template>
       </template>
@@ -240,7 +215,7 @@ onMounted(load);
         <Form.Item
           v-else
           label="顺丰月结卡号"
-          extra="保存后即可配置模板和商品。授权核验为可选项，可在月结卡列表手动触发。实际出单仍由顺丰校验月结卡号和账号权限。"
+          extra="保存后即可配置模板和商品，实际出单结果以顺丰返回为准。"
           name="monthlyCard"
           :rules="[
             {

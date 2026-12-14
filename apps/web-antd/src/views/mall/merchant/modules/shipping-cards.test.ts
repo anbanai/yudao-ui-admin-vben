@@ -3,7 +3,6 @@ import { createApp } from 'vue';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import {
-  confirmMerchantShippingCard,
   getMerchantPrintDevices,
   getMerchantShippingCards,
   updateMerchantShippingCard,
@@ -12,7 +11,6 @@ import {
 import ShippingCards from './shipping-cards.vue';
 
 vi.mock('#/api/mall/trade/logistics/shipping-card', () => ({
-  confirmMerchantShippingCard: vi.fn(),
   createMerchantShippingCard: vi.fn(),
   updateMerchantShippingCard: vi.fn(),
   getMerchantPrintDevices: vi.fn(),
@@ -31,8 +29,7 @@ const card = {
   senderCity: '杭州市',
   senderDistrict: '余杭区',
   senderAddress: '文一路',
-  status: 'PENDING' as const,
-  verificationMessage: '请先授权',
+  shippingDetailsComplete: true,
 };
 
 let app: ReturnType<typeof createApp>;
@@ -48,7 +45,7 @@ afterEach(() => {
   document.body.replaceChildren();
   vi.resetAllMocks();
 });
-it('shows masked card, origin and device then updates authorization after retry', async () => {
+it('shows masked card, origin and device without authorization controls', async () => {
   vi.mocked(getMerchantPrintDevices).mockResolvedValue([
     {
       id: 5,
@@ -58,32 +55,16 @@ it('shows masked card, origin and device then updates authorization after retry'
       defaultFlag: true,
     },
   ]);
-  vi.mocked(getMerchantShippingCards)
-    .mockResolvedValueOnce([card])
-    .mockResolvedValue([
-      { ...card, status: 'VERIFIED', verificationMessage: '' },
-    ]);
-  vi.mocked(confirmMerchantShippingCard).mockResolvedValue({
-    ...card,
-    status: 'VERIFIED',
-  });
+  vi.mocked(getMerchantShippingCards).mockResolvedValue([card]);
   const host = mount();
   await vi.waitFor(() => expect(host.textContent).toContain('******1234'));
-  for (const text of [
-    '文一路',
-    '杭州市',
-    '杭州打印机',
-    '请先授权',
-    '授权核验为可选操作',
-  ])
+  for (const text of ['文一路', '杭州市', '杭州打印机', '寄件资料完整'])
     expect(host.textContent).toContain(text);
-  const button = [...host.querySelectorAll('button')].find((item) =>
-    item.textContent?.includes('手动核验授权'),
-  );
-  button!.click();
-  await vi.waitFor(() => expect(host.textContent).toContain('已授权'));
-  expect(confirmMerchantShippingCard).toHaveBeenCalledWith(2);
+  expect(host.textContent).not.toContain('手动核验授权');
+  expect(host.textContent).not.toContain('已授权');
+  expect(host.textContent).not.toContain('待确认');
 });
+
 it('can reload after a failed list request', async () => {
   vi.mocked(getMerchantPrintDevices).mockResolvedValue([]);
   vi.mocked(getMerchantShippingCards)

@@ -18,8 +18,6 @@ export interface ShippingCard extends ShippingCardAddress {
   maskedMonthlyCard: string;
   shippingDetailsComplete?: boolean;
   defaultDeviceId?: number;
-  status: 'PENDING' | 'VERIFIED';
-  verificationMessage?: string;
 }
 
 export interface CreateShippingCard extends ShippingCardAddress {
@@ -57,20 +55,6 @@ export function updateMerchantShippingCard(
     data,
     { params: { id } },
   );
-}
-
-export function confirmMerchantShippingCard(id: number) {
-  return merchantRequestClient.put<ShippingCard>(
-    `${merchantBase}/confirm`,
-    undefined,
-    { params: { id } },
-  );
-}
-
-export function confirmShippingCard(merchantId: number, id: number) {
-  return requestClient.put<ShippingCard>(`${adminBase}/confirm`, undefined, {
-    params: { merchantId, id },
-  });
 }
 
 export function getMerchantPrintDevices() {

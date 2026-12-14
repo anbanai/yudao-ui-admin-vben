@@ -11,8 +11,6 @@ import {
   updateDeliveryExpressTemplate,
 } from '#/api/mall/trade/delivery/expressTemplate';
 import {
-  confirmMerchantShippingCard,
-  confirmShippingCard,
   getMerchantShippingCards,
   getShippingCards,
 } from '#/api/mall/trade/logistics/shipping-card';
@@ -61,9 +59,7 @@ vi.mock('#/api/mall/trade/delivery/expressTemplate', () => ({
   updateDeliveryExpressTemplate: vi.fn(),
 }));
 vi.mock('#/api/mall/trade/logistics/shipping-card', () => ({
-  confirmShippingCard: vi.fn(),
   getShippingCards: vi.fn(),
-  confirmMerchantShippingCard: vi.fn(),
   getMerchantShippingCards: vi.fn(),
 }));
 vi.mock('#/api/merchant/express-template', () => ({
@@ -168,7 +164,7 @@ afterEach(() => {
   modalData = undefined;
   vi.resetAllMocks();
 });
-it('allows selecting a pending card without calling optional authorization checks', async () => {
+it('allows selecting a registered card for each merchant', async () => {
   const card: ShippingCard = {
     id: 12,
     merchantId: 1,
@@ -179,7 +175,6 @@ it('allows selecting a pending card without calling optional authorization check
     senderName: '',
     senderPhone: '',
     senderAddress: '',
-    status: 'PENDING',
   };
   const second = { ...card, id: 22, merchantId: 2, name: '卡 B' };
   vi.mocked(getShippingCards)
@@ -194,12 +189,10 @@ it('allows selecting a pending card without calling optional authorization check
   await vi.waitFor(() => expect(button('#card').textContent).toContain('卡 A'));
   button('#card').click();
   await vi.waitFor(() => expect(button('#card').textContent).toBe('12'));
-  expect(confirmShippingCard).not.toHaveBeenCalled();
   button('#owner2').click();
   await vi.waitFor(() => expect(button('#card').textContent).toContain('卡 B'));
   button('#card').click();
   await vi.waitFor(() => expect(button('#card').textContent).toBe('22'));
-  expect(confirmShippingCard).not.toHaveBeenCalled();
 });
 
 it('explains why an incomplete registered card cannot be selected', async () => {
@@ -214,7 +207,6 @@ it('explains why an incomplete registered card cannot be selected', async () => 
       senderCity: '',
       senderPhone: '',
       senderProvince: '',
-      status: 'VERIFIED',
       shippingDetailsComplete: false,
     },
   ]);
@@ -228,8 +220,8 @@ it('explains why an incomplete registered card cannot be selected', async () => 
   expect(root.querySelector<HTMLButtonElement>('#card')?.disabled).toBe(true);
 });
 
-it('loads the current merchant’s areas and cards and saves the pending card owner', async () => {
-  const card: Awaited<ReturnType<typeof confirmMerchantShippingCard>> = {
+it('loads the current merchant’s areas and cards and saves the selected card owner', async () => {
+  const card: ShippingCard = {
     id: 77,
     merchantId: 42,
     name: '广州卡',
@@ -239,7 +231,6 @@ it('loads the current merchant’s areas and cards and saves the pending card ow
     senderName: '张三',
     senderPhone: '13800000000',
     senderAddress: '测试路',
-    status: 'PENDING',
   };
   vi.mocked(getMerchantShippingCards).mockResolvedValue([card]);
   vi.mocked(getMerchantTemplateAreas).mockResolvedValue([]);
@@ -258,7 +249,6 @@ it('loads the current merchant’s areas and cards and saves the pending card ow
     expect(root.querySelector('#card')?.textContent).toBe('77'),
   );
   await modal.onConfirm();
-  expect(confirmMerchantShippingCard).not.toHaveBeenCalled();
   expect(createMerchantTemplate).toHaveBeenCalledWith({
     name: '同城',
     merchantId: 42,
