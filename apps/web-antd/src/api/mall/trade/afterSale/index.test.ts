@@ -39,9 +39,26 @@ describe('mall after-sale api', () => {
   });
 
   it('requests carrier traces for the selected after-sale', async () => {
-    await getReturnShipmentTraces(7);
+    const msg = '顺丰按客户订单号查询无轨迹，原因码：TEST_EMPTY';
+    get.mockResolvedValueOnce({ code: 0, data: [], msg });
+    await expect(getReturnShipmentTraces(7)).resolves.toEqual({
+      emptyReason: msg,
+      traces: [],
+    });
     expect(get).toHaveBeenCalledWith(
       '/trade/after-sale/7/return-shipment/traces',
+      { responseReturn: 'body' },
+    );
+  });
+
+  it('rejects business errors and malformed traces instead of reporting no events', async () => {
+    get.mockResolvedValueOnce({ code: 403, data: [] });
+    get.mockResolvedValueOnce({ code: 0, data: null });
+    await expect(getReturnShipmentTraces(7)).rejects.toThrow(
+      '查询退货轨迹失败',
+    );
+    await expect(getReturnShipmentTraces(7)).rejects.toThrow(
+      '查询退货轨迹失败',
     );
   });
 

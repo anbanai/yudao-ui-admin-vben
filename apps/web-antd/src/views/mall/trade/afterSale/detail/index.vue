@@ -59,6 +59,7 @@ import {
   useRefundStatusSchema,
 } from './data';
 import ReturnLogistics from './return-logistics.vue';
+import { formatShipmentTime } from './shipment-time';
 
 defineOptions({ name: 'TradeAfterSaleDetail' });
 
@@ -85,7 +86,7 @@ const refreshingTraces = ref(false);
 const canUseManualWaybill = computed(
   () =>
     !returnShipment.value ||
-    ['CREATE_FAILED', 'CANCELLED'].includes(returnShipment.value.status || ''),
+    ['CANCELLED', 'CREATE_FAILED'].includes(returnShipment.value.status || ''),
 );
 const canCorrectWaybill = computed(
   () =>
@@ -247,15 +248,35 @@ async function handleCancelReturnShipment() {
 }
 
 async function refreshTraces() {
+  if (refreshingTraces.value) return;
   const id = afterSaleId.value;
   refreshingTraces.value = true;
   try {
     const result = await getReturnShipmentTraces(id);
     if (id !== afterSaleId.value) return;
-    traces.value = result || [];
-    if (!traces.value.length) message.info('承运商暂无轨迹记录');
+    traces.value = result.traces;
+    if (result.traces.length === 0) {
+      message.info(
+        result.emptyReason || '暂未同步到退货轨迹，请核对承运商记录',
+        6,
+      );
+    } else if (returnShipment.value?.waybillNo && !canUseManualWaybill.value) {
+      try {
+        const [detail, shipment] = await Promise.all([
+          getAfterSale(id),
+          getReturnShipment(id),
+        ]);
+        if (id !== afterSaleId.value) return;
+        if (detail) afterSale.value = detail;
+        if (shipment) returnShipment.value = shipment;
+      } catch {
+        if (id === afterSaleId.value) {
+          message.warning('轨迹已更新，售后状态刷新失败，请刷新页面');
+        }
+      }
+    }
   } catch {
-    message.error('查询退货轨迹失败，请稍后重试');
+    if (id === afterSaleId.value) message.error('查询退货轨迹失败，请稍后重试');
   } finally {
     refreshingTraces.value = false;
   }
@@ -543,7 +564,7 @@ onMounted(() => {
           {{ returnShipment.waybillNo || '-' }}
         </Descriptions.Item>
         <Descriptions.Item label="预约时间">
-          {{ returnShipment.appointmentTime || '-' }}
+          {{ formatShipmentTime(returnShipment.appointmentTime) }}
         </Descriptions.Item>
         <Descriptions.Item label="费用承担">
           {{ returnShipment.feePayerName || returnShipment.feePayer || '-' }}

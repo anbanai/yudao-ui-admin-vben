@@ -3,6 +3,8 @@ import type { MallAfterSaleApi } from '#/api/mall/trade/afterSale';
 
 import { Descriptions, Timeline } from 'ant-design-vue';
 
+import { formatShipmentTime } from './shipment-time';
+
 defineProps<{
   carrier?: string;
   logisticsNo?: string;
@@ -28,7 +30,7 @@ defineProps<{
       <Timeline.Item
         v-for="(trace, index) in traces"
         :key="index"
-        :label="trace.occurredTime || trace.operateTime"
+        :label="formatShipmentTime(trace.occurredTime ?? trace.operateTime)"
       >
         {{ trace.description || trace.content }}
         <span v-if="trace.location"> · {{ trace.location }}</span>

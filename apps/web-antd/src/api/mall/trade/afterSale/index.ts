@@ -61,7 +61,7 @@ export namespace MallAfterSaleApi {
     estimatedFee?: number;
     actualFee?: number;
     refundDeductedFee?: number;
-    appointmentTime?: string;
+    appointmentTime?: number | string;
     pickupContactName?: string;
     pickupContactMobile?: string;
     pickupAddress?: string;
@@ -71,9 +71,9 @@ export namespace MallAfterSaleApi {
       content?: string;
       description?: string;
       location?: string;
-      occurredTime?: string;
+      occurredTime?: number | string;
       // Legacy aliases kept for older provider payloads.
-      operateTime?: string;
+      operateTime?: number | string;
     }[];
   }
 
@@ -138,10 +138,19 @@ export function getReturnShipment(id: number) {
 }
 
 /** 查询售后逆向物流轨迹 */
-export function getReturnShipmentTraces(id: number) {
-  return requestClient.get<MallAfterSaleApi.ReturnShipment['traces']>(
-    `/trade/after-sale/${id}/return-shipment/traces`,
-  );
+export async function getReturnShipmentTraces(id: number) {
+  // 空结果的查询方式和原因码在 msg 中。读取完整响应时需要显式校验业务码。
+  const result = await requestClient.get<{
+    code: number;
+    data: MallAfterSaleApi.ReturnShipment['traces'];
+    msg?: string;
+  }>(`/trade/after-sale/${id}/return-shipment/traces`, {
+    responseReturn: 'body',
+  });
+  if (result?.code !== 0 || !Array.isArray(result.data)) {
+    throw new Error('查询退货轨迹失败');
+  }
+  return { emptyReason: result.msg, traces: result.data };
 }
 
 /** 重试创建逆向物流单 */
@@ -158,11 +167,11 @@ export function cancelReturnShipment(id: number) {
 export function manualReturnShipment(
   id: number,
   data: {
+    correctionReason?: string;
     logisticsId: number;
     logisticsNo: string;
     previousLogisticsId?: number;
     previousLogisticsNo?: string;
-    correctionReason?: string;
   },
 ) {
   return requestClient.post(

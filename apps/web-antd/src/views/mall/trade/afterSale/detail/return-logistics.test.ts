@@ -4,8 +4,16 @@ import { describe, expect, it } from 'vitest';
 import { renderToString } from 'vue/server-renderer';
 
 import ReturnLogistics from './return-logistics.vue';
+import { formatShipmentTime } from './shipment-time';
 
 describe('return logistics', () => {
+  it('formats numeric and serialized pickup timestamps without exposing milliseconds', () => {
+    const time = new Date(2026, 11, 15, 9).getTime();
+    expect(formatShipmentTime(time)).toBe('2026-12-15 09:00');
+    expect(formatShipmentTime(String(time))).toBe('2026-12-15 09:00');
+    expect(formatShipmentTime(undefined)).toBe('-');
+  });
+
   it('shows a manual waybill without a pickup booking', async () => {
     const html = await renderToString(
       h(ReturnLogistics, {
