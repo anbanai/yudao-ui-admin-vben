@@ -34,9 +34,6 @@ const loading = ref(false);
 const devices = ref<MallSfLogisticsApi.Device[]>([]);
 const now = useNow();
 const merchants = ref<{ id: number; name: string; storeName?: string }[]>([]);
-const merchantsLoading = ref(false);
-const workstationNaming = ref<'generic' | 'merchant'>('generic');
-const merchantId = ref<number>();
 const enrolling = ref(false);
 const supportedPaperSpecs = ref<string[]>([]);
 const paperSpec = ref<SfPaperSpecValue>();
@@ -45,7 +42,7 @@ let fetchingDevices = false;
 const columns = [
   { title: '商家范围', key: 'merchant' },
   { title: '设备', dataIndex: 'deviceName' },
-  { title: '打印机选择', key: 'printer' },
+  { title: 'Printer', key: 'printer' },
   { title: '状态', key: 'status' },
   { title: '最近连接', dataIndex: 'lastPollTime' },
   { title: '操作', key: 'action' },
@@ -71,12 +68,7 @@ function getMerchantName(id?: null | number) {
   return merchant?.storeName || merchant?.name || `商家 ${id}`;
 }
 async function loadMerchants() {
-  merchantsLoading.value = true;
-  try {
-    merchants.value = await getSimpleMerchantList();
-  } finally {
-    merchantsLoading.value = false;
-  }
+  merchants.value = await getSimpleMerchantList();
 }
 async function loadPaperSpecs() {
   const paperSpecs = await getMerchantSfSupportedPaperSpecs();
@@ -92,17 +84,10 @@ function downloadConfig(configFile: string) {
   });
 }
 async function enroll() {
-  if (
-    enrolling.value ||
-    (workstationNaming.value === 'merchant' && !merchantId.value)
-  ) {
-    return;
-  }
+  if (enrolling.value) return;
   enrolling.value = true;
   try {
-    const result = await enrollPrintDevice(
-      workstationNaming.value === 'merchant' ? merchantId.value : undefined,
-    );
+    const result = await enrollPrintDevice();
     if (!result.configFile) throw new Error('服务端未生成配置文件');
     downloadConfig(result.configFile);
     message.success(
@@ -137,39 +122,9 @@ onMounted(() => {
 <template>
   <Page title="打印设备" auto-content-height>
     <Space class="mb-4" wrap>
-      <Button
-        type="primary"
-        :loading="enrolling"
-        :disabled="workstationNaming === 'merchant' && !merchantId"
-        @click="enroll"
-      >
+      <Button type="primary" :loading="enrolling" @click="enroll">
         平台下载配置并注册工作站
       </Button>
-      <Select
-        v-model:value="workstationNaming"
-        class="w-40"
-        :options="[
-          { label: '全部商家', value: 'generic' },
-          { label: '按商家命名', value: 'merchant' },
-        ]"
-      />
-      <Select
-        v-model:value="merchantId"
-        class="w-52"
-        :disabled="workstationNaming !== 'merchant'"
-        :loading="merchantsLoading"
-        :placeholder="
-          workstationNaming === 'merchant'
-            ? '选择工作站名称前缀'
-            : '可选名称前缀'
-        "
-        :options="
-          merchants.map((merchant) => ({
-            label: merchant.storeName || merchant.name,
-            value: merchant.id,
-          }))
-        "
-      />
       <Select
         v-model:value="paperSpec"
         class="w-52"
@@ -188,7 +143,7 @@ onMounted(() => {
       type="info"
       show-icon
       message="工作站由平台统一管理"
-      description="选择全部商家时，工作站可打印当前租户内所有商家的物流订单；选择按商家命名仅用于生成便于识别的工作站名称，不会缩小打印范围。下载配置后在对应电脑的 PrintBridge 中导入，打印任务使用该电脑当前的系统默认打印机。"
+      description="工作站可打印当前租户内所有商家的物流订单。下载配置后在对应电脑的 PrintBridge 中导入，打印任务使用该电脑当前的系统默认打印机。工作站名称统一为 PrintStation-设备编号。"
     />
     <Table
       row-key="id"
@@ -205,7 +160,7 @@ onMounted(() => {
           {{ formatDateTime(record.lastPollTime) || '暂无连接记录' }}
         </template>
         <template v-else-if="column.key === 'printer'">
-          PrintBridge 当前配置的默认打印机
+          System default
         </template>
         <template v-else-if="column.key === 'status'">
           <Tag v-if="record.status !== 0">停用</Tag>

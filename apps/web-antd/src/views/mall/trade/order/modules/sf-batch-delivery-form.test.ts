@@ -108,8 +108,7 @@ it('previews and prints individual origins with their own workstations and retri
   app.mount(host);
   await modal.open!(true);
   for (const label of [
-    '西仓打印机',
-    '东仓打印机',
+    '月结卡当前默认工作站',
     '成都',
     '宁波',
     '东仓卡',

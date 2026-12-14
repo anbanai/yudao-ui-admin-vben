@@ -95,7 +95,8 @@ it('distinguishes same-name workstations and formats each last connection', asyn
     expect(host.textContent).not.toContain('ws-1');
     expect(host.textContent).not.toContain('ws-2');
     expect(rows.find((row) => row?.includes('商家 99'))).toContain('商家 99');
-    expect(host.textContent).toContain('PrintBridge 当前配置的默认打印机');
+    expect(host.textContent).toContain('System default');
+    expect(host.textContent).toContain('PrintStation-设备编号');
     expect(host.textContent).toContain('平台下载配置并注册工作站');
     expect(host.textContent).toContain('工作站由平台统一管理');
     expect(host.textContent).toContain('当前租户内所有商家的物流订单');
@@ -179,7 +180,7 @@ it('registers a tenant-wide workstation without requiring a merchant selection',
     configFile: '{"format":"printbridge-config-encrypted"}',
     defaultFlag: true,
     deviceCode: 'device-1',
-    deviceName: '工作站-1',
+    deviceName: 'PrintStation-1',
     status: 0,
   });
   app.mount(host);
@@ -199,7 +200,7 @@ it('registers a tenant-wide workstation without requiring a merchant selection',
     setupState.workstationNaming = 'generic';
     await setupState.enroll();
 
-    expect(enrollPrintDevice).toHaveBeenCalledWith(undefined);
+    expect(enrollPrintDevice).toHaveBeenCalledWith();
     expect(downloadFileFromBlobPart).toHaveBeenCalledWith({
       fileName: 'printbridge-config.json',
       source: expect.any(Blob),
@@ -211,43 +212,19 @@ it('registers a tenant-wide workstation without requiring a merchant selection',
   }
 });
 
-it('uses the selected merchant as the workstation name prefix', async () => {
+it('removes merchant-specific naming so all workstations use one naming convention', async () => {
   const host = document.createElement('div');
   const app = createApp(Devices);
-  vi.mocked(enrollPrintDevice).mockResolvedValue({
-    configFile: '{"format":"printbridge-config-encrypted"}',
-    defaultFlag: true,
-    deviceCode: 'device-all',
-    deviceName: '共享工作站',
-    status: 0,
-  });
   app.mount(host);
 
   try {
-    const setupState = (
-      app as unknown as {
-        _instance: {
-          setupState: {
-            enroll: () => Promise<void>;
-            merchantId?: number;
-            workstationNaming: 'generic' | 'merchant';
-          };
-        };
-      }
-    )._instance.setupState;
-    setupState.workstationNaming = 'merchant';
-    setupState.merchantId = 41;
-    await setupState.enroll();
-
-    expect(enrollPrintDevice).toHaveBeenCalledWith(41);
-    expect(downloadFileFromBlobPart).toHaveBeenCalledWith({
-      fileName: 'printbridge-config.json',
-      source: expect.any(Blob),
-    });
+    await flushPromises();
+    expect(host.textContent).toContain('PrintStation-设备编号');
+    expect(host.textContent).not.toContain('按商家命名');
+    expect(host.textContent).toContain('Printer');
+    expect(host.textContent).toContain('System default');
   } finally {
     app.unmount();
-    vi.mocked(enrollPrintDevice).mockReset();
-    mocks.downloadFileFromBlobPart.mockReset();
   }
 });
 

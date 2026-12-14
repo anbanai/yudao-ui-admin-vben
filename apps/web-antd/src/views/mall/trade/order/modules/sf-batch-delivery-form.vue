@@ -119,7 +119,9 @@ const previewRows = computed(() =>
       subOrderNo: subOrder.no || subOrder.id,
       shippingCardName: subOrder.shippingCardName || '原寄件配置',
       senderCity: subOrder.senderCity || '—',
-      workstation: deviceLabel(subOrder.defaultDeviceId),
+      workstation: subOrder.shippingCardId
+        ? '月结卡当前默认工作站'
+        : deviceLabel(subOrder.defaultDeviceId),
     }));
   }),
 );
