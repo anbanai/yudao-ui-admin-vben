@@ -154,6 +154,7 @@ function handleConfirm() {
       <ImportUploadCard
         v-if="canImport"
         file-type="csv"
+        :max-size-m-b="50"
         :busy="loading"
         :file="file"
         @file="file = $event"

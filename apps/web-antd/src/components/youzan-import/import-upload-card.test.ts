@@ -12,7 +12,7 @@ afterEach(() => {
   host?.remove();
 });
 
-async function render(fileType: 'csv' | 'xlsx' = 'xlsx') {
+async function render(fileType: 'csv' | 'xlsx' = 'xlsx', maxSizeMB = 4) {
   const file = ref<File>();
   const preview = vi.fn(() => file.value);
   host = document.createElement('div');
@@ -23,6 +23,7 @@ async function render(fileType: 'csv' | 'xlsx' = 'xlsx') {
         busy: false,
         file: file.value,
         fileType,
+        maxSizeMB,
         onFile: (selected) => {
           file.value = selected;
         },
@@ -58,6 +59,15 @@ describe('youzan import upload form', () => {
     await vi.waitFor(() => expect(submit.disabled).toBe(false));
     submit.click();
     expect(preview).toHaveReturnedWith(selected);
+  });
+
+  it('uses the configured file-size limit without changing other imports', async () => {
+    const { chooseFile, submit } = await render('csv', 50);
+    expect(host?.textContent).toContain('最大 50 MB');
+    await chooseFile(new File([new Uint8Array(50_000_000)], '客户.csv'));
+    await vi.waitFor(() => expect(submit.disabled).toBe(false));
+    await chooseFile(new File([new Uint8Array(50_000_001)], '超大客户.csv'));
+    await vi.waitFor(() => expect(submit.disabled).toBe(true));
   });
 
   it('accepts only CSV for the explicitly configured member import', async () => {

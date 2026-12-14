@@ -8,10 +8,12 @@ const props = withDefaults(
     busy: boolean;
     file?: File;
     fileType?: 'csv' | 'xlsx';
+    maxSizeMB?: number;
   }>(),
   {
     file: undefined,
     fileType: 'xlsx',
+    maxSizeMB: 4,
   },
 );
 
@@ -24,7 +26,7 @@ const invalidFile = ref(false);
 function selectFile(file: File) {
   invalidFile.value =
     !file.name.toLowerCase().endsWith(`.${props.fileType}`) ||
-    file.size > 4_000_000 ||
+    file.size > props.maxSizeMB * 1_000_000 ||
     file.size === 0;
   emit('file', invalidFile.value ? undefined : file);
   return false;
@@ -41,10 +43,10 @@ function selectFile(file: File) {
         :label="fileType === 'csv' ? '有赞导出 CSV 文件' : 'Excel 文件'"
         :help="
           invalidFile
-            ? `请选择不超过 4 MB 的非空 .${fileType} 文件`
+            ? `请选择不超过 ${props.maxSizeMB} MB 的非空 .${fileType} 文件`
             : fileType === 'csv'
-              ? '仅支持有赞导出的 .csv 文件，最大 4 MB'
-              : '仅支持 .xlsx，最大 4 MB'
+              ? `仅支持有赞导出的 .csv 文件，最大 ${props.maxSizeMB} MB`
+              : `仅支持 .xlsx，最大 ${props.maxSizeMB} MB`
         "
         :validate-status="invalidFile ? 'error' : undefined"
       >
