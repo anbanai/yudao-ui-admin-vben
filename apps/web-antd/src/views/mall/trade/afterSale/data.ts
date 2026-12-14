@@ -114,7 +114,7 @@ export function useGridFormSchema(): VbenFormSchema[] {
         options: [
           { label: '创建中', value: 'CREATING' },
           { label: '未知处理中', value: 'UNKNOWN' },
-          { label: '待取件', value: 'PICKUP_PENDING' },
+          { label: '运单已生成，等待顺丰更新物流', value: 'PICKUP_PENDING' },
           { label: '已揽收', value: 'PICKED_UP' },
           { label: '运输中', value: 'IN_TRANSIT' },
           { label: '已签收', value: 'DELIVERED' },
