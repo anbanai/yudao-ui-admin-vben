@@ -131,10 +131,15 @@ export const getPrintDeviceOptions = () =>
   requestClient.get<MallSfLogisticsApi.PrintDeviceOption[]>(
     `${baseUrl}/devices/print-options`,
   );
-export const enrollPrintDevice = (merchantId: number) =>
-  requestClient.post<MallSfLogisticsApi.Device>(`${baseUrl}/devices/enroll`, {
-    merchantId,
-  });
+export const enrollPrintDevice = (merchantId?: number) =>
+  merchantId === undefined
+    ? requestClient.post<MallSfLogisticsApi.Device>(`${baseUrl}/devices/enroll`)
+    : requestClient.post<MallSfLogisticsApi.Device>(
+        `${baseUrl}/devices/enroll`,
+        {
+          merchantId,
+        },
+      );
 export const testPrintDevice = (
   deviceId: number,
   data: { paperHeightMm: number; paperWidthMm: number },
