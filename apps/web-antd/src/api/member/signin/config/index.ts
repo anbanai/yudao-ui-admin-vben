@@ -1,41 +1,35 @@
 import { requestClient } from '#/api/request';
 
 export namespace MemberSignInConfigApi {
-  /** 积分签到规则信息 */
-  export interface SignInConfig {
+  export interface Reward {
     id?: number;
-    day?: number;
-    point?: number;
-    experience?: number;
-    status?: number;
+    continuousDay: number;
+    point: number;
+    experience: number;
+    claimLimit: number;
+    status: number;
+  }
+
+  export interface SignInRule {
+    id?: number;
+    mode: number;
+    cycleType: number;
+    cycleDays?: number;
+    dailyPoint: number;
+    dailyExperience: number;
+    ruleDescription?: string;
+    entryEnabled: number;
+    status: number;
+    rewards: Reward[];
   }
 }
 
-/** 查询积分签到规则列表 */
-export function getSignInConfigList() {
-  return requestClient.get<MemberSignInConfigApi.SignInConfig[]>(
-    '/member/sign-in/config/list',
+export function getSignInRule() {
+  return requestClient.get<MemberSignInConfigApi.SignInRule | null>(
+    '/member/sign-in/rule/get',
   );
 }
 
-/** 查询积分签到规则详情 */
-export function getSignInConfig(id: number) {
-  return requestClient.get<MemberSignInConfigApi.SignInConfig>(
-    `/member/sign-in/config/get?id=${id}`,
-  );
-}
-
-/** 新增积分签到规则 */
-export function createSignInConfig(data: MemberSignInConfigApi.SignInConfig) {
-  return requestClient.post('/member/sign-in/config/create', data);
-}
-
-/** 修改积分签到规则 */
-export function updateSignInConfig(data: MemberSignInConfigApi.SignInConfig) {
-  return requestClient.put('/member/sign-in/config/update', data);
-}
-
-/** 删除积分签到规则 */
-export function deleteSignInConfig(id: number) {
-  return requestClient.delete(`/member/sign-in/config/delete?id=${id}`);
+export function saveSignInRule(data: MemberSignInConfigApi.SignInRule) {
+  return requestClient.post('/member/sign-in/rule/save', data);
 }
