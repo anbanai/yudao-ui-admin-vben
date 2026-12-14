@@ -5,6 +5,7 @@ export namespace MemberConfigApi {
   export interface Config {
     id?: number;
     pointValidityDays: number;
+    levelReviewPeriodDays: number;
     pointDoubleStartTime?: null | string;
     pointDoubleEndTime?: null | string;
     pointDoubleTimezone: string;

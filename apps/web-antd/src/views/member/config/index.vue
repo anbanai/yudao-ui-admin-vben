@@ -74,7 +74,7 @@ onMounted(() => {
 
 <template>
   <Page auto-content-height>
-    <Card title="积分设置">
+    <Card title="会员与积分设置">
       <Form class="max-w-2xl" />
     </Card>
   </Page>

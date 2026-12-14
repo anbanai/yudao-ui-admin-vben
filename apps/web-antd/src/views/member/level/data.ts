@@ -39,13 +39,13 @@ export function useFormSchema(): VbenFormSchema[] {
     },
     {
       fieldName: 'consumptionThresholdYuan',
-      label: '年度累计消费门槛（元）',
+      label: '等级消费门槛（元）',
       component: 'InputNumber',
       componentProps: {
         class: '!w-full',
         min: 0,
         precision: 2,
-        placeholder: '请输入年度累计消费门槛（元）',
+        placeholder: '请输入等级消费门槛（元）',
       },
       rules: 'required',
     },
@@ -170,7 +170,7 @@ export function useGridColumns(): VxeTableGridOptions['columns'] {
     },
     {
       field: 'consumptionThreshold',
-      title: '年度累计消费门槛（元）',
+      title: '等级消费门槛（元）',
       minWidth: 180,
       formatter: ({ cellValue }) =>
         cellValue === null || cellValue === undefined

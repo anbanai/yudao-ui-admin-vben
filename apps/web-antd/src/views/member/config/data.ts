@@ -9,6 +9,14 @@ const clock = z
 
 export const schema: VbenFormSchema[] = [
   {
+    fieldName: 'levelReviewPeriodDays',
+    label: '会员等级保级周期（天）',
+    component: 'InputNumber',
+    rules: z.number().int().positive('周期必须大于 0'),
+    help: '达到该周期后按周期内净消费评定保级；升级或调整等级后重新计时。',
+    componentProps: { min: 1, precision: 0, class: '!w-full' },
+  },
+  {
     fieldName: 'pointValidityDays',
     label: '积分有效天数',
     component: 'InputNumber',
