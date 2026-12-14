@@ -5,6 +5,8 @@ export interface YouzanCustomerImportPreview {
   expiresAt: number | string;
   validCount: number;
   invalidCount: number;
+  updatePoints?: boolean;
+  updateLevel?: boolean;
   rows: Array<{
     legacyPoints?: null | number;
     levelName?: null | string;
@@ -24,14 +26,20 @@ export interface YouzanCustomerImportResult {
   importedRows?: number;
   skippedRows?: number;
   changedRows?: number;
+  updatePoints?: boolean;
+  updateLevel?: boolean;
   expiresAt?: null | number | string;
   rows: YouzanCustomerImportPreview['rows'];
 }
 
-export function previewYouzanCustomerImport(file: File) {
+export function previewYouzanCustomerImport(
+  file: File,
+  updatePoints = true,
+  updateLevel = true,
+) {
   return requestClient.upload<YouzanCustomerImportPreview>(
     '/member/youzan-import/preview',
-    { file },
+    { file, updatePoints, updateLevel },
   );
 }
 

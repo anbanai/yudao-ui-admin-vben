@@ -80,7 +80,7 @@ it('shows the points and membership level for each preview row after a file is c
     await vi.waitFor(() =>
       expect(host.querySelectorAll('tr.ant-table-row')).toHaveLength(2),
     );
-    expect(previewYouzanCustomerImport).toHaveBeenCalledWith(file);
+    expect(previewYouzanCustomerImport).toHaveBeenCalledWith(file, true, true);
     const rows = [...host.querySelectorAll('tr.ant-table-row')].map((row) =>
       [...row.querySelectorAll('td')].map((cell) => cell.textContent),
     );
@@ -100,9 +100,7 @@ it('shows the points and membership level for each preview row after a file is c
       .querySelector<HTMLButtonElement>('.ant-modal-confirm .ant-btn-primary')!
       .click();
     await vi.waitFor(() =>
-      expect(host.textContent).toContain(
-        '会员积分和等级已导入，可凭手机号领取',
-      ),
+      expect(host.textContent).toContain('会员资产已导入，可凭手机号领取'),
     );
     expect(confirmYouzanCustomerImport).toHaveBeenCalledWith(12);
     expect(host.querySelector('.ant-select')).toBeNull();

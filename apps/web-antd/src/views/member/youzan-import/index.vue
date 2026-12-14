@@ -14,6 +14,7 @@ import {
   Alert,
   Button,
   Card,
+  Checkbox,
   Input,
   Modal,
   Result,
@@ -38,13 +39,15 @@ const result = ref<YouzanCustomerImportResult>();
 const loading = ref(false);
 const historyOpen = ref(false);
 const batchNumber = ref('');
+const updatePoints = ref(true);
+const updateLevel = ref(true);
 const resultTitle = computed(() => {
   if (result.value?.status === 4) return '历史批次处理失败';
   if (result.value?.status === 3) return '历史批次等待系统处理';
   if (result.value?.status === 2) return '预览已过期';
   if (result.value?.status !== 1) return '批次尚未确认';
   return result.value.importedRows
-    ? '会员积分和等级已导入，可凭手机号领取'
+    ? '会员资产已导入，可凭手机号领取'
     : '批次已确认，无新增会员资产';
 });
 
@@ -96,7 +99,11 @@ async function handlePreview() {
   if (loading.value || !file.value) return;
   loading.value = true;
   try {
-    preview.value = await previewYouzanCustomerImport(file.value);
+    preview.value = await previewYouzanCustomerImport(
+      file.value,
+      updatePoints.value,
+      updateLevel.value,
+    );
     result.value = undefined;
     batchNumber.value = String(preview.value.batchId);
   } finally {
@@ -117,9 +124,11 @@ async function retryMigration() {
 function handleConfirm() {
   if (!preview.value || loading.value) return;
   const batchId = preview.value.batchId;
+  const { updatePoints: batchUpdatesPoints, updateLevel: batchUpdatesLevel } =
+    preview.value;
   Modal.confirm({
     title: '确认会员导入批次？',
-    content: '确认后，会员可在小程序验证导入时的手机号，领取对应的积分和等级。',
+    content: `本批将${batchUpdatesPoints ? '累加积分增量' : ''}${batchUpdatesPoints && batchUpdatesLevel ? '并' : ''}${batchUpdatesLevel ? '按等级取高更新等级' : ''}。已关联会员会自动到账；未关联手机号须由用户授权后领取。积分不是覆盖余额，也不能上传来源总余额。`,
     okText: '确认导入',
     cancelText: '返回预览',
     onOk: async () => {
@@ -139,7 +148,7 @@ function handleConfirm() {
 <template>
   <Page
     title="有赞客户积分导入"
-    description="上传有赞导出的客户 CSV 核对积分和等级。确认后，会员可在小程序验证手机号领取。"
+    description="上传有赞客户 CSV。已关联手机号的后续批次自动分配；首次需用户验证手机号。积分按本批增量累加，等级只升不降。"
   >
     <template #extra>
       <Space v-if="canQuery || canImport" wrap>
@@ -151,11 +160,27 @@ function handleConfirm() {
     </template>
 
     <div class="flex flex-col gap-4">
+      <Card v-if="canImport" title="导入内容">
+        <Space direction="vertical">
+          <Checkbox v-model:checked="updatePoints">
+导入积分增量（累加，不覆盖会员现有积分）
+</Checkbox>
+          <Checkbox v-model:checked="updateLevel">
+导入等级（只升不降）
+</Checkbox>
+        </Space>
+        <Alert
+          class="mt-3"
+          type="warning"
+          show-icon
+          message="积分列必须是本批新增增量，不是有赞当前积分余额；0 分不入账。"
+        />
+      </Card>
       <ImportUploadCard
         v-if="canImport"
         file-type="csv"
         :max-size-m-b="50"
-        :busy="loading"
+        :busy="loading || (!updatePoints && !updateLevel)"
         :file="file"
         @file="file = $event"
         @preview="handlePreview"
@@ -175,8 +200,10 @@ function handleConfirm() {
         </template>
         <p class="mb-3">
           通过校验 {{ preview.validCount }} 行 · 跳过
-          {{ preview.invalidCount }} 行 · 批次 {{ preview.batchId }} ·
-          {{ formatDateTime(preview.expiresAt) }} 到期
+          {{ preview.invalidCount }} 行 · 本批操作：{{
+            preview.updatePoints ? '积分累加 ' : ''
+          }}{{ preview.updateLevel ? '等级取高 ' : '' }}· 批次
+          {{ preview.batchId }} · {{ formatDateTime(preview.expiresAt) }} 到期
         </p>
         <Table
           :columns="columns"
