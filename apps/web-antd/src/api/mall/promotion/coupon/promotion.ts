@@ -20,3 +20,16 @@ export function createCouponPromotion(data: {
     data,
   );
 }
+
+export interface CouponPromotionPosterProduct {
+  id: number;
+  name: string;
+  picUrl?: string;
+}
+
+export function getCouponPromotionPosterProducts(templateId: number) {
+  return requestClient.get<CouponPromotionPosterProduct[]>(
+    '/promotion/coupon-promotion/poster-products',
+    { params: { templateId } },
+  );
+}

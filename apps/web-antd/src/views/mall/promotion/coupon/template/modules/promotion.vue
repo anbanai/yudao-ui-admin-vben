@@ -2,132 +2,147 @@
 import type { MallCouponTemplateApi } from '#/api/mall/promotion/coupon/couponTemplate';
 import type { CouponPromotion } from '#/api/mall/promotion/coupon/promotion';
 
-import { ref } from 'vue';
+import { onBeforeUnmount, ref } from 'vue';
 
 import { useVbenModal } from '@vben/common-ui';
 import { downloadFileFromBlobPart } from '@vben/utils';
 
-import { Button, Input, message } from 'ant-design-vue';
+import { Input, message } from 'ant-design-vue';
 
 import { createCouponPromotion } from '#/api/mall/promotion/coupon/promotion';
 import { getWxaQrcode } from '#/api/member/social';
 
 import { renderCouponPoster } from './coupon-poster';
+import { getCouponPosterProducts } from './coupon-poster-data';
 
 const generatingPoster = ref(false);
 const template = ref<MallCouponTemplateApi.CouponTemplate>();
 const source = ref('admin');
 const channel = ref('miniapp');
 const result = ref<CouponPromotion>();
+const posterUrl = ref('');
+let posterBlob: Blob | undefined;
 let key = '';
+
+function clearPoster() {
+  if (posterUrl.value) URL.revokeObjectURL(posterUrl.value);
+  posterUrl.value = '';
+  posterBlob = undefined;
+}
+
 const [Modal, modalApi] = useVbenModal({
-  confirmText: '生成推广内容',
+  confirmText: '生成并预览海报',
+  cancelText: '取消',
   onOpenChange(open: boolean) {
     if (open) {
+      clearPoster();
       template.value =
         modalApi.getData() as MallCouponTemplateApi.CouponTemplate;
       result.value = undefined;
       key = crypto.randomUUID();
       source.value = 'admin';
       channel.value = 'miniapp';
+      modalApi.setState({
+        cancelText: '取消',
+        confirmText: '生成并预览海报',
+        showCancelButton: true,
+        showConfirmButton: true,
+      });
+    } else {
+      clearPoster();
     }
   },
   async onConfirm() {
-    if (!template.value || result.value) return;
+    if (result.value && posterBlob) {
+      downloadPoster();
+      return;
+    }
+    if (!template.value || generatingPoster.value) return;
+    generatingPoster.value = true;
     modalApi.lock();
     try {
-      result.value = await createCouponPromotion({
+      const promotion = await createCouponPromotion({
         templateId: template.value.id,
         source: source.value,
         channel: channel.value,
         idempotencyKey: key,
       });
+      // Keep a successfully created promotion so a transient poster-generation
+      // failure can be retried without creating a different tracking code.
+      result.value = promotion;
+      const [code, products] = await Promise.all([
+        getWxaQrcode({
+          path: 'pages/coupon/detail',
+          scene: promotion.shortCode,
+          width: 280,
+        }),
+        getCouponPosterProducts(template.value.id),
+      ]);
+      posterBlob = await renderCouponPoster(template.value, code, products);
+      posterUrl.value = URL.createObjectURL(posterBlob);
+      modalApi.setState({
+        cancelText: '关闭',
+        confirmText: '下载海报',
+        showCancelButton: true,
+        showConfirmButton: true,
+      });
+    } catch {
+      message.error(
+        result.value ? '海报生成失败，请重试' : '推广内容生成失败，请重试',
+      );
     } finally {
+      generatingPoster.value = false;
       modalApi.unlock();
     }
   },
+  onCancel() {
+    modalApi.close();
+  },
+  onClosed: clearPoster,
 });
-async function downloadPoster() {
-  const promotion = result.value;
-  const currentTemplate = template.value;
-  if (!promotion || !currentTemplate || generatingPoster.value) return;
-  generatingPoster.value = true;
-  try {
-    const code = await getWxaQrcode({
-      path: 'pages/coupon/detail',
-      scene: promotion.shortCode,
-      width: 280,
-    });
-    const source = await renderCouponPoster(currentTemplate, code);
-    downloadFileFromBlobPart({
-      fileName: `${currentTemplate.name}-领券海报.png`,
-      source,
-    });
-  } catch {
-    message.error('领券海报生成失败，请重试');
-  } finally {
-    generatingPoster.value = false;
-  }
+
+function downloadPoster() {
+  if (!posterBlob || !template.value) return;
+  downloadFileFromBlobPart({
+    fileName: `${template.value.name}-领券海报.png`,
+    source: posterBlob,
+  });
 }
-async function copyPath() {
-  try {
-    await navigator.clipboard.writeText(result.value!.miniProgramPath);
-    message.success('已复制小程序路径');
-  } catch {
-    message.warning('自动复制失败，请手动选中路径复制');
-  }
-}
-async function sharePromotion() {
-  const promotion = result.value;
-  const currentTemplate = template.value;
-  if (!promotion || !currentTemplate) return;
-  const text = `${currentTemplate.name}\n打开微信小程序领取：${promotion.miniProgramPath}`;
-  try {
-    if (navigator.share) {
-      await navigator.share({ title: currentTemplate.name, text });
-      return;
-    }
-    await navigator.clipboard.writeText(text);
-    message.success('已复制推广内容');
-  } catch (error) {
-    if ((error as DOMException)?.name !== 'AbortError') {
-      message.warning('分享失败，请复制推广内容后发送');
-    }
-  }
-}
+
+onBeforeUnmount(clearPoster);
 </script>
 <template>
-  <Modal title="优惠券推广">
-    <div class="space-y-3">
-      <p>模板：{{ template?.name }}</p>
-      <div>
+  <Modal title="优惠券推广" class="coupon-promotion-modal w-[720px]">
+    <div v-if="!result || !posterUrl" class="space-y-4">
+      <p class="text-base font-medium">模板：{{ template?.name }}</p>
+      <div class="space-y-1">
         <p>来源</p>
         <Input
           v-model:value="source"
           aria-label="推广来源"
-          :disabled="!!result"
+          :disabled="generatingPoster || !!result"
           :maxlength="64"
         />
       </div>
-      <div>
+      <div class="space-y-1">
         <p>渠道</p>
         <Input
           v-model:value="channel"
           aria-label="推广渠道"
-          :disabled="!!result"
+          :disabled="generatingPoster || !!result"
           :maxlength="64"
         />
       </div>
-      <template v-if="result">
-        <p>推广码：{{ result.shortCode }}</p>
-        <p>小程序路径</p>
-        <Input.TextArea :value="result.miniProgramPath" readonly :rows="3" />
-        <Button @click="copyPath">复制路径</Button>
-        <Button @click="sharePromotion">分享推广内容</Button>
-        <Button :loading="generatingPoster" @click="downloadPoster">
-          下载领券海报
-        </Button>
-      </template>
+      <p v-if="result" role="status" class="text-muted-foreground">
+        推广内容已生成，正在准备海报…
+      </p>
+    </div>
+    <div v-else class="flex justify-center">
+      <img
+        :src="posterUrl"
+        :alt="`${template?.name ?? '优惠券'}推广海报`"
+        class="max-h-[65vh] max-w-full rounded-lg object-contain shadow-md"
+      />
     </div>
   </Modal>
 </template>
