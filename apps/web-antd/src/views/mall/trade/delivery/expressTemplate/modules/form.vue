@@ -165,7 +165,7 @@ const [Modal, modalApi] = useVbenModal({
       ) as MallDeliveryExpressTemplateApi.DeliveryExpressTemplate;
       const card = cards.value.find((item) => item.id === data.billingCardId);
       if (card?.shippingDetailsComplete === false) {
-        message.warning('请先补全月结卡的寄件资料和默认工作站');
+        message.warning('请先补全月结卡的寄件资料');
         return;
       }
       if (props.merchantConsole) {
@@ -330,7 +330,7 @@ onMounted(async () => {
                     ? '寄件资料完整'
                     : '待补全寄件资料',
                   card.shippingDetailsComplete === false
-                    ? '请补全寄件资料和默认工作站'
+                    ? '请补全寄件资料'
                     : '',
                 ]
                   .filter(Boolean)

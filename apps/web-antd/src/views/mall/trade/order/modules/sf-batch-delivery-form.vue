@@ -37,24 +37,12 @@ const retrying = ref(false);
 const printing = ref(false);
 const submitted = ref(false);
 const devices = ref<MallSfLogisticsApi.PrintDeviceOption[]>([]);
-const legacyDeviceId = ref<number>();
-const canChooseLegacyDevice = computed(
-  () =>
-    orders.value.length > 0 &&
-    orders.value.every((order) => {
-      const pending = order.subOrders?.filter((item) => item.status === 10);
-      return !!pending?.length && pending.every((item) => !item.shippingCardId);
-    }),
-);
-const legacyOverride = computed(() =>
-  canChooseLegacyDevice.value && legacyDeviceId.value
-    ? { deviceId: legacyDeviceId.value }
-    : {},
-);
+const selectedDeviceId = ref<number>();
 function deviceLabel(id?: number) {
-  if (!id) return '自动选择工作站';
+  if (!id) return '请选择打印工作站';
   return (
-    devices.value.find((device) => device.id === id)?.name || `工作站 #${id}`
+    devices.value.find((device) => device.id === id)?.name ||
+    `PrintStation-${id}`
   );
 }
 const parcelColumns = [
@@ -68,7 +56,7 @@ const summary = computed(() => summarizeBatchResults(results.value));
 const displayResults = computed(() =>
   results.value.map((result) => ({
     ...result,
-    workstation: deviceLabel(result.deviceId ?? result.defaultDeviceId),
+    workstation: deviceLabel(result.deviceId ?? selectedDeviceId.value),
     orderNo:
       result.orderNo ||
       orders.value.find((order) => order.id === result.orderId)?.no ||
@@ -119,21 +107,23 @@ const previewRows = computed(() =>
       subOrderNo: subOrder.no || subOrder.id,
       shippingCardName: subOrder.shippingCardName || '原寄件配置',
       senderCity: subOrder.senderCity || '—',
-      workstation: subOrder.shippingCardId
-        ? '月结卡当前默认工作站'
-        : deviceLabel(subOrder.defaultDeviceId),
+      workstation: deviceLabel(selectedDeviceId.value),
     }));
   }),
 );
 
 async function retryRow(orderId: number, subOrderId?: number) {
   if (!subOrderId || retrying.value) return;
+  if (!selectedDeviceId.value) {
+    message.warning('请选择在线打印工作站');
+    return;
+  }
   retrying.value = true;
   try {
     const result = await createSfWaybill({
       orderId,
       subOrderId,
-      ...legacyOverride.value,
+      deviceId: selectedDeviceId.value,
     });
     results.value = results.value.map((item) =>
       item.orderId === orderId && item.subOrderId === subOrderId
@@ -161,6 +151,10 @@ const [Modal, modalApi] = useVbenModal({
       message.warning('请选择 1 至 100 个待发货快递订单');
       return;
     }
+    if (!selectedDeviceId.value) {
+      message.warning('请选择在线打印工作站');
+      return;
+    }
     printing.value = true;
     modalApi.lock();
     try {
@@ -168,9 +162,12 @@ const [Modal, modalApi] = useVbenModal({
         orderIds.length === 1
           ? await createOrderSfWaybills({
               orderId: orderIds[0]!,
-              ...legacyOverride.value,
+              deviceId: selectedDeviceId.value,
             })
-          : await batchCreateSfWaybills({ orderIds, ...legacyOverride.value });
+          : await batchCreateSfWaybills({
+              orderIds,
+              deviceId: selectedDeviceId.value,
+            });
       submitted.value = true;
       emit('success');
       if (summary.value.failed === 0) {
@@ -194,7 +191,7 @@ const [Modal, modalApi] = useVbenModal({
       return;
     }
     const data = modalApi.getData() as { orders?: MallOrderApi.Order[] };
-    legacyDeviceId.value = undefined;
+    selectedDeviceId.value = undefined;
     devices.value = [];
     results.value = [];
     submitted.value = false;
@@ -230,15 +227,12 @@ const [Modal, modalApi] = useVbenModal({
           </span>
         </div>
       </Descriptions.Item>
-      <Descriptions.Item
-        v-if="!submitted && canChooseLegacyDevice"
-        label="旧版履约单打印工作站"
-      >
+      <Descriptions.Item label="打印工作站">
         <Select
-          v-model:value="legacyDeviceId"
+          v-model:value="selectedDeviceId"
           allow-clear
           class="w-full"
-          placeholder="自动选择在线工作站"
+          placeholder="请选择在线打印工作站"
           :field-names="{ label: 'name', value: 'id' }"
           :options="devices"
         />
@@ -295,7 +289,7 @@ const [Modal, modalApi] = useVbenModal({
               已打印
             </Tag>
             <Tag v-else color="red">
-              {{ record.printStatus || record.status || 'FAILED' }}
+              {{ '失败' }}
             </Tag>
           </template>
           <template v-else-if="column.key === 'message'">

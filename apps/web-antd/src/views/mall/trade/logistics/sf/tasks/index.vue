@@ -34,7 +34,10 @@ async function load() {
   deviceNames.value = new Map(
     devices
       .filter((device) => device.id !== undefined)
-      .map((device) => [device.id!, device.deviceName || String(device.id)]),
+      .map((device) => [
+        device.id!,
+        device.deviceName || `PrintStation-${device.id}`,
+      ]),
   );
 }
 function color(status: string) {
@@ -89,7 +92,10 @@ onMounted(load);
           {{ record.autoRetryCount || 0 }} / 3
         </template>
         <template v-else-if="column.key === 'device'">
-          {{ deviceNames.get(record.deviceId) || record.deviceId }}
+          {{
+            deviceNames.get(record.deviceId) ||
+            (record.deviceId ? `PrintStation-${record.deviceId}` : '-')
+          }}
         </template>
       </template>
     </Table>

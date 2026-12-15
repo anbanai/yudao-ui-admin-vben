@@ -20,7 +20,6 @@ vi.mock('#/api/mall/trade/logistics/shipping-card', () => ({
 const card = {
   id: 2,
   merchantId: 7,
-  defaultDeviceId: 5,
   name: '杭州仓',
   maskedMonthlyCard: '******1234',
   senderName: '陈',
@@ -58,8 +57,9 @@ it('shows masked card, origin and device without authorization controls', async 
   vi.mocked(getMerchantShippingCards).mockResolvedValue([card]);
   const host = mount();
   await vi.waitFor(() => expect(host.textContent).toContain('******1234'));
-  for (const text of ['文一路', '杭州市', '杭州打印机', '寄件资料完整'])
+  for (const text of ['文一路', '杭州市', '寄件资料完整'])
     expect(host.textContent).toContain(text);
+  expect(host.textContent).not.toContain('默认打印工作站');
   expect(host.textContent).not.toContain('手动核验授权');
   expect(host.textContent).not.toContain('已授权');
   expect(host.textContent).not.toContain('待确认');
@@ -120,7 +120,6 @@ it('edits migrated sender settings without resubmitting the secret or the mercha
       senderDistrict: card.senderDistrict,
       senderCity: card.senderCity,
       senderAddress: '文二路',
-      defaultDeviceId: 5,
     }),
   );
 });

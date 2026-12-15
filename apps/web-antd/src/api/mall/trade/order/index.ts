@@ -79,7 +79,6 @@ export namespace MallOrderApi {
     shippingCardId?: number;
     shippingCardName?: string;
     senderCity?: string;
-    defaultDeviceId?: number;
     buyerRemark?: string;
     status?: number;
     productCount?: number;

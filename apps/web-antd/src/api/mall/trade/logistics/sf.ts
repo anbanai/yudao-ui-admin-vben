@@ -43,7 +43,6 @@ export namespace MallSfLogisticsApi {
     shippingCardId?: number;
     shippingCardName?: string;
     senderCity?: string;
-    defaultDeviceId?: number;
     merchantMonthlyCardMasked?: string;
     orderNo: string;
     providerOrderNo: string;
@@ -149,7 +148,7 @@ export const testPrintDevice = (
     data,
   );
 export const createSfWaybill = (data: {
-  deviceId?: number;
+  deviceId: number;
   orderId: number;
   sfDelegateMerchantId?: number;
   subOrderId: number;
@@ -159,7 +158,7 @@ export const createSfWaybill = (data: {
     data,
   );
 export const batchCreateSfWaybills = (data: {
-  deviceId?: number;
+  deviceId: number;
   orderIds: number[];
 }) =>
   requestClient.post<MallSfLogisticsApi.Waybill[]>(
@@ -167,7 +166,7 @@ export const batchCreateSfWaybills = (data: {
     data,
   );
 export const createOrderSfWaybills = (data: {
-  deviceId?: number;
+  deviceId: number;
   orderId: number;
 }) =>
   requestClient.post<MallSfLogisticsApi.Waybill[]>(

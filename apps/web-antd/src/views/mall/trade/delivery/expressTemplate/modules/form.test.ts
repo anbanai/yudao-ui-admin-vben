@@ -214,9 +214,7 @@ it('explains why an incomplete registered card cannot be selected', async () => 
   app = createApp(TemplateForm, { merchantConsole: true });
   app.mount(root);
   await modal.onOpenChange(true);
-  await vi.waitFor(() =>
-    expect(root.textContent).toContain('请补全寄件资料和默认工作站'),
-  );
+  await vi.waitFor(() => expect(root.textContent).toContain('请补全寄件资料'));
   expect(root.querySelector<HTMLButtonElement>('#card')?.disabled).toBe(true);
 });
 

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { FormInstance } from 'ant-design-vue';
 
-import type { MallSfLogisticsApi } from '#/api/mall/trade/logistics/sf';
 import type {
   CreateShippingCard,
   ShippingCard,
@@ -16,20 +15,17 @@ import {
   Form,
   Input,
   Modal,
-  Select,
   Table,
   Tag,
 } from 'ant-design-vue';
 
 import {
   createMerchantShippingCard,
-  getMerchantPrintDevices,
   getMerchantShippingCards,
   updateMerchantShippingCard,
 } from '#/api/mall/trade/logistics/shipping-card';
 
 const cards = ref<ShippingCard[]>([]);
-const devices = ref<MallSfLogisticsApi.Device[]>([]);
 const loading = ref(false);
 const loadFailed = ref(false);
 const open = ref(false);
@@ -61,7 +57,6 @@ const columns = [
   { title: '月结卡名称', dataIndex: 'name' },
   { title: '卡号', dataIndex: 'maskedMonthlyCard' },
   { title: '发件地址', key: 'address' },
-  { title: '默认打印工作站', key: 'device' },
   { title: '寄件资料', key: 'details' },
   { title: '操作', key: 'action' },
 ];
@@ -70,12 +65,7 @@ async function load() {
   loading.value = true;
   loadFailed.value = false;
   try {
-    const [list, availableDevices] = await Promise.all([
-      getMerchantShippingCards(),
-      getMerchantPrintDevices(),
-    ]);
-    cards.value = list;
-    devices.value = availableDevices;
+    cards.value = await getMerchantShippingCards();
   } catch {
     loadFailed.value = true;
   } finally {
@@ -100,15 +90,8 @@ function startEdit(id: number) {
     senderCity: card.senderCity,
     senderDistrict: card.senderDistrict,
     senderAddress: card.senderAddress,
-    defaultDeviceId: card.defaultDeviceId,
   };
   open.value = true;
-}
-function deviceName(id?: number) {
-  if (!id) return '待设置';
-  return (
-    devices.value.find((item) => item.id === id)?.deviceName || `工作站 #${id}`
-  );
 }
 async function save() {
   if (saving.value) return;
@@ -145,11 +128,7 @@ onMounted(load);
       show-icon
       message="资料齐全即可配置运费模板并提交顺丰下单，实际出单结果以顺丰返回为准。"
     />
-    <Alert
-      v-if="loadFailed"
-      type="warning"
-      message="寄件月结卡或工作站加载失败"
-    >
+    <Alert v-if="loadFailed" type="warning" message="寄件月结卡加载失败">
       <template #action>
         <Button size="small" @click="load">重试</Button>
       </template>
@@ -175,9 +154,6 @@ onMounted(load);
               .filter(Boolean)
               .join(' ')
           }}<br />{{ record.senderName }} {{ record.senderPhone }}
-        </template>
-        <template v-else-if="column.key === 'device'">
-          {{ deviceName(record.defaultDeviceId) }}
         </template>
         <template v-else-if="column.key === 'details'">
           <Tag :color="record.shippingDetailsComplete ? 'green' : 'orange'">
@@ -243,20 +219,6 @@ onMounted(load);
             <Input v-model:value="form[key]" :maxlength="max" />
           </Form.Item>
         </div>
-        <Form.Item
-          label="默认打印工作站"
-          name="defaultDeviceId"
-          :rules="[{ required: true, message: '请选择默认打印工作站' }]"
-        >
-          <Select
-            v-model:value="form.defaultDeviceId"
-            :options="
-              devices.filter((item) => item.status === 0 && !item.pending)
-            "
-            :field-names="{ label: 'deviceName', value: 'id' }"
-            placeholder="请选择工作站"
-          />
-        </Form.Item>
       </Form>
     </Modal>
   </Card>

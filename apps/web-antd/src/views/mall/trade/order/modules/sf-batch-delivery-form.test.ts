@@ -1,4 +1,4 @@
-import { createApp, defineComponent, h } from 'vue';
+import { createApp, defineComponent, h, nextTick } from 'vue';
 
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -45,13 +45,12 @@ afterEach(() => {
   document.body.replaceChildren();
   vi.clearAllMocks();
 });
-it('previews and prints individual origins with their own workstations and retries just the failed parcel', async () => {
+it('requires a selected workstation for printing and retrying failed parcels', async () => {
   const west = {
     id: 11,
     shippingCardId: 7,
     shippingCardName: '西仓卡',
     senderCity: '成都',
-    defaultDeviceId: 21,
     status: 10,
   };
   const east = {
@@ -59,7 +58,6 @@ it('previews and prints individual origins with their own workstations and retri
     shippingCardId: 8,
     shippingCardName: '东仓卡',
     senderCity: '宁波',
-    defaultDeviceId: 22,
     status: 10,
   };
   modal.getData.mockReturnValue({
@@ -84,7 +82,6 @@ it('previews and prints individual origins with their own workstations and retri
     reused: false,
     senderCity: '成都',
     shippingCardName: '西仓卡',
-    defaultDeviceId: 21,
   };
   const failed = {
     ...waybill,
@@ -94,7 +91,6 @@ it('previews and prints individual origins with their own workstations and retri
     printStatus: 'FAILED' as const,
     senderCity: '宁波',
     shippingCardName: '东仓卡',
-    defaultDeviceId: 22,
   };
   vi.mocked(batchCreateSfWaybills).mockResolvedValue([waybill, failed]);
   vi.mocked(createSfWaybill).mockResolvedValue({
@@ -108,7 +104,7 @@ it('previews and prints individual origins with their own workstations and retri
   app.mount(host);
   await modal.open!(true);
   for (const label of [
-    '月结卡当前默认工作站',
+    '请选择在线打印工作站',
     '成都',
     '宁波',
     '东仓卡',
@@ -118,18 +114,54 @@ it('previews and prints individual origins with their own workstations and retri
   expect(host.textContent).not.toContain('旧版履约单打印工作站');
   expect(batchCreateSfWaybills).not.toHaveBeenCalled();
   await modal.submit!();
-  expect(batchCreateSfWaybills).toHaveBeenCalledWith({ orderIds: [1, 2] });
+  expect(batchCreateSfWaybills).not.toHaveBeenCalled();
+  (host.querySelector('.ant-select-selector') as HTMLElement).dispatchEvent(
+    new MouseEvent('mousedown', { bubbles: true }),
+  );
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain('西仓打印机'),
+  );
+  const option = [...document.querySelectorAll('.ant-select-item-option')].find(
+    (item) => item.textContent?.includes('西仓打印机'),
+  ) as HTMLElement;
+  option.click();
+  await modal.submit!();
+  expect(batchCreateSfWaybills).toHaveBeenCalledWith({
+    orderIds: [1, 2],
+    deviceId: 21,
+  });
   const retry = [...host.querySelectorAll('button')].find((button) =>
     button.textContent?.includes('重试此履约单'),
   );
+  const clear = host.querySelector('.ant-select-clear') as HTMLElement;
+  clear.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  await nextTick();
+  retry!.click();
+  expect(createSfWaybill).not.toHaveBeenCalled();
+  (host.querySelector('.ant-select-selector') as HTMLElement).dispatchEvent(
+    new MouseEvent('mousedown', { bubbles: true }),
+  );
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain('西仓打印机'),
+  );
+  (
+    [...document.querySelectorAll('.ant-select-item-option')].find((item) =>
+      item.textContent?.includes('西仓打印机'),
+    ) as HTMLElement
+  ).click();
+  await nextTick();
   retry!.click();
   await vi.waitFor(() =>
     expect(host.textContent).not.toContain('重试此履约单'),
   );
-  expect(createSfWaybill).toHaveBeenCalledWith({ orderId: 1, subOrderId: 12 });
+  expect(createSfWaybill).toHaveBeenCalledWith({
+    orderId: 1,
+    subOrderId: 12,
+    deviceId: 21,
+  });
   modal.getData.mockReturnValue({
     orders: [{ id: 2, subOrders: [{ id: 13, status: 10 }] }],
   });
   await modal.open!(true);
-  expect(host.textContent).toContain('旧版履约单打印工作站');
+  expect(host.textContent).toContain('请选择在线打印工作站');
 });

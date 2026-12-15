@@ -46,7 +46,6 @@ export namespace MerchantWorkbenchApi {
     shippingCardId?: number;
     shippingCardName?: string;
     senderCity?: string;
-    defaultDeviceId?: number;
     logisticsNo?: string;
     createTime?: string;
     deliveryTime?: string;

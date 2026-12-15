@@ -117,7 +117,7 @@ onMounted(load);
           show-icon
           type="warning"
           message="顺丰发货设置尚未完成"
-          description="请补齐默认寄件产品、重量、可用面单纸张和退货地址。各仓月结卡、发件资料与工作站在上方统一管理。"
+          description="请补齐默认寄件产品、重量、可用面单纸张和退货地址。各仓月结卡和发件资料在上方管理，打单时选择在线工作站。"
         />
         <h3 class="mb-4 text-base font-medium">默认寄件设置</h3>
         <div class="grid gap-x-5 md:grid-cols-2">

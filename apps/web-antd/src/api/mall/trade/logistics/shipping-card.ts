@@ -17,13 +17,11 @@ export interface ShippingCard extends ShippingCardAddress {
   name: string;
   maskedMonthlyCard: string;
   shippingDetailsComplete?: boolean;
-  defaultDeviceId?: number;
 }
 
 export interface CreateShippingCard extends ShippingCardAddress {
   name: string;
   monthlyCard: string;
-  defaultDeviceId?: number;
 }
 
 const merchantBase = '/trade/merchant/logistics/shipping-card';
