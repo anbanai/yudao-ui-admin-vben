@@ -26,12 +26,14 @@ vi.mock('#/api/member/youzan-import', () => ({
   previewYouzanCustomerImport: vi.fn(),
 }));
 
-it('shows the points and membership level for each preview row after a file is chosen', async () => {
+it('shows assets and requires a fresh preview after changing import options', async () => {
   const preview = {
     batchId: 12,
     expiresAt: 1_795_876_766_319,
     validCount: 2,
     invalidCount: 0,
+    updatePoints: true,
+    updateLevel: true,
     rows: [
       {
         rowNumber: 2,
@@ -52,6 +54,8 @@ it('shows the points and membership level for each preview row after a file is c
   vi.mocked(previewYouzanCustomerImport).mockResolvedValue(preview);
   vi.mocked(confirmYouzanCustomerImport).mockResolvedValue({
     ...preview,
+    batchId: 13,
+    updateLevel: false,
     status: 1,
     importedRows: 2,
     merchantId: null,
@@ -90,6 +94,23 @@ it('shows the points and membership level for each preview row after a file is c
     ]);
     expect(host.textContent).not.toContain('1795876766319');
 
+    const level = host.querySelectorAll<HTMLInputElement>(
+      'input[type=checkbox]',
+    )[1]!;
+    level.click();
+    await vi.waitFor(() => expect(button('确认导入')).toBeUndefined());
+    vi.mocked(previewYouzanCustomerImport).mockResolvedValueOnce({
+      ...preview,
+      batchId: 13,
+      updateLevel: false,
+    });
+    submit.click();
+    await vi.waitFor(() => expect(button('确认导入')).toBeTruthy());
+    expect(previewYouzanCustomerImport).toHaveBeenLastCalledWith(
+      file,
+      true,
+      false,
+    );
     button('确认导入').click();
     await vi.waitFor(() =>
       expect(
@@ -102,7 +123,7 @@ it('shows the points and membership level for each preview row after a file is c
     await vi.waitFor(() =>
       expect(host.textContent).toContain('会员资产已导入，可凭手机号领取'),
     );
-    expect(confirmYouzanCustomerImport).toHaveBeenCalledWith(12);
+    expect(confirmYouzanCustomerImport).toHaveBeenCalledWith(13);
     expect(host.querySelector('.ant-select')).toBeNull();
   } finally {
     Modal.destroyAll();

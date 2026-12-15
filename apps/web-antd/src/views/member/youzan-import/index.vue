@@ -74,6 +74,10 @@ watch(file, () => {
   result.value = undefined;
 });
 
+watch([updatePoints, updateLevel], () => {
+  preview.value = undefined;
+});
+
 async function download() {
   downloadFileFromBlobPart({
     fileName: '有赞客户积分模板.csv',
@@ -97,6 +101,7 @@ async function lookup(id: string) {
 
 async function handlePreview() {
   if (loading.value || !file.value) return;
+  preview.value = undefined;
   loading.value = true;
   try {
     preview.value = await previewYouzanCustomerImport(
@@ -162,12 +167,12 @@ function handleConfirm() {
     <div class="flex flex-col gap-4">
       <Card v-if="canImport" title="导入内容">
         <Space direction="vertical">
-          <Checkbox v-model:checked="updatePoints">
-导入积分增量（累加，不覆盖会员现有积分）
-</Checkbox>
-          <Checkbox v-model:checked="updateLevel">
-导入等级（只升不降）
-</Checkbox>
+          <Checkbox v-model:checked="updatePoints" :disabled="loading">
+            导入积分增量（累加，不覆盖会员现有积分）
+          </Checkbox>
+          <Checkbox v-model:checked="updateLevel" :disabled="loading">
+            导入等级（只升不降）
+          </Checkbox>
         </Space>
         <Alert
           class="mt-3"
