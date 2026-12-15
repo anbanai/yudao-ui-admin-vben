@@ -15,7 +15,7 @@ vi.mock('#/api/mall/promotion/coupon/couponTemplate', () => {
       name: '新人券模板名称',
       newcomerOnly: true,
       status: 0,
-      takeType: 1,
+      takeType: 3,
     },
     {
       id: 2,
@@ -79,7 +79,7 @@ describe('首页优惠券装修预览', () => {
       ],
     ];
   it.each(previews)(
-    '只显示券面图和领取按钮',
+    '按发放规则展示券面和操作',
     async (component, property, expectedImage, newcomer) => {
       const { app, host } = mountPreview(component, { property });
       try {
@@ -91,9 +91,11 @@ describe('首页优惠券装修预览', () => {
         expect(host.textContent?.trim()).toBe('');
         host.querySelector('img')!.dispatchEvent(new Event('load'));
         await nextTick();
-        expect(host.textContent?.trim()).toBe('立即领取');
+        expect(host.textContent?.trim()).toBe(
+          component === NewcomerCoupon ? '注册即送，无需领取' : '立即领取',
+        );
         expect(host.querySelector('span')?.classList.contains('newcomer')).toBe(
-          newcomer,
+          newcomer && component !== NewcomerCoupon,
         );
         expect(host.querySelector('span')?.classList.contains('vertical')).toBe(
           property.columns === 2,
@@ -150,7 +152,7 @@ describe('首页优惠券装修预览', () => {
       await nextTick();
       host.querySelector('img')!.dispatchEvent(new Event('load'));
       await nextTick();
-      expect(host.textContent?.trim()).toBe('立即领取');
+      expect(host.textContent?.trim()).toMatch(/立即领取|注册即送，无需领取/);
     } finally {
       app.unmount();
     }

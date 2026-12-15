@@ -6,11 +6,15 @@ import { computed } from 'vue';
 import { Alert, Button } from 'ant-design-vue';
 
 import { isCouponSendBatchTerminal, readBatchSnapshot } from './send-session';
-const props = defineProps<{
-  batch: MallCouponApi.SendBatch;
-  busy: boolean;
-  uncertain: boolean;
-}>();
+const props = withDefaults(
+  defineProps<{
+    allowDiscard?: boolean;
+    batch: MallCouponApi.SendBatch;
+    busy: boolean;
+    uncertain: boolean;
+  }>(),
+  { allowDiscard: true },
+);
 defineEmits<{ cancel: []; confirm: []; discard: []; recover: [] }>();
 const snapshot = computed(() => readBatchSnapshot(props.batch));
 const terminal = computed(() => isCouponSendBatchTerminal(props.batch.status));
@@ -29,7 +33,11 @@ const blocked = computed(
     <Alert
       v-if="uncertain"
       type="warning"
-      message="操作结果待确认，请查询、按同一批次重试发放或安全作废。终态确认前不要新建批次。"
+      :message="
+        allowDiscard === false
+          ? '操作结果待确认，请查询或按同一批次重试发放。'
+          : '操作结果待确认，请查询、按同一批次重试发放或安全作废。'
+      "
     />
     <Alert
       v-else-if="batch.status === 1"
@@ -103,7 +111,7 @@ const blocked = computed(
       {{ snapshot.template.productScopeValues?.join('，') }}
     </p>
     <p v-if="snapshot.template.newcomerOnly">
-      新人专享，领取资格以后台校验为准。
+      这张券限制新人主动领取。指定发放以本批次名单为准。
     </p>
     <p>
       使用门槛 {{ (snapshot.template.usePrice / 100).toFixed(2) }} 元；{{
@@ -163,7 +171,7 @@ const blocked = computed(
         {{ uncertain ? '按此批次重试' : '确认发放' }}
       </Button>
       <Button
-        v-if="uncertain && batch.status === 0"
+        v-if="allowDiscard !== false && uncertain && batch.status === 0"
         v-access:code="['promotion:coupon:send']"
         data-testid="discard"
         danger

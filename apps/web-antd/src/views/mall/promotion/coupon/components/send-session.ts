@@ -6,7 +6,7 @@ import { reactive } from 'vue';
 type SendRequest = Omit<MallCouponApi.CouponSendReqVO, 'idempotencyKey'>;
 type Batch = MallCouponApi.SendBatch;
 interface SendApi {
-  cancel: (batchId: number) => Promise<Batch>;
+  cancel?: (batchId: number) => Promise<Batch>;
   preview: (request: MallCouponApi.CouponSendReqVO) => Promise<Batch>;
   submit: (batchId: number) => Promise<Batch>;
   read: (batchId: number) => Promise<Batch>;
@@ -130,6 +130,8 @@ export function createCouponSendSession(
     },
     async discard() {
       if (state.busy || isCouponSendBatchTerminal(state.batch?.status)) return;
+      const cancel = api.cancel;
+      if (!cancel) throw new Error('当前发券入口不支持作废批次');
       const batch = state.batch;
       if (!batch || batch.status !== 0) throw new Error('请先恢复待提交批次');
       if (pendingId() && pendingId() !== batch.id) {
@@ -138,7 +140,7 @@ export function createCouponSendSession(
       }
       state.busy = true;
       try {
-        await resolvePending(batch.id, api.cancel);
+        await resolvePending(batch.id, cancel);
       } finally {
         state.busy = false;
       }

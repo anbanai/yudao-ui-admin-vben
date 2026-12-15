@@ -148,7 +148,7 @@ onMounted(async () => {
     <!-- 优惠券选择弹窗 -->
     <CouponSelect
       ref="selectRef"
-      :take-type="CouponTemplateTakeTypeEnum.ADMIN.type"
+      :take-type="CouponTemplateTakeTypeEnum.USER.type"
       @change="handleChange"
     />
   </div>

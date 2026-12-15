@@ -5,6 +5,8 @@ import type { MallCouponTemplateApi } from '#/api/mall/promotion/coupon/couponTe
 
 import { ref, watch } from 'vue';
 
+import { CouponTemplateTakeTypeEnum } from '@vben/constants';
+
 import { getCouponTemplate } from '#/api/mall/promotion/coupon/couponTemplate';
 
 import Artwork from './artwork.vue';
@@ -28,8 +30,8 @@ watch(
       if (
         !result ||
         result.status !== 0 ||
-        result.takeType !== 1 ||
-        !result.newcomerOnly
+        (result.takeType !== CouponTemplateTakeTypeEnum.REGISTER.type &&
+          result.takeType !== CouponTemplateTakeTypeEnum.USER.type)
       ) {
         error.value = '新人券模板不可用';
         return;
@@ -46,6 +48,9 @@ watch(
   <Artwork
     v-if="template"
     newcomer
+    :registration-gift="
+      template.takeType === CouponTemplateTakeTypeEnum.REGISTER.type
+    "
     :image="property.style?.bgType === 'img' ? property.style.bgImg : undefined"
   />
   <p v-else>

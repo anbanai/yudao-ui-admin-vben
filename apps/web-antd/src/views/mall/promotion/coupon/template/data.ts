@@ -201,7 +201,7 @@ export function processCouponSubmitData(
     takeLimitCount:
       formValues.takeType === CouponTemplateTakeTypeEnum.USER.type
         ? formValues.takeLimitCount
-        : -1,
+        : 1,
   } as MallCouponTemplateApi.CouponTemplate;
 }
 
@@ -492,20 +492,23 @@ export function useFormSchema(
     },
     {
       fieldName: 'takeType',
-      label: '领取方式',
+      label: '发放规则',
+      help: '普通优惠券可主动领取或由后台指定发放。新人券在注册时自动发放，无需领取。',
       component: 'RadioGroup',
       componentProps: {
-        options: getDictOptions(DICT_TYPE.PROMOTION_COUPON_TAKE_TYPE, 'number'),
+        options: Object.values(CouponTemplateTakeTypeEnum).map(
+          ({ name, type }) => ({ label: name, value: type }),
+        ),
       },
       rules: 'required',
       defaultValue: CouponTemplateTakeTypeEnum.USER.type,
     },
     {
       fieldName: 'newcomerOnly',
-      label: '首页新人券',
+      label: '新人专享',
       component: 'Switch',
       defaultValue: false,
-      help: '开启后，首页新人券组件可选用此模板。包括领券中心在内的所有主动领取入口仅限新客领取。',
+      help: '仅普通优惠券可开启。开启后仅符合新人资格的用户可主动领取，也可投放到新人专区；后台仍可指定发放。',
       dependencies: {
         triggerFields: ['takeType'],
         resolve({ values }) {
@@ -718,12 +721,12 @@ export function useGridColumns(
     },
     {
       field: 'takeType',
-      title: '领取方式',
+      title: '发放规则',
       minWidth: 100,
-      cellRender: {
-        name: 'CellDict',
-        props: { type: DICT_TYPE.PROMOTION_COUPON_TAKE_TYPE },
-      },
+      formatter: ({ row }) =>
+        Object.values(CouponTemplateTakeTypeEnum).find(
+          ({ type }) => type === row.takeType,
+        )?.name || '-',
     },
     {
       field: 'validityType',

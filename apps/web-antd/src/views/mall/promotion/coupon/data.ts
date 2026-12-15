@@ -1,7 +1,7 @@
 import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 
-import { DICT_TYPE } from '@vben/constants';
+import { CouponIssueTypeEnum, DICT_TYPE } from '@vben/constants';
 
 import { getRangePickerDefaultProps } from '#/utils';
 
@@ -71,13 +71,13 @@ export function useGridColumns(): VxeTableGridOptions['columns'] {
       },
     },
     {
-      field: 'takeType',
-      title: '领取方式',
+      field: 'issueType',
+      title: '发放来源',
       minWidth: 110,
-      cellRender: {
-        name: 'CellDict',
-        props: { type: DICT_TYPE.PROMOTION_COUPON_TAKE_TYPE },
-      },
+      formatter: ({ row }) =>
+        Object.values(CouponIssueTypeEnum).find(
+          ({ type }) => type === row.issueType,
+        )?.name || '-',
     },
     {
       field: 'status',

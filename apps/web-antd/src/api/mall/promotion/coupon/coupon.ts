@@ -8,6 +8,7 @@ export namespace MallCouponApi {
     id: number; // 优惠券编号
     name: string; // 优惠券名称
     status: number; // 优惠券状态
+    issueType: number; // 实际发放来源
     type: number; // 优惠券类型
     price: number; // 优惠券金额
     usePrice: number; // 使用门槛

@@ -42,22 +42,23 @@ export const CouponTemplateValidityTypeEnum = {
   },
 };
 
-/**
- * 优惠劵模板的领取方式的枚举
- */
+/** 优惠券模板类型：后台指定发放是动作，不是模板类型。 */
 export const CouponTemplateTakeTypeEnum = {
   USER: {
     type: 1,
-    name: '直接领取',
-  },
-  ADMIN: {
-    type: 2,
-    name: '指定发放',
+    name: '普通优惠券',
   },
   REGISTER: {
     type: 3,
     name: '新人券',
   },
+};
+
+/** 优惠券实例的实际发放来源。 */
+export const CouponIssueTypeEnum = {
+  USER: { type: 1, name: '用户领取' },
+  ADMIN: { type: 2, name: '后台发放' },
+  REGISTER: { type: 3, name: '注册赠送' },
 };
 
 /**

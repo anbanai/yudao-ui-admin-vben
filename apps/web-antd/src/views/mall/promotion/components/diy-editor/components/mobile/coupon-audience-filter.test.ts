@@ -12,8 +12,8 @@ describe('装修优惠券选择范围', () => {
     expect(source).toContain(':newcomer-only="false"');
   });
 
-  it('新人优惠券组件只查询新人券', () => {
+  it('新人专区组件使用专用模板筛选', () => {
     const source = readFileSync(componentPath('newcomer-coupon'), 'utf8');
-    expect(source).toContain(':newcomer-only="true"');
+    expect(source).toContain('newcomer-zone');
   });
 });

@@ -5,6 +5,7 @@ const props = defineProps<{
   button?: { bgColor: string; color: string };
   image?: string;
   newcomer?: boolean;
+  registrationGift?: boolean;
   vertical?: boolean;
 }>();
 const loaded = ref(false);
@@ -28,8 +29,11 @@ watch(
       @load="loaded = true"
       @error="failed = true"
     />
+    <span v-if="loaded && registrationGift" class="registration-gift">
+      注册即送，无需领取
+    </span>
     <span
-      v-if="loaded"
+      v-else-if="loaded"
       class="coupon-button"
       :class="{ newcomer, vertical }"
       :style="{
@@ -43,6 +47,15 @@ watch(
 </template>
 
 <style scoped>
+.registration-gift {
+  display: block;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: #5c4023;
+  text-align: center;
+  background: #fff6e5;
+}
+
 .coupon-button {
   position: absolute;
   top: 50%;

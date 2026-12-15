@@ -15,6 +15,7 @@ defineOptions({ name: 'CouponSelect' });
 
 const props = defineProps<{
   newcomerOnly?: boolean; // 是否新人券
+  newcomerZone?: boolean; // 新人专区可用模板
   takeType?: number; // 领取方式
 }>();
 
@@ -40,6 +41,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
             pageSize: page.pageSize,
             ...formValues,
             canTakeTypes: props.takeType ? [props.takeType] : [],
+            newcomerZone: props.newcomerZone,
             newcomerOnly: props.newcomerOnly,
           });
         },
