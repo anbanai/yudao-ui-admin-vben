@@ -4,19 +4,18 @@ import type { MallOrderApi } from '#/api/mall/trade/order';
 
 import { useRouter } from 'vue-router';
 
-import { DICT_TYPE } from '@vben/constants';
 import { fenToYuan } from '@vben/utils';
 
 import { Image, List, Tag } from 'ant-design-vue';
 
 import { ACTION_ICON, TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
 import { getOrderPage } from '#/api/mall/trade/order';
-import { DictTag } from '#/components/dict-tag';
 import { $t } from '#/locales';
 import {
   useGridColumns,
   useGridFormSchema as useOrderGridFormSchema,
 } from '#/views/mall/trade/order/data';
+import ItemAfterSaleTag from '#/views/mall/trade/order/modules/item-after-sale-tag.vue';
 
 const props = defineProps<{
   userId: number;
@@ -101,10 +100,7 @@ const [Grid] = useVbenVxeGrid({
                   `原价：${fenToYuan(item.price)} 元 / 数量：${item.count} 个`
                 }}
                 |
-                <DictTag
-                  :type="DICT_TYPE.TRADE_ORDER_ITEM_AFTER_SALE_STATUS"
-                  :value="item.afterSaleStatus"
-                />
+                <ItemAfterSaleTag :item="item" />
               </template>
             </List.Item.Meta>
           </List.Item>

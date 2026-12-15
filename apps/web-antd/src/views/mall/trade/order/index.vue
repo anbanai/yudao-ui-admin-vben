@@ -27,6 +27,7 @@ import {
 import { isBatchSfOrderSelectable, isBatchSizeValid } from './batch-shipping';
 import { useGridColumns, useGridFormSchema } from './data';
 import DeliveryForm from './modules/delivery-form.vue';
+import ItemAfterSaleTag from './modules/item-after-sale-tag.vue';
 import RemarkForm from './modules/remark-form.vue';
 import SfBatchDeliveryForm from './modules/sf-batch-delivery-form.vue';
 import { getOrderRemarkItems } from './remark-display';
@@ -239,10 +240,7 @@ onActivated(() => {
                     `原价：${fenToYuan(item.price)} 元 / 数量：${item.count} 个`
                   }}
                   |
-                  <DictTag
-                    :type="DICT_TYPE.TRADE_ORDER_ITEM_AFTER_SALE_STATUS"
-                    :value="item.afterSaleStatus"
-                  />
+                  <ItemAfterSaleTag :item="item" />
                 </template>
               </List.Item.Meta>
             </List.Item>

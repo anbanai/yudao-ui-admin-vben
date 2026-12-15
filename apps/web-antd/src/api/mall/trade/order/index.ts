@@ -126,6 +126,7 @@ export namespace MallOrderApi {
     payPrice?: number; // 商品实付金额（总）
     orderPartPrice?: number; // 子订单分摊金额（总）
     orderDividePrice?: number; // 分摊后子订单实付金额（总）
+    afterSaleId?: number; // 售后单编号
     afterSaleStatus?: number; // 售后状态
     properties?: {
       propertyId?: number; // 属性的编号
