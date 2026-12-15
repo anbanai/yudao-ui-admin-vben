@@ -2,6 +2,8 @@ import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 
 import { DICT_TYPE } from '@vben/constants';
 
+import { getIotDeviceDisplayName } from '#/views/iot/utils/device';
+
 /** 升级记录的列表字段 */
 export function useGridColumns(): VxeTableGridOptions['columns'] {
   return [
@@ -10,6 +12,7 @@ export function useGridColumns(): VxeTableGridOptions['columns'] {
       title: '设备名称',
       minWidth: 150,
       align: 'center',
+      formatter: ({ row }) => getIotDeviceDisplayName(row),
     },
     {
       field: 'fromFirmwareVersion',

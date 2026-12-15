@@ -7,7 +7,7 @@ export namespace IotDeviceApi {
   export interface Device {
     id?: number; // 设备编号
     deviceName: string; // 设备名称
-    nickname?: string; // 备注名称
+    nickname?: string; // 本地显示名称
     serialNumber?: string; // 设备序列号
     picUrl?: string; // 设备图片
     groupIds?: number[]; // 设备分组编号数组

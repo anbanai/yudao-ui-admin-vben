@@ -92,7 +92,7 @@ function handleAuthInfoDialogClose() {
         <Descriptions.Item label="DeviceName">
           {{ device.deviceName }}
         </Descriptions.Item>
-        <Descriptions.Item label="备注名称">
+        <Descriptions.Item label="本地显示名称">
           {{ device.nickname || '--' }}
         </Descriptions.Item>
         <Descriptions.Item label="当前状态">

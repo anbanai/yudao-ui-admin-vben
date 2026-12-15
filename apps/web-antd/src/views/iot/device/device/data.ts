@@ -40,7 +40,7 @@ export function useBasicFormSchema(): VbenFormSchema[] {
     },
     {
       fieldName: 'deviceName',
-      label: 'DeviceName',
+      label: '协议设备标识（DeviceName）',
       component: 'Input',
       componentProps: {
         placeholder: '请输入 DeviceName',
@@ -66,10 +66,10 @@ export function useAdvancedFormSchema(): VbenFormSchema[] {
   return [
     {
       fieldName: 'nickname',
-      label: '备注名称',
+      label: '本地显示名称',
       component: 'Input',
       componentProps: {
-        placeholder: '请输入备注名称',
+        placeholder: '请输入本地显示名称',
       },
       rules: z
         .string()
@@ -79,10 +79,10 @@ export function useAdvancedFormSchema(): VbenFormSchema[] {
             'aa',
           ).length;
           return length >= 4 && length <= 64;
-        }, '备注名称长度限制为 4~64 个字符，中文及日文算 2 个字符')
+        }, '本地显示名称长度限制为 4~64 个字符，中文及日文算 2 个字符')
         .refine(
           (value) => /^[\u4E00-\u9FA5\u3040-\u30FF\w]+$/.test(value),
-          '备注名称只能包含中文、英文字母、日文、数字和下划线（_）',
+          '本地显示名称只能包含中文、英文字母、日文、数字和下划线（_）',
         )
         .optional()
         .or(z.literal('')),
@@ -225,10 +225,10 @@ export function useGridFormSchema(): VbenFormSchema[] {
     },
     {
       fieldName: 'nickname',
-      label: '备注名称',
+      label: '本地显示名称',
       component: 'Input',
       componentProps: {
-        placeholder: '请输入备注名称',
+        placeholder: '请输入本地显示名称',
         allowClear: true,
       },
     },
@@ -272,15 +272,15 @@ export function useGridColumns(): VxeTableGridOptions<IotDeviceApi.Device>['colu
   return [
     { type: 'checkbox', width: 40 },
     {
-      field: 'deviceName',
-      title: 'DeviceName',
-      minWidth: 150,
+      field: 'nickname',
+      title: '设备名称',
+      minWidth: 180,
       slots: { default: 'deviceName' },
     },
     {
-      field: 'nickname',
-      title: '备注名称',
-      minWidth: 120,
+      field: 'deviceName',
+      title: '协议设备标识',
+      minWidth: 150,
     },
     {
       field: 'picUrl',

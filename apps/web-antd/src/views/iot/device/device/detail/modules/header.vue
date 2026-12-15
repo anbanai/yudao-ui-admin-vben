@@ -60,7 +60,14 @@ function openEditForm(row: IotDeviceApi.Device) {
 
     <div class="flex items-start justify-between">
       <div>
-        <h2 class="text-xl font-bold">{{ device.deviceName }}</h2>
+        <div>
+          <h2 class="text-xl font-bold">
+            {{ device.nickname || device.deviceName }}
+          </h2>
+          <div v-if="device.nickname" class="text-sm text-muted-foreground">
+            {{ device.deviceName }}
+          </div>
+        </div>
       </div>
       <div class="flex gap-2">
         <Button

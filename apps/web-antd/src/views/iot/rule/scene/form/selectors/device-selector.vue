@@ -8,6 +8,7 @@ import { Select } from 'ant-design-vue';
 
 import { getDeviceListByProductId } from '#/api/iot/device/device';
 import { DictTag } from '#/components/dict-tag';
+import { getIotDeviceDisplayName } from '#/views/iot/utils/device';
 
 /** 设备选择器组件 */
 defineOptions({ name: 'DeviceSelector' });
@@ -95,13 +96,13 @@ watch(
     <Select.Option
       v-for="device in deviceList"
       :key="device.id"
-      :label="device.deviceName"
+      :label="getIotDeviceDisplayName(device)"
       :value="device.id"
     >
       <div class="py-[4px] flex w-full items-center justify-between">
         <div class="flex-1">
           <div class="text-[14px] font-medium mb-[2px] text-foreground">
-            {{ device.deviceName }}
+            {{ getIotDeviceDisplayName(device) }}
           </div>
           <div class="text-[12px] text-muted-foreground">
             {{ device.deviceKey }}

@@ -10,6 +10,8 @@ export namespace AlertRecordApi {
     configName?: string;
     configLevel?: number;
     deviceId?: number;
+    deviceName?: string;
+    nickname?: string;
     productId?: number;
     deviceMessage?: any;
     processStatus?: boolean;

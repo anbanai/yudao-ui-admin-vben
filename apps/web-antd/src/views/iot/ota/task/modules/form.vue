@@ -9,6 +9,7 @@ import { useVbenForm } from '#/adapter/form';
 import { getDeviceListByProductId } from '#/api/iot/device/device';
 import { createOtaTask } from '#/api/iot/ota/task';
 import { $t } from '#/locales';
+import { getIotDeviceDisplayName } from '#/views/iot/utils/device';
 
 import { useFormSchema } from '../data';
 
@@ -70,9 +71,7 @@ const [Modal, modalApi] = useVbenModal({
           fieldName: 'deviceIds',
           componentProps: {
             options: devices.map((device) => ({
-              label: device.nickname
-                ? `${device.deviceName} (${device.nickname})`
-                : device.deviceName,
+              label: `${getIotDeviceDisplayName(device)} (${device.deviceName})`,
               value: device.id,
             })),
           },

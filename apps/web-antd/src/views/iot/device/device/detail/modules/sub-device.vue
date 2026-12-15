@@ -34,12 +34,12 @@ function useGridColumns(): VxeTableGridOptions<IotDeviceApi.Device>['columns'] {
     { type: 'checkbox', width: 40 },
     {
       field: 'deviceName',
-      title: 'DeviceName',
+      title: '协议设备标识',
       minWidth: 150,
     },
     {
       field: 'nickname',
-      title: '备注名称',
+      title: '本地显示名称',
       minWidth: 120,
     },
     {
@@ -193,12 +193,12 @@ function useAddGridColumns(): VxeTableGridOptions<IotDeviceApi.Device>['columns'
     { type: 'checkbox', width: 40 },
     {
       field: 'deviceName',
-      title: 'DeviceName',
+      title: '协议设备标识',
       minWidth: 150,
     },
     {
       field: 'nickname',
-      title: '备注名称',
+      title: '本地显示名称',
       minWidth: 120,
     },
     {

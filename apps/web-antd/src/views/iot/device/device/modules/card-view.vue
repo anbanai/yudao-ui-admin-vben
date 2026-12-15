@@ -137,7 +137,7 @@ onMounted(() => {
                 <div
                   class="truncate text-[15px] font-semibold leading-9 dark:text-primary-foreground/85"
                 >
-                  {{ item.deviceName }}
+                  {{ item.nickname || item.deviceName }}
                 </div>
               </div>
               <DictTag
@@ -183,16 +183,13 @@ onMounted(() => {
                   <span
                     class="mr-2 shrink-0 opacity-65 dark:text-primary-foreground/65"
                   >
-                    备注名称
+                    DeviceName
                   </span>
-                  <Tooltip
-                    :title="item.nickname || item.deviceName"
-                    placement="top"
-                  >
+                  <Tooltip :title="item.deviceName" placement="top">
                     <span
                       class="inline-block max-w-[150px] cursor-pointer truncate align-middle text-xs opacity-85 dark:text-primary-foreground/75"
                     >
-                      {{ item.nickname || item.deviceName }}
+                      {{ item.deviceName }}
                     </span>
                   </Tooltip>
                 </div>
@@ -248,7 +245,7 @@ onMounted(() => {
                   class="h-5 w-px self-center bg-[#dcdfe6] dark:bg-[#3a3a3a]"
                 ></div>
                 <Popconfirm
-                  :title="`确认删除设备 ${item.deviceName} 吗?`"
+                  :title="`确认删除设备 ${item.nickname || item.deviceName} 吗?`"
                   @confirm="emit('delete', item)"
                 >
                   <Button

@@ -11,6 +11,7 @@ export namespace IoTOtaTaskRecordApi {
     taskId?: number;
     deviceId?: string;
     deviceName?: string;
+    nickname?: string;
     currentVersion?: string;
     fromFirmwareId?: number;
     fromFirmwareVersion?: string;

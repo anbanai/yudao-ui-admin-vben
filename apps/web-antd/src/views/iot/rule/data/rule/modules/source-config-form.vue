@@ -13,6 +13,7 @@ import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import { getSimpleDeviceList } from '#/api/iot/device/device';
 import { getSimpleProductList } from '#/api/iot/product/product';
 import { getThingModelListByProductId } from '#/api/iot/thingmodel';
+import { getIotDeviceDisplayName } from '#/views/iot/utils/device';
 
 import { useSourceConfigColumns } from '../data';
 
@@ -239,7 +240,7 @@ defineExpose({ validate, getData, setData });
           :options="[
             { label: '全部设备', value: 0 },
             ...getFilteredDevices(row.productId).map((d: any) => ({
-              label: d.deviceName,
+              label: `${getIotDeviceDisplayName(d)} (${d.deviceName})`,
               value: d.id,
             })),
           ]"

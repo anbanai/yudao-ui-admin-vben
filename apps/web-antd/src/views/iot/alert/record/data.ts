@@ -1,7 +1,6 @@
 import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { AlertRecordApi } from '#/api/iot/alert/record';
-import type { IotDeviceApi } from '#/api/iot/device/device';
 import type { IotProductApi } from '#/api/iot/product/product';
 
 import { DICT_TYPE } from '@vben/constants';
@@ -11,12 +10,11 @@ import { getSimpleAlertConfigList } from '#/api/iot/alert/config';
 import { getSimpleDeviceList } from '#/api/iot/device/device';
 import { getSimpleProductList } from '#/api/iot/product/product';
 import { getRangePickerDefaultProps } from '#/utils';
+import { getIotDeviceDisplayName } from '#/views/iot/utils/device';
 
 /** 关联数据 */
 let productList: IotProductApi.Product[] = [];
-let deviceList: IotDeviceApi.Device[] = [];
 getSimpleProductList().then((data) => (productList = data));
-getSimpleDeviceList().then((data) => (deviceList = data));
 
 /** 列表的搜索表单 */
 export function useGridFormSchema(): VbenFormSchema[] {
@@ -62,9 +60,17 @@ export function useGridFormSchema(): VbenFormSchema[] {
       label: '设备',
       component: 'ApiSelect',
       componentProps: {
-        api: (params?: { productId?: number }) =>
-          getSimpleDeviceList(undefined, params?.productId),
-        labelField: 'deviceName',
+        api: async (params?: { productId?: number }) => {
+          const devices = await getSimpleDeviceList(
+            undefined,
+            params?.productId,
+          );
+          return devices.map((device) => ({
+            ...device,
+            displayName: getIotDeviceDisplayName(device),
+          }));
+        },
+        labelField: 'displayName',
         valueField: 'id',
         placeholder: '请选择设备',
         allowClear: true,
@@ -132,8 +138,8 @@ export function useGridColumns(): VxeTableGridOptions<AlertRecordApi.AlertRecord
       field: 'deviceId',
       title: '设备名称',
       minWidth: 120,
-      formatter: ({ cellValue }) =>
-        deviceList.find((device) => device.id === cellValue)?.deviceName || '-',
+      formatter: ({ row }) =>
+        getIotDeviceDisplayName(row) || row.deviceName || '-',
     },
     {
       field: 'deviceMessage',

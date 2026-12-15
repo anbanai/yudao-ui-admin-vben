@@ -151,12 +151,14 @@ function handleEdit(row: IotDeviceApi.Device) {
 /** 删除设备 */
 async function handleDelete(row: IotDeviceApi.Device) {
   const hideLoading = message.loading({
-    content: $t('ui.actionMessage.deleting', [row.deviceName]),
+    content: $t('ui.actionMessage.deleting', [row.nickname || row.deviceName]),
     duration: 0,
   });
   try {
     await deleteDevice(row.id!);
-    message.success($t('ui.actionMessage.deleteSuccess', [row.deviceName]));
+    message.success(
+      $t('ui.actionMessage.deleteSuccess', [row.nickname || row.deviceName]),
+    );
     handleRefresh();
   } finally {
     hideLoading();
@@ -302,14 +304,14 @@ onMounted(async () => {
         </Select>
         <Input
           v-model:value="queryParams.deviceName"
-          placeholder="请输入 DeviceName"
+          placeholder="请输入协议设备标识"
           allow-clear
           style="width: 200px"
           @press-enter="handleSearch"
         />
         <Input
           v-model:value="queryParams.nickname"
-          placeholder="请输入备注名称"
+          placeholder="请输入本地显示名称"
           allow-clear
           style="width: 200px"
           @press-enter="handleSearch"
@@ -435,7 +437,10 @@ onMounted(async () => {
     <Grid table-title="设备列表" v-show="viewMode === 'list'">
       <template #deviceName="{ row }">
         <a class="cursor-pointer text-primary" @click="openDetail(row.id!)">
-          {{ row.deviceName }}
+          <span class="font-medium">{{ row.nickname || row.deviceName }}</span>
+          <span v-if="row.nickname" class="ml-2 text-xs text-muted-foreground">
+            {{ row.deviceName }}
+          </span>
         </a>
       </template>
       <template #product="{ row }">
@@ -491,7 +496,9 @@ onMounted(async () => {
               icon: ACTION_ICON.DELETE,
               auth: ['iot:device:delete'],
               popConfirm: {
-                title: $t('ui.actionMessage.deleteConfirm', [row.deviceName]),
+                title: $t('ui.actionMessage.deleteConfirm', [
+                  row.nickname || row.deviceName,
+                ]),
                 confirm: handleDelete.bind(null, row),
               },
             },
