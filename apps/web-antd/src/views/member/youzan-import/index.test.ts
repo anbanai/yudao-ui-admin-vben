@@ -121,7 +121,7 @@ it('shows assets and requires a fresh preview after changing import options', as
       .querySelector<HTMLButtonElement>('.ant-modal-confirm .ant-btn-primary')!
       .click();
     await vi.waitFor(() =>
-      expect(host.textContent).toContain('会员资产已导入，可凭手机号领取'),
+      expect(host.textContent).toContain('导入批次处理完成'),
     );
     expect(confirmYouzanCustomerImport).toHaveBeenCalledWith(13);
     expect(host.querySelector('.ant-select')).toBeNull();
@@ -172,7 +172,7 @@ it('lets the importing operator retry a failed legacy batch without uploading ag
     );
     button('重试处理').click();
     await vi.waitFor(() =>
-      expect(host.textContent).toContain('可凭手机号领取'),
+      expect(host.textContent).toContain('导入批次处理完成'),
     );
     expect(confirmYouzanCustomerImport).toHaveBeenCalledWith('2');
   } finally {

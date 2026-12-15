@@ -47,7 +47,7 @@ const resultTitle = computed(() => {
   if (result.value?.status === 2) return '预览已过期';
   if (result.value?.status !== 1) return '批次尚未确认';
   return result.value.importedRows
-    ? '会员资产已导入，可凭手机号领取'
+    ? '导入批次处理完成'
     : '批次已确认，无新增会员资产';
 });
 
@@ -133,7 +133,7 @@ function handleConfirm() {
     preview.value;
   Modal.confirm({
     title: '确认会员导入批次？',
-    content: `本批将${batchUpdatesPoints ? '累加积分增量' : ''}${batchUpdatesPoints && batchUpdatesLevel ? '并' : ''}${batchUpdatesLevel ? '按等级取高更新等级' : ''}。已关联会员会自动到账；未关联手机号须由用户授权后领取。积分不是覆盖余额，也不能上传来源总余额。`,
+    content: `本批将${batchUpdatesPoints ? '累加积分增量' : ''}${batchUpdatesPoints && batchUpdatesLevel ? '并' : ''}${batchUpdatesLevel ? '按等级取高更新等级' : ''}。系统按手机号匹配现有会员，匹配到的会员自动到账；未匹配到的资产保存待用户验证手机号后领取。积分不是覆盖余额，也不能上传来源总余额。`,
     okText: '确认导入',
     cancelText: '返回预览',
     onOk: async () => {
@@ -153,7 +153,7 @@ function handleConfirm() {
 <template>
   <Page
     title="有赞客户积分导入"
-    description="上传有赞客户 CSV。已关联手机号的后续批次自动分配；首次需用户验证手机号。积分按本批增量累加，等级只升不降。"
+    description="上传有赞客户 CSV。确认后按手机号匹配会员，匹配到的会员自动到账；未匹配到的资产留待用户验证手机号后领取。积分按本批增量累加，等级只升不降。"
   >
     <template #extra>
       <Space v-if="canQuery || canImport" wrap>
