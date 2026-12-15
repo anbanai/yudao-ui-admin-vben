@@ -68,9 +68,11 @@ function getPropertyValueName(sku: MallSpuApi.Sku, propertyId: number) {
     ?.valueName;
 }
 
+// 选品弹窗直接使用接口的分值，商品详情和编辑表单已转换为元。
 function formatDetailMoney(value: null | number | string | undefined) {
   const amount = Number(value ?? 0);
-  return Number.isFinite(amount) ? amount.toFixed(2) : '0.00';
+  if (!Number.isFinite(amount)) return '0.00';
+  return isComponent ? formatToFraction(amount) : amount.toFixed(2);
 }
 
 function getMemberPrice(
@@ -79,7 +81,7 @@ function getMemberPrice(
 ) {
   const amount = Number(price);
   if (!Number.isFinite(amount) || amount <= 0) return '';
-  const priceInCents = convertToInteger(amount);
+  const priceInCents = isComponent ? amount : convertToInteger(amount);
   return (Math.round((priceInCents * discountPercent) / 100) / 100).toFixed(2);
 }
 
@@ -402,18 +404,20 @@ defineExpose({
           </template>
         </VxeColumn>
       </template>
-      <VxeColumn align="center" title="市场价(元)" width="80">
-        <template #default="{ row }">
-          {{
-            row.marketPrice == null ? '' : formatDetailMoney(row.marketPrice)
-          }}
-        </template>
-      </VxeColumn>
-      <VxeColumn align="center" title="成本价(元)" width="80">
-        <template #default="{ row }">
-          {{ row.costPrice == null ? '' : formatDetailMoney(row.costPrice) }}
-        </template>
-      </VxeColumn>
+      <template v-if="!isComponent">
+        <VxeColumn align="center" title="市场价(元)" width="80">
+          <template #default="{ row }">
+            {{
+              row.marketPrice == null ? '' : formatDetailMoney(row.marketPrice)
+            }}
+          </template>
+        </VxeColumn>
+        <VxeColumn align="center" title="成本价(元)" width="80">
+          <template #default="{ row }">
+            {{ row.costPrice == null ? '' : formatDetailMoney(row.costPrice) }}
+          </template>
+        </VxeColumn>
+      </template>
       <VxeColumn align="center" title="库存" width="80">
         <template #default="{ row }">
           {{ row.stock }}
@@ -492,16 +496,6 @@ defineExpose({
       <VxeColumn align="center" title="销售价(元)" width="80">
         <template #default="{ row }">
           {{ formatToFraction(row.price) }}
-        </template>
-      </VxeColumn>
-      <VxeColumn align="center" title="市场价(元)" width="80">
-        <template #default="{ row }">
-          {{ row.marketPrice == null ? '' : formatToFraction(row.marketPrice) }}
-        </template>
-      </VxeColumn>
-      <VxeColumn align="center" title="成本价(元)" width="80">
-        <template #default="{ row }">
-          {{ row.costPrice == null ? '' : formatToFraction(row.costPrice) }}
         </template>
       </VxeColumn>
       <VxeColumn align="center" title="库存" width="80">

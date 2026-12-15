@@ -132,23 +132,6 @@ async function expandChange(
     return;
   }
   const res = (await getSpu(row.id)) as MallSpuApi.Spu;
-  res.skus?.forEach((item) => {
-    if (typeof item.price === 'number') {
-      item.price = Math.round(item.price * 100);
-    }
-    if (typeof item.marketPrice === 'number') {
-      item.marketPrice = Math.round(item.marketPrice * 100);
-    }
-    if (typeof item.costPrice === 'number') {
-      item.costPrice = Math.round(item.costPrice * 100);
-    }
-    if (typeof item.firstBrokeragePrice === 'number') {
-      item.firstBrokeragePrice = Math.round(item.firstBrokeragePrice * 100);
-    }
-    if (typeof item.secondBrokeragePrice === 'number') {
-      item.secondBrokeragePrice = Math.round(item.secondBrokeragePrice * 100);
-    }
-  });
   propertyList.value = getPropertyList(res);
   spuData.value = res;
   isExpand.value = true;
