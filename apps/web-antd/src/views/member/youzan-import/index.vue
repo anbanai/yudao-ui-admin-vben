@@ -44,8 +44,8 @@ const batchNumber = ref('');
 const updatePoints = ref(true);
 const updateLevel = ref(true);
 const resultTitle = computed(() => {
-  if (result.value?.status === 4) return '历史批次处理失败';
-  if (result.value?.status === 3) return '历史批次等待系统处理';
+  if (result.value?.status === 4) return '历史批次未处理';
+  if (result.value?.status === 3) return '历史批次已停止处理';
   if (result.value?.status === 2) return '预览已过期';
   if (result.value?.status !== 1) return '批次尚未确认';
   return result.value.importedRows
@@ -118,16 +118,6 @@ async function handlePreview() {
   }
 }
 
-async function retryMigration() {
-  if (!canImport || loading.value || result.value?.status !== 4) return;
-  loading.value = true;
-  try {
-    result.value = await confirmYouzanCustomerImport(result.value.batchId);
-  } finally {
-    loading.value = false;
-  }
-}
-
 function handleConfirm() {
   if (!preview.value || loading.value) return;
   const batchId = preview.value.batchId;
@@ -135,7 +125,7 @@ function handleConfirm() {
     preview.value;
   Modal.confirm({
     title: '确认会员导入批次？',
-    content: `本批将${batchUpdatesPoints ? '累加积分增量' : ''}${batchUpdatesPoints && batchUpdatesLevel ? '并' : ''}${batchUpdatesLevel ? '按等级取高更新等级' : ''}。系统按手机号匹配现有会员，匹配到的会员自动到账；未匹配到的资产保存待用户验证手机号后领取。积分不是覆盖余额，也不能上传来源总余额。`,
+    content: `本批将${batchUpdatesPoints ? '累加积分增量' : ''}${batchUpdatesPoints && batchUpdatesLevel ? '并' : ''}${batchUpdatesLevel ? '按等级取高更新等级' : ''}。系统按手机号匹配现有会员，仅为手机号匹配且账号启用的现有会员入账。未匹配、账号停用或手机号变化的行会跳过，请查看处理结果。积分不是覆盖余额，也不能上传来源总余额。`,
     okText: '确认导入',
     cancelText: '返回预览',
     onOk: async () => {
@@ -155,7 +145,7 @@ function handleConfirm() {
 <template>
   <Page
     title="有赞客户积分导入"
-    description="上传有赞客户 CSV。确认后按手机号匹配会员，匹配到的会员自动到账；未匹配到的资产留待用户验证手机号后领取。积分按本批增量累加，等级只升不降。"
+    description="上传有赞客户 CSV。确认后按手机号匹配会员，仅为手机号匹配且账号启用的现有会员入账。未匹配、账号停用或手机号变化的行会跳过。积分按本批增量累加，等级只升不降。"
   >
     <template #extra>
       <Space v-if="canQuery || canImport" wrap>
@@ -228,9 +218,6 @@ function handleConfirm() {
       </Card>
 
       <Card v-if="result" title="批次结果">
-        <template v-if="result.status === 4 && canImport" #extra>
-          <Button :loading="loading" @click="retryMigration">重试处理</Button>
-        </template>
         <Result
           :status="
             result.status === 4
@@ -242,7 +229,7 @@ function handleConfirm() {
           :title="resultTitle"
           :sub-title="
             result.status === 4
-              ? `批次 ${result.batchId} · 原始数据已保留，请管理员检查导入密钥及数据库后重试。`
+              ? `批次 ${result.batchId} · 原始数据已保留，历史领取批次已停止处理。`
               : result.status === 1
                 ? `批次 ${result.batchId} · 新增 ${result.importedRows ?? 0} 行 · 确认时跳过 ${result.skippedRows ?? 0} 行（其中来源数据变化 ${result.changedRows ?? 0} 行）`
                 : `批次 ${result.batchId} · 通过校验 ${result.validRows} 行`

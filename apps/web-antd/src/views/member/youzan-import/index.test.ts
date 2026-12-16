@@ -40,14 +40,14 @@ it('refreshes the preview after option changes and separates cross-page validati
         maskedMobile: '138****0001',
         legacyPoints: 0,
         levelName: '黄金会员',
-        outcome: '待导入快照',
+        outcome: '确认后按手机号匹配会员',
       },
       {
         rowNumber: 3,
         maskedMobile: '138****0002',
         legacyPoints: 150,
         levelName: null,
-        outcome: '待导入快照',
+        outcome: '确认后按手机号匹配会员',
       },
     ],
   };
@@ -77,9 +77,9 @@ it('refreshes the preview after option changes and separates cross-page validati
       ...Array.from({ length: 18 }, (_, index) => ({
         ...preview.rows[0]!,
         rowNumber: index + 2,
-        outcome: '未匹配到会员，已保存待验证资产',
+        outcome: '已导入现有会员',
       })),
-      { ...preview.rows[1]!, rowNumber: 20, outcome: '来源快照已变化，仅报告' },
+      { ...preview.rows[1]!, rowNumber: 20, outcome: '历史快照已处理，跳过' },
       { ...preview.rows[1]!, rowNumber: 21, outcome: '重复快照，跳过' },
       ...invalidRows,
     ],
@@ -110,8 +110,8 @@ it('refreshes the preview after option changes and separates cross-page validati
       [...row.querySelectorAll('td')].map((cell) => cell.textContent),
     );
     expect(rows).toEqual([
-      ['2', '138****0001', '0', '黄金会员', '待导入快照'],
-      ['3', '138****0002', '150', '—', '待导入快照'],
+      ['2', '138****0001', '0', '黄金会员', '确认后按手机号匹配会员'],
+      ['3', '138****0002', '150', '—', '确认后按手机号匹配会员'],
     ]);
     expect(host.textContent).not.toContain('1795876766319');
     expect(host.textContent).not.toContain('校验跳过原因');
@@ -158,6 +158,12 @@ it('refreshes the preview after option changes and separates cross-page validati
         document.querySelector('.ant-modal-confirm .ant-btn-primary'),
       ).toBeTruthy(),
     );
+    expect(document.querySelector('.ant-modal-confirm')?.textContent).toContain(
+      '未匹配、账号停用或手机号变化的行会跳过',
+    );
+    expect(
+      document.querySelector('.ant-modal-confirm')?.textContent,
+    ).not.toContain('验证手机号后领取');
     document
       .querySelector<HTMLButtonElement>('.ant-modal-confirm .ant-btn-primary')!
       .click();
@@ -177,7 +183,8 @@ it('refreshes the preview after option changes and separates cross-page validati
   }
 });
 
-it('lets the importing operator retry a failed legacy batch without uploading again', async () => {
+it('reports a stopped legacy batch without exposing a retry action', async () => {
+  vi.clearAllMocks();
   const failed = {
     batchId: '2',
     status: 4,
@@ -187,21 +194,16 @@ it('lets the importing operator retry a failed legacy batch without uploading ag
     rows: [{ rowNumber: 2, maskedMobile: '***', outcome: '历史处理结果' }],
   };
   vi.mocked(getYouzanCustomerImportResult).mockResolvedValue(failed);
-  vi.mocked(confirmYouzanCustomerImport).mockResolvedValue({
-    ...failed,
-    status: 1,
-    importedRows: 6,
-  });
   const host = document.createElement('div');
   document.body.append(host);
   const app = createApp(MemberImport);
   const button = (label: string) =>
     [...document.querySelectorAll('button')].find(
       (element) => element.textContent?.replaceAll(/\s/g, '') === label,
-    )!;
+    );
   try {
     app.mount(host);
-    button('查询批次').click();
+    button('查询批次')!.click();
     await vi.waitFor(() =>
       expect(document.querySelector('#member-youzan-batch')).toBeTruthy(),
     );
@@ -210,18 +212,16 @@ it('lets the importing operator retry a failed legacy batch without uploading ag
     )!;
     input.value = '2';
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    await vi.waitFor(() => expect(button('查询').disabled).toBe(false));
-    button('查询').click();
+    await vi.waitFor(() => expect(button('查询')?.disabled).toBe(false));
+    button('查询')!.click();
     await vi.waitFor(() =>
-      expect(host.textContent).toContain('历史批次处理失败'),
+      expect(host.textContent).toContain('历史批次未处理'),
     );
+    expect(host.textContent).toContain('历史领取批次已停止处理');
     expect(host.textContent).toContain('无法完整统计');
     expect(host.querySelector('[aria-label="校验跳过原因"]')).toBeNull();
-    button('重试处理').click();
-    await vi.waitFor(() =>
-      expect(host.textContent).toContain('导入批次处理完成'),
-    );
-    expect(confirmYouzanCustomerImport).toHaveBeenCalledWith('2');
+    expect(button('重试处理')).toBeUndefined();
+    expect(confirmYouzanCustomerImport).not.toHaveBeenCalled();
   } finally {
     app.unmount();
     host.remove();
