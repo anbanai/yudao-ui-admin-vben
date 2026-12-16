@@ -13,11 +13,13 @@ import {
 import { getDictOptions } from '@vben/hooks';
 import { convertToInteger, formatToFraction } from '@vben/utils';
 
+import { z } from '#/adapter/form';
 import { getRangePickerDefaultProps } from '#/utils';
 import AppLinkInput from '#/views/mall/promotion/components/app-link-input/index.vue';
 
 import {
   discountFormat,
+  generalProductScopeOptions,
   remainedCountFormat,
   takeLimitCountFormat,
   totalCountFormat,
@@ -25,6 +27,8 @@ import {
 } from '../formatter';
 
 export interface ProductScopeFormValues {
+  couponType?: number;
+  generalProductScope?: number;
   productCategoryIds?: number | number[];
   productScope?: number;
   productScopeValues?: number[];
@@ -82,6 +86,7 @@ type CouponTemplateLoadData = Partial<MallCouponTemplateApi.CouponTemplate> &
 
 export function createDefaultCouponFormData(): CouponTemplateFormValues {
   return {
+    generalProductScope: 1,
     productCategoryIds: undefined,
     productScope: PromotionProductScopeEnum.ALL.scope,
     productSpuIds: [],
@@ -96,11 +101,26 @@ function normalizeIds(value: number | number[] | undefined): number[] {
   return value === undefined ? [] : [value];
 }
 
+function isGeneralCoupon(values: ProductScopeFormValues) {
+  return (
+    values.productScope === PromotionProductScopeEnum.ALL.scope &&
+    values.couponType !== 2
+  );
+}
+
+function usesProductSelector(values: ProductScopeFormValues) {
+  return (
+    values.productScope === PromotionProductScopeEnum.SPU.scope ||
+    (isGeneralCoupon(values) &&
+      [2, 3].includes(values.generalProductScope ?? 1))
+  );
+}
+
 /** Convert the active selector to the API's persisted scope shape. */
 export function getProductScopeValues(
   values: ProductScopeFormValues,
 ): number[] {
-  if (values.productScope === PromotionProductScopeEnum.SPU.scope) {
+  if (usesProductSelector(values)) {
     return [...(values.productSpuIds ?? [])];
   }
   if (values.productScope === PromotionProductScopeEnum.CATEGORY.scope) {
@@ -116,14 +136,14 @@ export function expandProductScopeValues<T extends ProductScopeFormValues>(
   const scopeValues = [...(values.productScopeValues ?? [])];
   return {
     ...values,
+    generalProductScope: isGeneralCoupon(values)
+      ? (values.generalProductScope ?? 1)
+      : 1,
     productCategoryIds:
       values.productScope === PromotionProductScopeEnum.CATEGORY.scope
         ? scopeValues[0]
         : undefined,
-    productSpuIds:
-      values.productScope === PromotionProductScopeEnum.SPU.scope
-        ? scopeValues
-        : [],
+    productSpuIds: usesProductSelector(values) ? scopeValues : [],
   } as T;
 }
 
@@ -166,11 +186,14 @@ function supportsCouponStacking(
 export function processCouponSubmitData(
   formValues: CouponTemplateFormValues,
 ): MallCouponTemplateApi.CouponTemplate {
-  const { stackingOptions = [], ...values } = formValues;
+  const { generalProductScope, stackingOptions = [], ...values } = formValues;
   const canStack =
     supportsCouponStacking(values) && stackingOptions.includes('canStack');
   return {
     ...values,
+    ...(isGeneralCoupon(values)
+      ? { generalProductScope: generalProductScope ?? 1 }
+      : {}),
     canStack,
     stackLimit: canStack ? 3 : 1,
     stackWithPromotion:
@@ -207,15 +230,22 @@ export function processCouponSubmitData(
 
 export function createCouponScopeChangeHandler(formApi: CouponScopeFormApi) {
   let pending = Promise.resolve();
-  return (event: CouponScopeChangeEvent) => {
-    const productScope =
-      event.target.value ?? PromotionProductScopeEnum.ALL.scope;
+  return (
+    event: CouponScopeChangeEvent,
+    field: 'generalProductScope' | 'productScope' = 'productScope',
+  ) => {
+    const value = event.target.value;
     const operation = pending
       .catch(() => undefined)
       .then(async () => {
         await formApi.setValues({
+          ...(field === 'generalProductScope'
+            ? { generalProductScope: value ?? 1 }
+            : {
+                generalProductScope: 1,
+                productScope: value ?? PromotionProductScopeEnum.ALL.scope,
+              }),
           productCategoryIds: undefined,
-          productScope,
           productSpuIds: [],
         });
       });
@@ -295,6 +325,7 @@ export async function syncCouponTemplateFormOpen({
 export function useFormSchema(
   onProductScopeChange?: (
     event: CouponScopeChangeEvent,
+    field?: 'generalProductScope' | 'productScope',
   ) => Promise<void> | void,
 ): VbenFormSchema[] {
   return [
@@ -330,7 +361,7 @@ export function useFormSchema(
     },
     {
       fieldName: 'productScope',
-      label: '优惠劵类型',
+      label: '优惠券类型',
       component: 'RadioGroup',
       componentProps: {
         options: getDictOptions(DICT_TYPE.PROMOTION_PRODUCT_SCOPE, 'number'),
@@ -342,18 +373,51 @@ export function useFormSchema(
       defaultValue: PromotionProductScopeEnum.ALL.scope,
     },
     {
+      fieldName: 'generalProductScope',
+      label: '适用商品',
+      component: 'RadioGroup',
+      componentProps: {
+        options: generalProductScopeOptions,
+        onChange: async (event: CouponScopeChangeEvent) => {
+          await onProductScopeChange?.(event, 'generalProductScope');
+        },
+      },
+      defaultValue: 1,
+      help: '仅适用商品的金额计入用券门槛并参与抵扣。',
+      dependencies: {
+        triggerFields: ['productScope', 'couponType'],
+        resolve({ values }) {
+          const { couponType, productScope } = values;
+          return { if: isGeneralCoupon({ couponType, productScope }) };
+        },
+      },
+      rules: 'required',
+    },
+    {
       fieldName: 'productSpuIds',
       label: '商品',
       component: 'Input',
       dependencies: {
-        triggerFields: ['productScope'],
+        triggerFields: ['productScope', 'generalProductScope', 'couponType'],
         resolve({ values }) {
+          const { couponType, generalProductScope, productScope } = values;
           return {
-            show: values.productScope === PromotionProductScopeEnum.SPU.scope,
+            show: usesProductSelector({
+              couponType,
+              generalProductScope,
+              productScope,
+            }),
           };
         },
       },
-      rules: 'required',
+      // 商品编号以逗号分隔存入 product_scope_values，最多 500 个字符。
+      rules: z
+        .array(z.number())
+        .min(1, '请至少选择一个商品')
+        .refine(
+          (ids) => ids.join(',').length <= 500,
+          '选择的商品过多，请减少数量后重试',
+        ),
     },
     {
       fieldName: 'productCategoryIds',

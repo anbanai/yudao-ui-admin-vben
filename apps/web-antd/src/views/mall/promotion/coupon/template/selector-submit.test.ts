@@ -1,7 +1,9 @@
+/* eslint-disable vue/one-component-per-file -- 测试需要同时模拟弹窗、表格和表单控件 */
 import { createApp, defineComponent, h, nextTick } from 'vue';
 
 import { globalShareState } from '@vben/common-ui';
 
+import { RadioGroup } from 'ant-design-vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { expect, it, vi } from 'vitest';
 
@@ -76,7 +78,11 @@ vi.mock('./data', async (load) => {
     useFormSchema: (...args: Parameters<typeof data.useFormSchema>) =>
       data
         .useFormSchema(...args)
-        .filter((field) => field.fieldName.startsWith('product')),
+        .filter(
+          ({ fieldName }) =>
+            fieldName.startsWith('product') ||
+            fieldName === 'generalProductScope',
+        ),
   };
 });
 vi.mock('#/adapter/vxe-table', () => ({
@@ -191,6 +197,60 @@ it('creates and reopens a scoped coupon from the product picker', async () => {
     );
     expect(fixture.details).toHaveBeenLastCalledWith([11, 12]);
   } finally {
+    fixture.editId = undefined;
+    app.unmount();
+    host.remove();
+    globalShareState.setComponents(original);
+  }
+});
+
+it('ignores delayed excluded product details after switching to an inclusion list', async () => {
+  const original = globalShareState.getComponents();
+  const pinia = createPinia();
+  setActivePinia(pinia);
+  globalShareState.setComponents({
+    Input: defineComponent({ render: () => h('input') }),
+    RadioGroup,
+  });
+  await initSetupVbenForm();
+  const host = document.createElement('div');
+  document.body.append(host);
+  const app = createApp(CouponForm).use(pinia);
+  fixture.editId = 9;
+  fixture.load.mockResolvedValue({
+    id: 9,
+    productScope: 1,
+    generalProductScope: 3,
+    productScopeValues: [11],
+    usePrice: 0,
+    discountPrice: 100,
+    discountLimitPrice: 0,
+  });
+  let resolveDetails!: (rows: typeof fixture.rows) => void;
+  const pending = new Promise<typeof fixture.rows>((resolve) => {
+    resolveDetails = resolve;
+  });
+  fixture.details.mockReturnValue(pending);
+  try {
+    app.mount(host);
+    await fixture.open(true);
+    await vi.waitFor(() => expect(fixture.details).toHaveBeenCalledWith([11]));
+    const include = [...host.querySelectorAll('label')].find(
+      (label) => label.textContent === '指定商品可用',
+    );
+    expect(include).toBeTruthy();
+    include!.querySelector('input')!.click();
+    await vi.waitFor(() =>
+      expect(
+        host.querySelector('.ant-radio-wrapper-checked')?.textContent,
+      ).toBe('指定商品可用'),
+    );
+    resolveDetails(fixture.rows.slice(0, 1));
+    await pending;
+    await nextTick();
+    expect(host.querySelectorAll('.group.relative')).toHaveLength(0);
+  } finally {
+    fixture.editId = undefined;
     app.unmount();
     host.remove();
     globalShareState.setComponents(original);

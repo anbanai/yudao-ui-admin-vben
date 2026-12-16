@@ -6,6 +6,19 @@ import {
 } from '@vben/constants';
 import { floatToFixed2, formatDate } from '@vben/utils';
 
+export const generalProductScopeOptions = [
+  { label: '全部商品可用', value: 1 },
+  { label: '指定商品可用', value: 2 },
+  { label: '指定商品不可用', value: 3 },
+];
+
+export function generalProductScopeLabel(scope = 1) {
+  return (
+    generalProductScopeOptions.find(({ value }) => value === scope)?.label ??
+    '未知商品范围'
+  );
+}
+
 /** 格式化【优惠金额/折扣】 */
 export function discountFormat(row: MallCouponTemplateApi.CouponTemplate) {
   if (row.discountType === PromotionDiscountTypeEnum.PRICE.type) {

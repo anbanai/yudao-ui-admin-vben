@@ -16,6 +16,45 @@ describe('coupon template product scope', () => {
     setActivePinia(createPinia());
   });
 
+  it.each([2, 3])(
+    'round-trips general coupon mode %s without changing coupon type',
+    (generalProductScope) => {
+      const template = {
+        discountLimitPrice: 0,
+        discountPrice: 100,
+        generalProductScope,
+        productScope: 1,
+        productScopeValues: [21, 22],
+        usePrice: 0,
+      };
+      const values = processCouponLoadData(template);
+      expect(values.productSpuIds).toEqual([21, 22]);
+      expect(processCouponSubmitData(values)).toMatchObject({
+        generalProductScope,
+        productScope: 1,
+        productScopeValues: [21, 22],
+      });
+    },
+  );
+
+  it('defaults legacy general coupons to all and ignores stale product selections', () => {
+    const loaded = processCouponLoadData({
+      discountLimitPrice: 0,
+      discountPrice: 100,
+      productScope: 1,
+      productScopeValues: [11, 12],
+      usePrice: 0,
+    });
+    expect(loaded.generalProductScope).toBe(1);
+    expect(loaded.productSpuIds).toEqual([]);
+    expect(
+      processCouponSubmitData({ ...loaded, productSpuIds: [41] }),
+    ).toMatchObject({
+      generalProductScope: 1,
+      productScopeValues: [],
+    });
+  });
+
   it('derives persisted values from the active selector only', () => {
     const values = {
       productCategoryIds: 3,

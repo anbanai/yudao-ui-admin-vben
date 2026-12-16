@@ -96,6 +96,20 @@ async function mountBatch(result = batch, restorePending = false) {
   };
 }
 describe('confirmation UI', () => {
+  it('shows excluded products without advertising all products in the send preview', async () => {
+    const { host } = await mountBatch({
+      ...batch,
+      templateSnapshot: JSON.stringify({
+        ...JSON.parse(batch.templateSnapshot),
+        productScope: 1,
+        generalProductScope: 3,
+      }),
+    });
+    expect(host.textContent).toContain('指定商品不可用');
+    expect(host.textContent).toContain('71，72');
+    expect(host.textContent).not.toContain('全部商品');
+  });
+
   it('offers safe discard for a pending unknown result, then allows closing without issuance', async () => {
     const ui = await mountBatch(batch, true);
     expect(

@@ -21,6 +21,7 @@ export namespace MallCouponTemplateApi {
     takeType: number; // 领取方式
     usePrice: number; // 使用门槛
     productScope: number; // 商品范围
+    generalProductScope?: number; // 通用券：1 全部可用，2 仅指定商品，3 排除指定商品
     productScopeValues: number[]; // 商品范围值
     validityType: number; // 有效期类型
     validStartTime: Date; // 固定日期-生效开始时间
