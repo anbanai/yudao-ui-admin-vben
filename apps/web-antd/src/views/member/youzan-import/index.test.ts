@@ -26,7 +26,7 @@ vi.mock('#/api/member/youzan-import', () => ({
   previewYouzanCustomerImport: vi.fn(),
 }));
 
-it('shows assets and requires a fresh preview after changing import options', async () => {
+it('refreshes the preview after option changes and separates cross-page validation skips from confirmation skips', async () => {
   const preview = {
     batchId: 12,
     expiresAt: 1_795_876_766_319,
@@ -52,16 +52,37 @@ it('shows assets and requires a fresh preview after changing import options', as
     ],
   };
   vi.mocked(previewYouzanCustomerImport).mockResolvedValue(preview);
+  const invalidRows = [
+    '客户积分必须为非负整数',
+    '手机号缺失或格式无效',
+    '手机号缺失或格式无效',
+  ].map((outcome, index) => ({
+    maskedMobile: '***',
+    outcome,
+    rowNumber: index + 22,
+  }));
   vi.mocked(confirmYouzanCustomerImport).mockResolvedValue({
     ...preview,
     batchId: 13,
     updateLevel: false,
     status: 1,
-    importedRows: 2,
+    importedRows: 18,
+    skippedRows: 2,
+    changedRows: 1,
     merchantId: null,
-    totalRows: 2,
-    validRows: 2,
-    invalidRows: 0,
+    totalRows: 23,
+    validRows: 20,
+    invalidRows: 3,
+    rows: [
+      ...Array.from({ length: 18 }, (_, index) => ({
+        ...preview.rows[0]!,
+        rowNumber: index + 2,
+        outcome: '未匹配到会员，已保存待验证资产',
+      })),
+      { ...preview.rows[1]!, rowNumber: 20, outcome: '来源快照已变化，仅报告' },
+      { ...preview.rows[1]!, rowNumber: 21, outcome: '重复快照，跳过' },
+      ...invalidRows,
+    ],
   });
   const button = (label: string) =>
     [...document.querySelectorAll('button')].find(
@@ -93,6 +114,7 @@ it('shows assets and requires a fresh preview after changing import options', as
       ['3', '138****0002', '150', '—', '待导入快照'],
     ]);
     expect(host.textContent).not.toContain('1795876766319');
+    expect(host.textContent).not.toContain('校验跳过原因');
 
     const level = host.querySelectorAll<HTMLInputElement>(
       'input[type=checkbox]',
@@ -103,9 +125,28 @@ it('shows assets and requires a fresh preview after changing import options', as
       ...preview,
       batchId: 13,
       updateLevel: false,
+      validCount: 20,
+      invalidCount: 3,
+      rows: [
+        ...Array.from({ length: 20 }, (_, index) => ({
+          ...preview.rows[0]!,
+          rowNumber: index + 2,
+          outcome: '确认后按手机号匹配会员',
+        })),
+        ...invalidRows,
+      ],
     });
     submit.click();
     await vi.waitFor(() => expect(button('确认导入')).toBeTruthy());
+    const reasons = () =>
+      [...host.querySelectorAll('[aria-label="校验跳过原因"] li')].map((item) =>
+        item.textContent?.trim(),
+      );
+    const expectedReasons = [
+      '手机号缺失或格式无效：2 行',
+      '客户积分必须为非负整数：1 行',
+    ];
+    expect(reasons()).toEqual(expectedReasons);
     expect(previewYouzanCustomerImport).toHaveBeenLastCalledWith(
       file,
       true,
@@ -124,6 +165,10 @@ it('shows assets and requires a fresh preview after changing import options', as
       expect(host.textContent).toContain('导入批次处理完成'),
     );
     expect(confirmYouzanCustomerImport).toHaveBeenCalledWith(13);
+    expect(reasons()).toEqual(expectedReasons);
+    expect(host.textContent).toContain(
+      '确认时跳过 2 行（其中来源数据变化 1 行）',
+    );
     expect(host.querySelector('.ant-select')).toBeNull();
   } finally {
     Modal.destroyAll();
@@ -136,10 +181,10 @@ it('lets the importing operator retry a failed legacy batch without uploading ag
   const failed = {
     batchId: '2',
     status: 4,
-    totalRows: 6,
+    totalRows: 7,
     validRows: 6,
-    invalidRows: 0,
-    rows: [],
+    invalidRows: 1,
+    rows: [{ rowNumber: 2, maskedMobile: '***', outcome: '历史处理结果' }],
   };
   vi.mocked(getYouzanCustomerImportResult).mockResolvedValue(failed);
   vi.mocked(confirmYouzanCustomerImport).mockResolvedValue({
@@ -170,6 +215,8 @@ it('lets the importing operator retry a failed legacy batch without uploading ag
     await vi.waitFor(() =>
       expect(host.textContent).toContain('历史批次处理失败'),
     );
+    expect(host.textContent).toContain('无法完整统计');
+    expect(host.querySelector('[aria-label="校验跳过原因"]')).toBeNull();
     button('重试处理').click();
     await vi.waitFor(() =>
       expect(host.textContent).toContain('导入批次处理完成'),

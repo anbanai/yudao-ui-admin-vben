@@ -30,6 +30,8 @@ import {
 } from '#/api/member/youzan-import';
 import ImportUploadCard from '#/components/youzan-import/import-upload-card.vue';
 
+import ValidationSkips from './validation-skips.vue';
+
 const { hasAccessByCodes } = useAccess();
 const canImport = hasAccessByCodes(['member:youzan-import:import']);
 const canQuery = hasAccessByCodes(['member:youzan-import:query']);
@@ -210,6 +212,11 @@ function handleConfirm() {
           }}{{ preview.updateLevel ? '等级取高 ' : '' }}· 批次
           {{ preview.batchId }} · {{ formatDateTime(preview.expiresAt) }} 到期
         </p>
+        <ValidationSkips
+          :invalid-count="preview.invalidCount"
+          :rows="preview.rows"
+          :total-rows="preview.validCount + preview.invalidCount"
+        />
         <Table
           :columns="columns"
           :scroll="{ x: 650 }"
@@ -236,10 +243,15 @@ function handleConfirm() {
           :sub-title="
             result.status === 4
               ? `批次 ${result.batchId} · 原始数据已保留，请管理员检查导入密钥及数据库后重试。`
-              : result.status === 3
-                ? `批次 ${result.batchId} · 通过校验 ${result.validRows} 行`
-                : `批次 ${result.batchId} · 新增 ${result.importedRows ?? 0} · 跳过 ${result.skippedRows ?? 0} · 来源数据变化 ${result.changedRows ?? 0}`
+              : result.status === 1
+                ? `批次 ${result.batchId} · 新增 ${result.importedRows ?? 0} 行 · 确认时跳过 ${result.skippedRows ?? 0} 行（其中来源数据变化 ${result.changedRows ?? 0} 行）`
+                : `批次 ${result.batchId} · 通过校验 ${result.validRows} 行`
           "
+        />
+        <ValidationSkips
+          :invalid-count="result.invalidRows"
+          :rows="result.rows"
+          :total-rows="result.totalRows"
         />
         <Table
           :columns="columns"
