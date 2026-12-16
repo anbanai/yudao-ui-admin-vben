@@ -6,7 +6,11 @@ import { createApp, defineComponent, h, nextTick } from 'vue';
 import { globalShareState } from '@vben/common-ui';
 import { PromotionProductScopeEnum } from '@vben/constants';
 
-import { CheckboxGroup, Switch } from 'ant-design-vue';
+import {
+  RadioGroup as AntRadioGroup,
+  CheckboxGroup,
+  Switch,
+} from 'ant-design-vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -55,7 +59,7 @@ const RadioGroup = defineComponent({
 });
 
 const Input = defineComponent({
-  props: { value: null },
+  props: { value: { type: null, default: undefined } },
   setup: (props) => () =>
     h('output', { 'data-value': JSON.stringify(props.value) }),
 });
@@ -137,6 +141,77 @@ describe('coupon template real form boundaries', () => {
     await Promise.resolve();
     await nextTick();
   }
+
+  it('requires products only for restricted general coupons and clears them on mode changes', async () => {
+    globalShareState.setComponents({ Input, RadioGroup: AntRadioGroup });
+    await initSetupVbenForm();
+    const change = createCouponScopeChangeHandler({
+      async setValues(values) {
+        await formApi.setValues(values);
+      },
+    });
+    const schema = useFormSchema(change).filter(({ fieldName }) =>
+      [
+        'couponType',
+        'generalProductScope',
+        'productScope',
+        'productSpuIds',
+      ].includes(fieldName),
+    );
+    const [Form, formApi] = useVbenForm({ schema, showDefaultActions: false });
+    const host = document.createElement('div');
+    document.body.append(host);
+    const app = createApp({ render: () => h(Form) });
+    apps.push(app);
+    app.mount(host);
+    await formApi.reset({ values: createDefaultCouponFormData() });
+    await nextTick();
+    expect(host.textContent).toContain('全部商品可用');
+    expect(host.textContent).toContain('指定商品可用');
+    expect(host.textContent).toContain('指定商品不可用');
+    await expect(formApi.validate()).resolves.toMatchObject({ valid: true });
+    const radios = host.querySelectorAll<HTMLInputElement>('input[type=radio]');
+    for (const mode of [2, 3]) {
+      radios[mode - 1]!.click();
+      await nextTick();
+      await vi.waitFor(async () => {
+        expect(await formApi.getValues()).toMatchObject({
+          generalProductScope: mode,
+          productSpuIds: [],
+        });
+      });
+      await expect(formApi.validate()).resolves.toMatchObject({ valid: false });
+      await vi.waitFor(() => {
+        expect(host.textContent).toContain('请至少选择一个商品');
+      });
+      const ids = Array.from({ length: 99 }, (_, i) => 1000 + i);
+      await formApi.setFieldValue('productSpuIds', [...ids, 10_000]);
+      await expect(formApi.validate()).resolves.toMatchObject({ valid: true });
+      await formApi.setFieldValue('productSpuIds', [...ids, 100_000]);
+      await expect(formApi.validate()).resolves.toMatchObject({ valid: false });
+      await vi.waitFor(() => {
+        expect(host.textContent).toContain('选择的商品过多');
+      });
+      await formApi.setFieldValue('productSpuIds', [51, 52]);
+      await expect(formApi.validate()).resolves.toMatchObject({ valid: true });
+      expect(processCouponSubmitData(await formApi.getValues())).toMatchObject({
+        generalProductScope: mode,
+        productScope: 1,
+        productScopeValues: [51, 52],
+      });
+    }
+    radios[0]!.click();
+    await nextTick();
+    await vi.waitFor(async () => {
+      expect(processCouponSubmitData(await formApi.getValues())).toMatchObject({
+        generalProductScope: 1,
+        productScopeValues: [],
+      });
+    });
+    await formApi.setFieldValue('productScope', 2);
+    await nextTick();
+    expect(host.textContent).not.toContain('指定商品不可用');
+  });
 
   it('saves the homepage newcomer switch for direct claims only', async () => {
     globalShareState.setComponents({ RadioGroup, Switch });
@@ -433,6 +508,7 @@ describe('coupon template real form boundaries', () => {
     await boundary(false);
     expect(editingId).toBeUndefined();
     expect(await formApi.getValues()).toEqual({
+      generalProductScope: 1,
       productScope: PromotionProductScopeEnum.ALL.scope,
       productSpuIds: [],
       stackingOptions: [],

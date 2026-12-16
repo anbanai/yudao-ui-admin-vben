@@ -45,7 +45,7 @@ const canAdd = computed(() => {
 /** 监听 modelValue 变化，加载商品详情 */
 watch(
   () => props.modelValue,
-  async (newValue) => {
+  async (newValue, _previousValue, onCleanup) => {
     let ids: number[] = [];
     if (Array.isArray(newValue)) {
       ids = newValue;
@@ -63,7 +63,15 @@ watch(
         (spu) => isUndefined(spu.id) || !ids.includes(spu.id),
       )
     ) {
-      productSpus.value = await getSpuDetailList(ids);
+      // 切换用券范围或重新选品后，丢弃旧请求，避免把已清空的商品重新显示出来。
+      let stale = false;
+      onCleanup(() => {
+        stale = true;
+      });
+      const details = await getSpuDetailList(ids);
+      if (!stale) {
+        productSpus.value = details;
+      }
     }
   },
   { immediate: true },

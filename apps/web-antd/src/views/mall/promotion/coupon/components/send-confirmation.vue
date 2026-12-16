@@ -5,6 +5,7 @@ import { computed } from 'vue';
 
 import { Alert, Button } from 'ant-design-vue';
 
+import { generalProductScopeLabel } from '../formatter';
 import { isCouponSendBatchTerminal, readBatchSnapshot } from './send-session';
 const props = withDefaults(
   defineProps<{
@@ -103,7 +104,7 @@ const blocked = computed(
     <p>
       适用范围：{{
         snapshot.template.productScope === 1
-          ? '全部商品'
+          ? generalProductScopeLabel(snapshot.template.generalProductScope)
           : snapshot.template.productScope === 2
             ? '指定商品SPU'
             : '指定商品分类'
