@@ -49,6 +49,8 @@ afterEach(() => {
 it('requires a selected workstation for printing and retrying failed parcels', async () => {
   const west = {
     id: 11,
+    merchantId: 5,
+    merchantName: '茶商',
     shippingCardId: 7,
     shippingCardName: '西仓卡',
     senderCity: '成都',
@@ -56,6 +58,8 @@ it('requires a selected workstation for printing and retrying failed parcels', a
   };
   const east = {
     id: 12,
+    merchantId: 5,
+    merchantName: '茶商',
     shippingCardId: 8,
     shippingCardName: '东仓卡',
     senderCity: '宁波',
@@ -64,8 +68,12 @@ it('requires a selected workstation for printing and retrying failed parcels', a
   modal.getData.mockReturnValue({
     orders: [
       { id: 1, subOrders: [west, east] },
-      { id: 2, subOrders: [{ id: 13, status: 10 }] },
+      {
+        id: 2,
+        subOrders: [{ id: 13, merchantId: 5, shippingCardId: 7, status: 10 }],
+      },
     ],
+    fulfillmentFilter: { merchantId: 5, shippingCardId: 7 },
   });
   vi.mocked(getPrintDeviceOptions).mockResolvedValue([
     { id: 21, name: '西仓打印机' },
@@ -87,11 +95,11 @@ it('requires a selected workstation for printing and retrying failed parcels', a
   const failed = {
     ...waybill,
     id: 32,
-    subOrderId: 12,
+    subOrderId: 11,
     status: 'FAILED' as const,
     printStatus: 'FAILED' as const,
-    senderCity: '宁波',
-    shippingCardName: '东仓卡',
+    senderCity: '成都',
+    shippingCardName: '西仓卡',
   };
   vi.mocked(batchCreateSfWaybills).mockResolvedValue([waybill, failed]);
   vi.mocked(createSfWaybill).mockResolvedValue({
@@ -104,21 +112,15 @@ it('requires a selected workstation for printing and retrying failed parcels', a
   app = createApp(BatchForm);
   app.mount(host);
   await modal.open!(true);
-  for (const label of [
-    '请选择在线打印工作站',
-    '成都',
-    '宁波',
-    '东仓卡',
-    '西仓卡',
-  ])
+  for (const label of ['请选择在线打印工作站', '成都', '西仓卡'])
     expect(host.textContent).toContain(label);
   expect(host.textContent).not.toContain('旧版履约单打印工作站');
   expect(batchCreateSfWaybills).not.toHaveBeenCalled();
   await modal.submit!();
   expect(batchCreateSfWaybills).not.toHaveBeenCalled();
-  (host.querySelector('.ant-select-selector') as HTMLElement).dispatchEvent(
-    new MouseEvent('mousedown', { bubbles: true }),
-  );
+  (
+    [...host.querySelectorAll('.ant-select-selector')].at(-1) as HTMLElement
+  ).dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
   await vi.waitFor(() =>
     expect(document.body.textContent).toContain('西仓打印机'),
   );
@@ -130,18 +132,22 @@ it('requires a selected workstation for printing and retrying failed parcels', a
   expect(batchCreateSfWaybills).toHaveBeenCalledWith({
     orderIds: [1, 2],
     deviceId: 21,
+    merchantId: 5,
+    shippingCardId: 7,
   });
   const retry = [...host.querySelectorAll('button')].find((button) =>
     button.textContent?.includes('重试此履约单'),
   );
-  const clear = host.querySelector('.ant-select-clear') as HTMLElement;
+  const clear = [...host.querySelectorAll('.ant-select-clear')].at(
+    -1,
+  ) as HTMLElement;
   clear.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
   await nextTick();
   retry!.click();
   expect(createSfWaybill).not.toHaveBeenCalled();
-  (host.querySelector('.ant-select-selector') as HTMLElement).dispatchEvent(
-    new MouseEvent('mousedown', { bubbles: true }),
-  );
+  (
+    [...host.querySelectorAll('.ant-select-selector')].at(-1) as HTMLElement
+  ).dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
   await vi.waitFor(() =>
     expect(document.body.textContent).toContain('西仓打印机'),
   );
@@ -157,7 +163,7 @@ it('requires a selected workstation for printing and retrying failed parcels', a
   );
   expect(createSfWaybill).toHaveBeenCalledWith({
     orderId: 1,
-    subOrderId: 12,
+    subOrderId: 11,
     deviceId: 21,
   });
   modal.getData.mockReturnValue({
@@ -209,9 +215,9 @@ it.each([1, 2])(
     expect(host.textContent).toContain('西仓卡');
     expect(host.textContent).not.toContain('东仓卡');
     expect(host.textContent).not.toContain('商家乙');
-    (host.querySelector('.ant-select-selector') as HTMLElement).dispatchEvent(
-      new MouseEvent('mousedown', { bubbles: true }),
-    );
+    (
+      [...host.querySelectorAll('.ant-select-selector')].at(-1) as HTMLElement
+    ).dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     await vi.waitFor(() =>
       expect(document.body.textContent).toContain('西仓打印机'),
     );

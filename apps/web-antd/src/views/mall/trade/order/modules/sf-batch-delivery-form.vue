@@ -43,6 +43,37 @@ const printing = ref(false);
 const submitted = ref(false);
 const devices = ref<MallSfLogisticsApi.PrintDeviceOption[]>([]);
 const selectedDeviceId = ref<number>();
+const selectedShippingCardId = ref<number>();
+const shippingProfiles = computed(() => {
+  const profiles = new Map<number, { id: number; name: string }>();
+  for (const order of orders.value) {
+    for (const subOrder of getSfDeliverySubOrders(order, {
+      merchantId: fulfillmentFilter.value.merchantId,
+    })) {
+      if (
+        subOrder.merchantId !== fulfillmentFilter.value.merchantId ||
+        (subOrder.shippingCardId === null || subOrder.shippingCardId === undefined)
+      ) {
+        continue;
+      }
+      const id = subOrder.shippingCardId;
+      const merchant = subOrder.merchantName || `商家 #${subOrder.merchantId}`;
+      const profile = subOrder.shippingCardName || `发货档案 #${id}`;
+      const location = subOrder.senderCity ? `（${subOrder.senderCity}）` : '';
+      profiles.set(id, { id, name: `${merchant} - ${profile}${location}` });
+    }
+  }
+  return [...profiles.values()];
+});
+const scopedFilter = computed(() => ({
+  merchantId: fulfillmentFilter.value.merchantId,
+  shippingCardId: selectedShippingCardId.value,
+}));
+const scopedOrders = computed(() =>
+  orders.value.filter(
+    (order) => getSfDeliverySubOrders(order, scopedFilter.value).length > 0,
+  ),
+);
 function deviceLabel(id?: number) {
   if (!id) return '请选择打印工作站';
   return (
@@ -51,7 +82,6 @@ function deviceLabel(id?: number) {
   );
 }
 const parcelColumns = [
-  { title: '月结卡名称', dataIndex: 'shippingCardName' },
   { title: '发货城市', dataIndex: 'senderCity' },
   { title: '打印工作站', dataIndex: 'workstation' },
 ];
@@ -62,6 +92,7 @@ const displayResults = computed(() =>
   results.value.map((result) => ({
     ...result,
     workstation: deviceLabel(result.deviceId ?? selectedDeviceId.value),
+    profileName: `${result.merchantName || '商家'} - ${result.shippingCardName || `发货档案 #${result.shippingCardId ?? ''}`}`,
     orderNo:
       result.orderNo ||
       orders.value.find((order) => order.id === result.orderId)?.no ||
@@ -70,12 +101,7 @@ const displayResults = computed(() =>
 );
 const resultColumns = [
   { title: '订单号', dataIndex: 'orderNo', key: 'orderNo' },
-  { title: '商家', dataIndex: 'merchantName', key: 'merchantName' },
-  {
-    title: '月结卡',
-    dataIndex: 'merchantMonthlyCardMasked',
-    key: 'merchantMonthlyCardMasked',
-  },
+  { title: '商家 - 发货档案', dataIndex: 'profileName', key: 'profileName' },
   ...parcelColumns,
   { title: '结果', key: 'result' },
   { title: '运单号', dataIndex: 'waybillNo', key: 'waybillNo' },
@@ -83,32 +109,24 @@ const resultColumns = [
 ];
 const previewColumns = [
   { title: '订单号', dataIndex: 'orderNo', key: 'orderNo' },
-  { title: '商家', dataIndex: 'merchantName', key: 'merchantName' },
+  { title: '商家 - 发货档案', dataIndex: 'profileName', key: 'profileName' },
   { title: '履约单号', dataIndex: 'subOrderNo', key: 'subOrderNo' },
+  { title: '本商家商品', dataIndex: 'products', key: 'products' },
   ...parcelColumns,
 ];
 const previewRows = computed(() =>
-  orders.value.flatMap((order) => {
-    const subOrders = getSfDeliverySubOrders(order, fulfillmentFilter.value);
-    if (subOrders.length === 0) {
-      return [
-        {
-          key: `${order.id}-none`,
-          orderNo: order.no || order.id,
-          merchantName: '-',
-          subOrderNo: '-',
-          shippingCardName: '—',
-          senderCity: '—',
-          workstation: '—',
-        },
-      ];
-    }
+  scopedOrders.value.flatMap((order) => {
+    const subOrders = getSfDeliverySubOrders(order, scopedFilter.value);
     return subOrders.map((subOrder) => ({
       key: `${order.id}-${subOrder.id}`,
       orderNo: order.no || order.id,
       merchantName: subOrder.merchantName || '-',
       subOrderNo: subOrder.no || subOrder.id,
-      shippingCardName: subOrder.shippingCardName || '原寄件配置',
+      products: (order.items || [])
+        .filter((item) => item.subOrderId === subOrder.id)
+        .map((item) => `${item.spuName || '商品'} × ${item.count || 0}`)
+        .join('、'),
+      profileName: `${subOrder.merchantName || '商家'} - ${subOrder.shippingCardName || `发货档案 #${subOrder.shippingCardId}`}`,
       senderCity: subOrder.senderCity || '—',
       workstation: deviceLabel(selectedDeviceId.value),
     }));
@@ -147,11 +165,21 @@ const [Modal, modalApi] = useVbenModal({
   confirmText: '确认打印',
   async onConfirm() {
     if (printing.value || submitted.value) return;
-    const orderIds = orders.value
+    const shippingCardId = selectedShippingCardId.value;
+    if (shippingCardId === undefined) {
+      message.warning('请选择要发货的商家档案');
+      return;
+    }
+    const orderIds = scopedOrders.value
       .map((order) => order.id)
       .filter((id): id is number => id !== undefined);
     if (!isBatchSizeValid(orderIds.length)) {
       message.warning('请选择 1 至 100 个待发货快递订单');
+      return;
+    }
+    const merchantId = fulfillmentFilter.value.merchantId;
+    if (merchantId === undefined) {
+      message.warning('请选择商家发货档案，不能整单打单');
       return;
     }
     if (!selectedDeviceId.value) {
@@ -166,12 +194,14 @@ const [Modal, modalApi] = useVbenModal({
           ? await createOrderSfWaybills({
               orderId: orderIds[0]!,
               deviceId: selectedDeviceId.value,
-              ...fulfillmentFilter.value,
+              merchantId,
+              shippingCardId,
             })
           : await batchCreateSfWaybills({
               orderIds,
               deviceId: selectedDeviceId.value,
-              ...fulfillmentFilter.value,
+              merchantId,
+              shippingCardId,
             });
       submitted.value = true;
       emit('success');
@@ -200,12 +230,24 @@ const [Modal, modalApi] = useVbenModal({
       orders?: MallOrderApi.Order[];
     };
     fulfillmentFilter.value = data?.fulfillmentFilter ?? {};
+    selectedShippingCardId.value = fulfillmentFilter.value.shippingCardId;
     selectedDeviceId.value = undefined;
     devices.value = [];
     results.value = [];
     submitted.value = false;
     printing.value = false;
+    orders.value = [];
+    if (fulfillmentFilter.value.merchantId === undefined) {
+      message.warning('请先在订单列表选择履约商家');
+      return;
+    }
     orders.value = data?.orders ?? [];
+    if (
+      selectedShippingCardId.value === undefined &&
+      shippingProfiles.value.length === 1
+    ) {
+      selectedShippingCardId.value = shippingProfiles.value[0]?.id;
+    }
     devices.value = await getPrintDeviceOptions().catch(() => []);
   },
 });
@@ -213,26 +255,38 @@ const [Modal, modalApi] = useVbenModal({
 
 <template>
   <Modal
-    :title="orders.length === 1 ? '顺丰打单发货' : '批量顺丰打单发货'"
+    :title="
+      orders.length === 1 ? '按商家发货档案打单' : '按商家发货档案批量打单'
+    "
     :show-confirm-button="!submitted"
     :confirm-disabled="printing"
     class="w-[900px]"
   >
     <Descriptions :column="1" bordered size="small">
       <Descriptions.Item label="订单数量">
-        {{ orders.length }} 单
+        {{ scopedOrders.length }} 单
       </Descriptions.Item>
       <Descriptions.Item label="订单范围">
-        <div v-for="order in orders" :key="order.id">
+        <div v-for="order in scopedOrders" :key="order.id">
           {{ order.no || order.id }}
           <span
-            v-for="sub in getSfDeliverySubOrders(order, fulfillmentFilter)"
+            v-for="sub in getSfDeliverySubOrders(order, scopedFilter)"
             :key="sub.id"
             class="ml-2"
           >
             {{ sub.merchantName }} · {{ sub.no }}
           </span>
         </div>
+      </Descriptions.Item>
+      <Descriptions.Item label="发货档案">
+        <Select
+          v-model:value="selectedShippingCardId"
+          allow-clear
+          class="w-full"
+          placeholder="请选择商家 - 发货档案"
+          :field-names="{ label: 'name', value: 'id' }"
+          :options="shippingProfiles"
+        />
       </Descriptions.Item>
       <Descriptions.Item label="打印工作站">
         <Select
@@ -257,10 +311,16 @@ const [Modal, modalApi] = useVbenModal({
     />
 
     <Result
-      v-if="!submitted"
+      v-if="!submitted && shippingProfiles.length === 0"
+      status="warning"
+      title="所选订单没有可用的发货档案"
+      sub-title="请检查订单商品绑定的商家发货档案；未选择有效档案时不会创建运单。"
+    />
+    <Result
+      v-else-if="!submitted"
       status="info"
-      title="确认后将为符合当前筛选条件的待发货履约单取号并加入打印队列"
-      sub-title="系统按各履约单的寄件月结卡和打印工作站创建运单，打印成功后自动确认发货。"
+      title="只为当前商家发货档案对应的待发货履约单取号并加入打印队列"
+      sub-title="订单中的发货档案已固化发货地、月结卡和寄件信息；打印成功后仅推进该档案对应的履约单。"
     />
     <template v-else>
       <div class="mb-3 flex flex-wrap items-center gap-2">

@@ -196,16 +196,21 @@ export function useGridFormSchema(): VbenFormSchema[] {
     },
     {
       fieldName: 'shippingCardId',
-      label: '发货卡',
-      help: '按履约单下单时保存的发货卡筛选，可配合待发货状态使用。',
+      label: '发货档案',
+      help: '按订单下单时固化的商家发货档案筛选，档案包含发货地、月结卡和寄件信息。',
       component: 'ApiSelect',
       componentProps: {
         api: getOrderFilterOptions,
         resultField: 'shippingCards',
-        labelFn: (card: { id: number; merchantName: string; name: string }) =>
-          `${card.merchantName} · ${card.name} (#${card.id})`,
+        labelFn: (card: {
+          id: number;
+          merchantName: string;
+          name: string;
+          senderCity?: string;
+        }) =>
+          `${card.merchantName} - ${card.name}${card.senderCity ? `（${card.senderCity}）` : ''} (#${card.id})`,
         valueField: 'id',
-        placeholder: '请选择发货卡',
+        placeholder: '请选择发货档案',
         allowClear: true,
         showSearch: true,
         optionFilterProp: 'label',

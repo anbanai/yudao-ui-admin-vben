@@ -4,7 +4,7 @@ import type { MallOrderApi } from '#/api/mall/trade/order';
 import { DeliveryTypeEnum, TradeOrderStatusEnum } from '@vben/constants';
 
 import { isPrintTaskQueued } from '../logistics/sf/delivery-status';
-import { orderAfterSaleLabel } from './after-sale-status';
+import { orderAfterSaleLabel, shippableSubOrders } from './after-sale-status';
 
 export interface BatchResultSummary {
   total: number;
@@ -19,6 +19,24 @@ export function isBatchSfOrderSelectable(order: MallOrderApi.Order) {
     order.deliveryType === DeliveryTypeEnum.EXPRESS.type &&
     order.refundStatus === 0 &&
     !orderAfterSaleLabel(order.status, order.items)
+  );
+}
+
+/** Order checkbox eligibility is evaluated against the selected merchant's suborder. */
+export function isBatchSfMerchantOrderSelectable(
+  order: MallOrderApi.Order,
+  merchantId?: number,
+  shippingCardId?: number,
+) {
+  return (
+    merchantId !== undefined &&
+    order.status === TradeOrderStatusEnum.UNDELIVERED.status &&
+    order.deliveryType === DeliveryTypeEnum.EXPRESS.type &&
+    shippableSubOrders(order).some(
+      (sub) =>
+        sub.merchantId === merchantId &&
+        (shippingCardId === undefined || sub.shippingCardId === shippingCardId),
+    )
   );
 }
 

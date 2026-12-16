@@ -102,7 +102,7 @@ const [Modal, modalApi] = useVbenModal({
         class="w-full"
         :options="
           subOrders.map((sub) => ({
-            label: `${sub.merchantName} · ${sub.no}`,
+            label: `${sub.merchantName || `商家 #${sub.merchantId}`} - ${sub.shippingCardName || `发货档案 #${sub.shippingCardId ?? ''}`} · ${sub.no}`,
             value: sub.id,
           }))
         "

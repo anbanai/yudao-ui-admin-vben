@@ -24,7 +24,10 @@ import {
   combinationStatusLabel,
   orderAfterSaleLabel,
 } from './after-sale-status';
-import { isBatchSfOrderSelectable, isBatchSizeValid } from './batch-shipping';
+import {
+  isBatchSfMerchantOrderSelectable,
+  isBatchSizeValid,
+} from './batch-shipping';
 import { useGridColumns, useGridFormSchema } from './data';
 import DeliveryForm from './modules/delivery-form.vue';
 import ItemAfterSaleTag from './modules/item-after-sale-tag.vue';
@@ -55,6 +58,29 @@ const selectedOrders = ref<MallOrderApi.Order[]>([]);
 // 只传递已成功查询的条件，避免未提交的表单修改影响打单范围。
 const fulfillmentFilter = ref<MallOrderApi.FulfillmentFilter>({});
 
+/** 列表在选择履约商家后仅展示该商家的商品。 */
+function visibleOrderItems(order: MallOrderApi.Order) {
+  const merchantId = fulfillmentFilter.value.merchantId;
+  const shippingCardId = fulfillmentFilter.value.shippingCardId;
+  if (merchantId === undefined) return order.items || [];
+  const subOrderIds = new Set(
+    (order.subOrders || [])
+      .filter(
+        (sub) =>
+          sub.merchantId === merchantId &&
+          (shippingCardId === undefined ||
+            sub.shippingCardId === shippingCardId),
+      )
+      .map((sub) => sub.id),
+  );
+  return (order.items || []).filter(
+    (item) =>
+      item.subOrderId !== null &&
+      item.subOrderId !== undefined &&
+      subOrderIds.has(item.subOrderId),
+  );
+}
+
 /** 刷新表格 */
 function handleRefresh() {
   gridApi.query();
@@ -78,6 +104,10 @@ async function handleDelivery(row: MallOrderApi.Order) {
 
 /** 创建顺丰运单和持久化打印任务；PrintBridge success 后由服务端发货。 */
 async function handleSfDelivery(row: MallOrderApi.Order) {
+  if (fulfillmentFilter.value.merchantId === undefined) {
+    message.warning('请先选择履约商家和发货档案，再按该档案的商品打单');
+    return;
+  }
   if (row.id) {
     sfBatchDeliveryFormModalApi
       .setData({
@@ -89,6 +119,10 @@ async function handleSfDelivery(row: MallOrderApi.Order) {
 }
 
 function handleBatchSfDelivery() {
+  if (fulfillmentFilter.value.merchantId === undefined) {
+    message.warning('请先选择履约商家和发货档案，再按该档案的商品打单');
+    return;
+  }
   if (!isBatchSizeValid(selectedOrders.value.length)) {
     message.warning('请选择 1 至 100 个待发货快递订单');
     return;
@@ -124,7 +158,11 @@ const [Grid, gridApi] = useVbenVxeGrid({
     columns: useGridColumns(),
     checkboxConfig: {
       checkMethod: ({ row }: { row: MallOrderApi.Order }) =>
-        isBatchSfOrderSelectable(row),
+        isBatchSfMerchantOrderSelectable(
+          row,
+          fulfillmentFilter.value.merchantId,
+          fulfillmentFilter.value.shippingCardId,
+        ),
     },
     height: 'auto',
     keepSource: true,
@@ -233,7 +271,7 @@ onActivated(() => {
         </div>
       </template>
       <template #expand_content="{ row }">
-        <List item-layout="vertical" :data-source="row.items">
+        <List item-layout="vertical" :data-source="visibleOrderItems(row)">
           <template #renderItem="{ item }">
             <List.Item>
               <List.Item.Meta>
