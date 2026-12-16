@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import {
   batchCreateSfWaybills,
+  createOrderSfWaybills,
   createSfWaybill,
   getPrintDeviceOptions,
 } from '#/api/mall/trade/logistics/sf';
@@ -165,3 +166,70 @@ it('requires a selected workstation for printing and retrying failed parcels', a
   await modal.open!(true);
   expect(host.textContent).toContain('请选择在线打印工作站');
 });
+
+it.each([1, 2])(
+  'keeps filtered preview and print requests aligned for %i orders',
+  async (count) => {
+    const orders = Array.from({ length: count }, (_, index) => ({
+      id: index + 1,
+      subOrders: [
+        {
+          id: 11 + index * 10,
+          merchantId: 3,
+          merchantName: '商家甲',
+          shippingCardId: 7,
+          shippingCardName: '西仓卡',
+          status: 10,
+        },
+        {
+          id: 12 + index * 10,
+          merchantId: 4,
+          merchantName: '商家乙',
+          shippingCardId: 8,
+          shippingCardName: '东仓卡',
+          status: 10,
+        },
+      ],
+    }));
+    modal.getData.mockReturnValue({
+      orders,
+      fulfillmentFilter: { merchantId: 3, shippingCardId: 7 },
+    });
+    vi.mocked(getPrintDeviceOptions).mockResolvedValue([
+      { id: 21, name: '西仓打印机' },
+    ]);
+    vi.mocked(batchCreateSfWaybills).mockResolvedValue([]);
+    vi.mocked(createOrderSfWaybills).mockResolvedValue([]);
+    const host = document.createElement('div');
+    document.body.append(host);
+    app = createApp(BatchForm);
+    app.mount(host);
+    await modal.open!(true);
+    await nextTick();
+    expect(host.textContent).toContain('西仓卡');
+    expect(host.textContent).not.toContain('东仓卡');
+    expect(host.textContent).not.toContain('商家乙');
+    (host.querySelector('.ant-select-selector') as HTMLElement).dispatchEvent(
+      new MouseEvent('mousedown', { bubbles: true }),
+    );
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain('西仓打印机'),
+    );
+    (
+      [...document.querySelectorAll('.ant-select-item-option')].find((item) =>
+        item.textContent?.includes('西仓打印机'),
+      ) as HTMLElement
+    ).click();
+    await nextTick();
+    await modal.submit!();
+    const scope = { deviceId: 21, merchantId: 3, shippingCardId: 7 };
+    const expectedApi =
+      count === 1 ? createOrderSfWaybills : batchCreateSfWaybills;
+    const unusedApi =
+      count === 1 ? batchCreateSfWaybills : createOrderSfWaybills;
+    const expectedPayload =
+      count === 1 ? { orderId: 1, ...scope } : { orderIds: [1, 2], ...scope };
+    expect(expectedApi).toHaveBeenCalledWith(expectedPayload);
+    expect(unusedApi).not.toHaveBeenCalled();
+  },
+);

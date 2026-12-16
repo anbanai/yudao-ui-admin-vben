@@ -3,6 +3,21 @@ import type { PageParam, PageResult } from '@vben/request';
 import { requestClient } from '#/api/request';
 
 export namespace MallOrderApi {
+  export interface FulfillmentFilter {
+    merchantId?: number;
+    shippingCardId?: number;
+  }
+
+  export interface FilterOptions {
+    merchants: { id: number; name: string }[];
+    shippingCards: {
+      id: number;
+      merchantId: number;
+      merchantName: string;
+      name: string;
+    }[];
+  }
+
   /** 订单信息 */
   export interface Order {
     id?: number; // 订单编号
@@ -198,8 +213,18 @@ export namespace MallOrderApi {
   }
 }
 
+/** 使用订单查询权限读取履约快照选项，包含历史商家和发货卡。 */
+export function getOrderFilterOptions(params: { merchantId?: number } = {}) {
+  return requestClient.get<MallOrderApi.FilterOptions>(
+    '/trade/order/filter-options',
+    { params },
+  );
+}
+
 /** 查询交易订单列表 */
-export function getOrderPage(params: PageParam & { subNo?: string }) {
+export function getOrderPage(
+  params: MallOrderApi.FulfillmentFilter & PageParam & { subNo?: string },
+) {
   return requestClient.get<PageResult<MallOrderApi.Order>>(
     '/trade/order/page',
     {
@@ -209,7 +234,9 @@ export function getOrderPage(params: PageParam & { subNo?: string }) {
 }
 
 /** 导出交易订单 Excel */
-export function exportOrder(params: PageParam & { subNo?: string }) {
+export function exportOrder(
+  params: MallOrderApi.FulfillmentFilter & PageParam & { subNo?: string },
+) {
   return requestClient.download('/trade/order/export-excel', { params });
 }
 

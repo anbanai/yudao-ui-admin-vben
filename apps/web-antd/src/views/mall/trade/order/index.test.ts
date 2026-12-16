@@ -48,7 +48,7 @@ describe('trade order page layout', () => {
 
   it('routes single-order SF printing through automatic fulfillment processing', () => {
     expect(source).toMatch(
-      /sfBatchDeliveryFormModalApi\s*\.setData\(\{\s*orders:\s*\[await getOrder\(row\.id\)\]\s*\}\)\s*\.open\(\);/,
+      /sfBatchDeliveryFormModalApi\s*\.setData\(\{\s*orders:\s*\[await getOrder\(row\.id\)\],\s*fulfillmentFilter:\s*fulfillmentFilter\.value,?\s*\}\)\s*\.open\(\);/,
     );
     expect(source).not.toContain(
       "import SfDeliveryForm from './modules/sf-delivery-form.vue';",
@@ -91,7 +91,7 @@ describe('trade order page layout', () => {
       "auth: ['trade:logistics:sf-waybill:create', 'trade:order:update'],",
     );
     expect(batchFormSource.replaceAll(/\s/g, '').replaceAll(',}', '}')).toMatch(
-      /orderIds\.length===1\?awaitcreateOrderSfWaybills\(\{orderId:orderIds\[0\]!,\.\.\.legacyOverride\.value\}\):awaitbatchCreateSfWaybills\(\{orderIds,\.\.\.legacyOverride\.value\}\)/,
+      /orderIds\.length===1\?awaitcreateOrderSfWaybills\(\{orderId:orderIds\[0\]!,deviceId:selectedDeviceId\.value,\.\.\.fulfillmentFilter\.value\}\):awaitbatchCreateSfWaybills\(\{orderIds,deviceId:selectedDeviceId\.value,\.\.\.fulfillmentFilter\.value\}\)/,
     );
   });
 });

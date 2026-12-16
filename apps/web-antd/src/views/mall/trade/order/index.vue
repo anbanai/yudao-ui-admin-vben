@@ -52,6 +52,8 @@ const [SfBatchDeliveryFormModal, sfBatchDeliveryFormModalApi] = useVbenModal({
 });
 
 const selectedOrders = ref<MallOrderApi.Order[]>([]);
+// 只传递已成功查询的条件，避免未提交的表单修改影响打单范围。
+const fulfillmentFilter = ref<MallOrderApi.FulfillmentFilter>({});
 
 /** 刷新表格 */
 function handleRefresh() {
@@ -78,7 +80,10 @@ async function handleDelivery(row: MallOrderApi.Order) {
 async function handleSfDelivery(row: MallOrderApi.Order) {
   if (row.id) {
     sfBatchDeliveryFormModalApi
-      .setData({ orders: [await getOrder(row.id)] })
+      .setData({
+        orders: [await getOrder(row.id)],
+        fulfillmentFilter: fulfillmentFilter.value,
+      })
       .open();
   }
 }
@@ -88,7 +93,12 @@ function handleBatchSfDelivery() {
     message.warning('请选择 1 至 100 个待发货快递订单');
     return;
   }
-  sfBatchDeliveryFormModalApi.setData({ orders: selectedOrders.value }).open();
+  sfBatchDeliveryFormModalApi
+    .setData({
+      orders: selectedOrders.value,
+      fulfillmentFilter: fulfillmentFilter.value,
+    })
+    .open();
 }
 
 function handleSelectionChange() {
@@ -124,11 +134,16 @@ const [Grid, gridApi] = useVbenVxeGrid({
           selectedOrders.value = [];
           await gridApi.grid?.clearCheckboxRow();
           const query = { ...formValues };
-          return getOrderPage({
+          const result = await getOrderPage({
             pageNo: page.currentPage,
             pageSize: page.pageSize,
             ...query,
           });
+          fulfillmentFilter.value = {
+            merchantId: query.merchantId ?? undefined,
+            shippingCardId: query.shippingCardId ?? undefined,
+          };
+          return result;
         },
       },
     },

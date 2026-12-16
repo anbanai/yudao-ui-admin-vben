@@ -22,6 +22,21 @@ export function isBatchSfOrderSelectable(order: MallOrderApi.Order) {
   );
 }
 
+/** 用于打单预览，服务端还会独立检查同一履约范围。 */
+export function getSfDeliverySubOrders(
+  order: MallOrderApi.Order,
+  filter: MallOrderApi.FulfillmentFilter = {},
+) {
+  return (order.subOrders || []).filter(
+    (sub) =>
+      sub.status === TradeOrderStatusEnum.UNDELIVERED.status &&
+      (filter.merchantId === undefined ||
+        sub.merchantId === filter.merchantId) &&
+      (filter.shippingCardId === undefined ||
+        sub.shippingCardId === filter.shippingCardId),
+  );
+}
+
 export function isBatchSizeValid(count: number) {
   return count > 0 && count <= 100;
 }

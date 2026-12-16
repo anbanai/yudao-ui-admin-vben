@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { getSimpleDeliveryExpressList } from '#/api/mall/trade/delivery/express';
+import { getOrderFilterOptions } from '#/api/mall/trade/order';
 
 import {
   refundAmountRule,
@@ -15,6 +16,12 @@ vi.mock('@vben/hooks', async (importOriginal) => ({
 
 vi.mock('#/components/area', () => ({
   AreaCascader: {},
+}));
+
+vi.mock('#/api/mall/trade/order', () => ({
+  getOrderFilterOptions: vi
+    .fn()
+    .mockResolvedValue({ merchants: [], shippingCards: [] }),
 }));
 
 vi.mock('#/api/mall/trade/delivery/express', () => ({
@@ -62,10 +69,70 @@ describe('trade order search form', () => {
     expect(fields).toMatchObject({
       no: '订单号',
       subNo: '履约单号',
-      merchantName: '履约商家',
+      merchantId: '履约商家',
+      shippingCardId: '发货卡',
       receiverMobile: '收件人手机号',
       logisticsNo: '物流单号',
       userMobile: '会员手机号',
+    });
+  });
+
+  it('uses selectable merchant and shipping-card filters', () => {
+    const fields = useGridFormSchema();
+    expect(
+      fields.find((field) => field.fieldName === 'merchantId'),
+    ).toMatchObject({
+      component: 'ApiSelect',
+      label: '履约商家',
+    });
+    expect(
+      fields.find((field) => field.fieldName === 'shippingCardId'),
+    ).toMatchObject({
+      component: 'ApiSelect',
+      label: '发货卡',
+    });
+  });
+
+  it('loads named options, clears the card on merchant changes, and scopes card choices', async () => {
+    const fields = useGridFormSchema();
+    const merchant = fields.find((field) => field.fieldName === 'merchantId')!;
+    const setFieldValue = vi.fn();
+    const props = merchant.componentProps;
+    const merchantResolve = merchant.dependencies!.resolve!;
+    const merchantState = await merchantResolve({
+      actions: { setFieldValue },
+      values: {},
+    } as unknown as Parameters<typeof merchantResolve>[0]);
+    expect(props).toMatchObject({
+      api: getOrderFilterOptions,
+      resultField: 'merchants',
+      labelField: 'name',
+      valueField: 'id',
+      showSearch: true,
+      optionFilterProp: 'label',
+      allowClear: true,
+    });
+    merchantState?.componentProps?.onChange(3);
+    expect(setFieldValue).toHaveBeenCalledWith('shippingCardId', undefined);
+    const card = fields.find((field) => field.fieldName === 'shippingCardId')!;
+    const cardProps = card.componentProps as Record<string, any>;
+    expect(cardProps.api).toBe(getOrderFilterOptions);
+    expect(cardProps.resultField).toBe('shippingCards');
+    expect(
+      cardProps.labelFn({ id: 12, name: '西仓卡', merchantName: '茶行' }),
+    ).toBe('茶行 · 西仓卡 (#12)');
+    const resolve = card.dependencies!.resolve!;
+    const state = await resolve({
+      values: { merchantId: 3 },
+    } as unknown as Parameters<typeof resolve>[0]);
+    expect(state).toMatchObject({
+      componentProps: { params: { merchantId: 3 } },
+    });
+    const cleared = await resolve({ values: {} } as unknown as Parameters<
+      typeof resolve
+    >[0]);
+    expect(cleared).toMatchObject({
+      componentProps: { params: { merchantId: undefined } },
     });
   });
 

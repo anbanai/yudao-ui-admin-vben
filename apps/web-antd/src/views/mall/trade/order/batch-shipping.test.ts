@@ -12,6 +12,7 @@ import {
   shippableSubOrders,
 } from './after-sale-status';
 import {
+  getSfDeliverySubOrders,
   isBatchSfOrderSelectable,
   isBatchSizeValid,
   summarizeBatchResults,
@@ -110,6 +111,26 @@ describe('order batch SF shipping helpers', () => {
     ).toEqual([]);
     expect(orderAfterSaleLabel(40, [refunded])).toBe('已退款');
     expect(orderAfterSaleLabel(10, [applying, ready])).toBe('');
+  });
+
+  it('previews only undelivered fulfillments matching both merchant and card', () => {
+    const west = { id: 11, status: 10, merchantId: 3, shippingCardId: 12 };
+    const east = { id: 12, status: 10, merchantId: 3, shippingCardId: 13 };
+    const other = { id: 13, status: 10, merchantId: 4, shippingCardId: 14 };
+    const shipped = { ...west, id: 14, status: 20 };
+    const order = { ...baseOrder, subOrders: [west, east, other, shipped] };
+    expect(getSfDeliverySubOrders(order)).toEqual([west, east, other]);
+    expect(getSfDeliverySubOrders(order, { merchantId: 3 })).toEqual([
+      west,
+      east,
+    ]);
+    expect(getSfDeliverySubOrders(order, { shippingCardId: 12 })).toEqual([
+      west,
+    ]);
+    expect(
+      getSfDeliverySubOrders(order, { merchantId: 3, shippingCardId: 14 }),
+    ).toEqual([]);
+    expect(getSfDeliverySubOrders(baseOrder, { merchantId: 3 })).toEqual([]);
   });
 
   it('accepts at most 100 selected orders', () => {

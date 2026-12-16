@@ -28,11 +28,16 @@ import {
   getPrintTaskErrorMessage,
   isPrintTaskQueued,
 } from '../../logistics/sf/delivery-status';
-import { isBatchSizeValid, summarizeBatchResults } from '../batch-shipping';
+import {
+  getSfDeliverySubOrders,
+  isBatchSizeValid,
+  summarizeBatchResults,
+} from '../batch-shipping';
 
 const emit = defineEmits(['success']);
 const { push } = useRouter();
 const orders = ref<MallOrderApi.Order[]>([]);
+const fulfillmentFilter = ref<MallOrderApi.FulfillmentFilter>({});
 const retrying = ref(false);
 const printing = ref(false);
 const submitted = ref(false);
@@ -84,9 +89,7 @@ const previewColumns = [
 ];
 const previewRows = computed(() =>
   orders.value.flatMap((order) => {
-    const subOrders = (order.subOrders || []).filter(
-      (item) => item.status === 10,
-    );
+    const subOrders = getSfDeliverySubOrders(order, fulfillmentFilter.value);
     if (subOrders.length === 0) {
       return [
         {
@@ -163,10 +166,12 @@ const [Modal, modalApi] = useVbenModal({
           ? await createOrderSfWaybills({
               orderId: orderIds[0]!,
               deviceId: selectedDeviceId.value,
+              ...fulfillmentFilter.value,
             })
           : await batchCreateSfWaybills({
               orderIds,
               deviceId: selectedDeviceId.value,
+              ...fulfillmentFilter.value,
             });
       submitted.value = true;
       emit('success');
@@ -190,7 +195,11 @@ const [Modal, modalApi] = useVbenModal({
       printing.value = false;
       return;
     }
-    const data = modalApi.getData() as { orders?: MallOrderApi.Order[] };
+    const data = modalApi.getData() as {
+      fulfillmentFilter?: MallOrderApi.FulfillmentFilter;
+      orders?: MallOrderApi.Order[];
+    };
+    fulfillmentFilter.value = data?.fulfillmentFilter ?? {};
     selectedDeviceId.value = undefined;
     devices.value = [];
     results.value = [];
@@ -217,9 +226,7 @@ const [Modal, modalApi] = useVbenModal({
         <div v-for="order in orders" :key="order.id">
           {{ order.no || order.id }}
           <span
-            v-for="sub in (order.subOrders || []).filter(
-              (item) => item.status === 10,
-            )"
+            v-for="sub in getSfDeliverySubOrders(order, fulfillmentFilter)"
             :key="sub.id"
             class="ml-2"
           >
@@ -252,7 +259,7 @@ const [Modal, modalApi] = useVbenModal({
     <Result
       v-if="!submitted"
       status="info"
-      title="确认后将为所有待发货履约单自动取号并加入打印队列"
+      title="确认后将为符合当前筛选条件的待发货履约单取号并加入打印队列"
       sub-title="系统按各履约单的寄件月结卡和打印工作站创建运单，打印成功后自动确认发货。"
     />
     <template v-else>

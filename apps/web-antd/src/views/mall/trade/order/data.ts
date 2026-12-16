@@ -11,6 +11,7 @@ import { convertToInteger, formatToFraction } from '@vben/utils';
 import { z } from '#/adapter/form';
 import { getSimpleDeliveryExpressList } from '#/api/mall/trade/delivery/express';
 import { getSimpleDeliveryPickUpStoreList } from '#/api/mall/trade/delivery/pickUpStore';
+import { getOrderFilterOptions } from '#/api/mall/trade/order';
 import { AreaCascader } from '#/components/area';
 import { getRangePickerDefaultProps } from '#/utils';
 
@@ -171,10 +172,50 @@ export function useGridFormSchema(): VbenFormSchema[] {
       },
     },
     {
-      fieldName: 'merchantName',
+      fieldName: 'merchantId',
       label: '履约商家',
-      component: 'Input',
-      componentProps: { placeholder: '请输入商家名称', allowClear: true },
+      component: 'ApiSelect',
+      componentProps: {
+        api: getOrderFilterOptions,
+        resultField: 'merchants',
+        labelField: 'name',
+        valueField: 'id',
+        placeholder: '请选择履约商家',
+        allowClear: true,
+        showSearch: true,
+        optionFilterProp: 'label',
+      },
+      dependencies: {
+        triggerFields: ['merchantId'],
+        resolve: ({ actions }) => ({
+          componentProps: {
+            onChange: () => actions.setFieldValue('shippingCardId', undefined),
+          },
+        }),
+      },
+    },
+    {
+      fieldName: 'shippingCardId',
+      label: '发货卡',
+      help: '按履约单下单时保存的发货卡筛选，可配合待发货状态使用。',
+      component: 'ApiSelect',
+      componentProps: {
+        api: getOrderFilterOptions,
+        resultField: 'shippingCards',
+        labelFn: (card: { id: number; merchantName: string; name: string }) =>
+          `${card.merchantName} · ${card.name} (#${card.id})`,
+        valueField: 'id',
+        placeholder: '请选择发货卡',
+        allowClear: true,
+        showSearch: true,
+        optionFilterProp: 'label',
+      },
+      dependencies: {
+        triggerFields: ['merchantId'],
+        resolve: ({ values }) => ({
+          componentProps: { params: { merchantId: values.merchantId } },
+        }),
+      },
     },
     {
       fieldName: 'receiverMobile',
