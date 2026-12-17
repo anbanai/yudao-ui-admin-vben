@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { createSettingsForm, settingsPayload } from './sf-settings-form';
+import {
+  createDelegationForm,
+  createSettingsForm,
+  delegationPayload,
+  settingsPayload,
+} from './sf-settings-form';
 
 describe('merchant SF settings', () => {
   it('keeps card management separate and offers only available paper templates', () => {
@@ -12,6 +17,8 @@ describe('merchant SF settings', () => {
     });
     const payload = settingsPayload(form);
     expect(payload).not.toHaveProperty('monthlyCard');
+    expect(payload).not.toHaveProperty('delegateEnabled');
+    expect(payload).not.toHaveProperty('senderName');
     expect(payload.paperWidthMm).toBe(100);
     expect(payload.paperHeightMm).toBe(150);
     expect(payload.dpi).toBe(203);
@@ -24,32 +31,24 @@ describe('merchant SF settings', () => {
     ).toBeUndefined();
   });
 
-  it('sends a monthly card only when entered for platform delegation', () => {
-    const form = createSettingsForm({
-      configured: false,
-      shippingSettingsConfigured: false,
-      supportedPaperSpecs: [],
+  it('maintains or revokes an existing delegation without updating defaults', () => {
+    const form = createDelegationForm({
+      configured: true,
+      delegateEnabled: true,
+      senderName: ' 代发仓 ',
+      shippingSettingsConfigured: true,
+      supportedPaperSpecs: ['76x130'],
     });
-    form.delegateEnabled = true;
+    expect(delegationPayload(form)).not.toHaveProperty('monthlyCard');
     form.monthlyCard = '  DELEGATE-CARD  ';
-
-    expect(settingsPayload(form).monthlyCard).toBe('DELEGATE-CARD');
-  });
-
-  it('defaults new stores to self-shipping and saves opt-in and withdrawal', () => {
-    const config = {
-      configured: false,
-      shippingSettingsConfigured: false,
-      supportedPaperSpecs: [],
-    };
-    const form = createSettingsForm(config);
-    expect(settingsPayload(form).delegateEnabled).toBe(false);
-    form.delegateEnabled = true;
-    expect(settingsPayload(form).delegateEnabled).toBe(true);
-    const reopened = createSettingsForm({ ...config, delegateEnabled: true });
-    expect(reopened.delegateEnabled).toBe(true);
-    reopened.delegateEnabled = false;
-    expect(settingsPayload(reopened).delegateEnabled).toBe(false);
+    expect(delegationPayload(form)).toMatchObject({
+      delegateEnabled: true,
+      monthlyCard: 'DELEGATE-CARD',
+      senderName: '代发仓',
+    });
+    expect(delegationPayload(form)).not.toHaveProperty('serviceCode');
+    form.delegateEnabled = false;
+    expect(delegationPayload(form)).toEqual({ delegateEnabled: false });
   });
 
   it('saves the outbound and new return products independently', () => {
@@ -79,13 +78,13 @@ describe('merchant SF settings', () => {
       shippingSettingsConfigured: true,
       supportedPaperSpecs: ['76x130'],
       senderName: '发件仓',
-      returnName: '售后仓',
+      returnName: ' 售后仓 ',
       returnSameAsSender: false,
     });
     expect(settingsPayload(form).returnName).toBe('售后仓');
     form.returnSameAsSender = true;
     expect(settingsPayload(form)).not.toHaveProperty('returnName');
-    expect(settingsPayload(form).senderName).toBe('发件仓');
+    expect(settingsPayload(form)).not.toHaveProperty('senderName');
   });
 
   it('retains unsupported saved paper while allowing a deliberate replacement', () => {

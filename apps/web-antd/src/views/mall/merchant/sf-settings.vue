@@ -25,12 +25,18 @@ import {
 
 import { SF_PAPER_SPEC_OPTIONS } from '../trade/logistics/sf/paper-spec';
 import ShippingCards from './modules/shipping-cards.vue';
-import { createSettingsForm, settingsPayload } from './sf-settings-form';
+import {
+  createDelegationForm,
+  createSettingsForm,
+  delegationPayload,
+  settingsPayload,
+} from './sf-settings-form';
 
 const config = ref<MerchantWorkbenchApi.SfConfig>();
 const form = ref<ReturnType<typeof createSettingsForm>>();
+const delegationForm = ref<ReturnType<typeof createDelegationForm>>();
 const loading = ref(false);
-const saving = ref(false);
+const saving = ref<'defaults' | 'delegation'>();
 const paperOptions = computed(() => {
   const savedForm = config.value && createSettingsForm(config.value);
   return SF_PAPER_SPEC_OPTIONS.flatMap((paper) => {
@@ -79,21 +85,35 @@ async function load() {
     const data = await getMerchantSfConfig();
     config.value = data;
     form.value = createSettingsForm(data);
+    delegationForm.value = createDelegationForm(data);
+  } catch {
+    // 请求层已提示具体错误，页面保留重试入口。
   } finally {
     loading.value = false;
   }
 }
 
-async function save() {
-  if (!form.value || saving.value) return;
-  saving.value = true;
+async function save(section: 'defaults' | 'delegation') {
+  if (!form.value || !delegationForm.value || saving.value) return;
+  saving.value = section;
+  const defaults = section === 'defaults';
   try {
-    await updateMerchantSfConfig(settingsPayload(form.value));
-    form.value.monthlyCard = '';
-    message.success('顺丰发货设置已保存');
-    await load();
+    await updateMerchantSfConfig(
+      defaults
+        ? settingsPayload(form.value)
+        : delegationPayload(delegationForm.value),
+    );
+    if (!defaults) delegationForm.value.monthlyCard = '';
+    message.success(defaults ? '顺丰发货设置已保存' : '平台代发设置已保存');
+
+    const data = await getMerchantSfConfig();
+    config.value = data;
+    if (defaults) form.value = createSettingsForm(data);
+    else delegationForm.value = createDelegationForm(data);
+  } catch {
+    // 请求层已提示具体错误，保留表单以便修正或重试。
   } finally {
-    saving.value = false;
+    saving.value = undefined;
   }
 }
 onMounted(load);
@@ -101,8 +121,7 @@ onMounted(load);
 
 <template>
   <Page auto-content-height title="顺丰发货设置">
-    <ShippingCards />
-    <Card title="默认寄件与退货设置" :loading="loading">
+    <Card class="mb-4" title="默认寄件设置" :loading="loading">
       <Alert v-if="!config" type="warning" message="发货设置加载失败">
         <template #action>
           <Button size="small" @click="load">重新加载</Button>
@@ -113,7 +132,7 @@ onMounted(load);
         layout="vertical"
         :model="form"
         class="max-w-4xl"
-        @finish="save"
+        @finish="save('defaults')"
       >
         <Alert
           v-if="!shippingReady"
@@ -121,9 +140,8 @@ onMounted(load);
           show-icon
           type="warning"
           message="顺丰发货设置尚未完成"
-          description="请补齐发货与退货产品、重量、可用面单纸张和退货地址。各仓月结卡和发件资料在上方管理，打单时选择在线工作站。"
+          description="请补齐发货与退货产品、重量、可用面单纸张和退货地址。寄件人与地址在下方寄件月结卡中维护。"
         />
-        <h3 class="mb-4 text-base font-medium">默认寄件设置</h3>
         <div class="grid gap-x-5 md:grid-cols-2">
           <Form.Item
             label="默认发货产品"
@@ -177,61 +195,12 @@ onMounted(load);
           </Form.Item>
         </div>
         <Divider />
-        <Form.Item label="平台代发">
-          <Checkbox v-model:checked="form.delegateEnabled">
-            允许平台使用本店月结卡和发件地址，为其他店铺发货
-          </Checkbox>
-        </Form.Item>
-        <Form.Item
-          v-if="form.delegateEnabled"
-          label="代发专用月结卡号"
-          name="monthlyCard"
-          :rules="[
-            {
-              required: !form.monthlyCardConfigured,
-              whitespace: true,
-              message: '请输入平台代发使用的月结卡号',
-            },
-          ]"
-          extra="此卡仅供平台跨店代发使用。商品运单使用的月结卡在上方寄件月结卡列表中维护。"
-        >
-          <Input.Password
-            v-model:value="form.monthlyCard"
-            autocomplete="new-password"
-            :maxlength="64"
-            :placeholder="
-              form.monthlyCardConfigured
-                ? '已配置，留空保留'
-                : '请输入代发专用月结卡号'
-            "
-          />
-        </Form.Item>
-        <h3 class="mb-4 text-base font-medium">发件信息</h3>
-        <div class="grid gap-x-5 md:grid-cols-2">
-          <Form.Item
-            v-for="field in addressFields"
-            :key="field.sender"
-            :name="field.sender"
-            :label="field.sender === 'senderName' ? '发件人' : field.label"
-            :rules="[
-              {
-                required:
-                  form.returnSameAsSender && field.sender !== 'senderDistrict',
-                whitespace: true,
-                message: `请填写${field.label}`,
-              },
-            ]"
-          >
-            <Input v-model:value="form[field.sender]" :maxlength="field.max" />
-          </Form.Item>
-        </div>
-        <Divider />
         <h3 class="mb-4 text-base font-medium">售后退货设置</h3>
         <div class="grid gap-x-5 md:grid-cols-2">
           <Form.Item
             label="默认退货产品"
             name="returnServiceCode"
-            :rules="[{ required: true }]"
+            :rules="[{ required: true, message: '请选择默认退货产品' }]"
             extra="用于签收后预约取件的新运单。当场拒收时请顺丰按原单办理退回。"
           >
             <Select
@@ -241,7 +210,7 @@ onMounted(load);
           </Form.Item>
         </div>
         <Checkbox v-model:checked="form.returnSameAsSender" class="mb-4">
-          退货地址同发件地址
+          退货寄回原订单发件地址
         </Checkbox>
         <div
           v-if="!form.returnSameAsSender"
@@ -264,10 +233,85 @@ onMounted(load);
           </Form.Item>
         </div>
         <div class="mt-4">
-          <Button type="primary" html-type="submit" :loading="saving">
+          <Button
+            type="primary"
+            html-type="submit"
+            :loading="saving === 'defaults'"
+            :disabled="saving === 'delegation'"
+          >
             保存发货设置
           </Button>
         </div>
+      </Form>
+    </Card>
+    <ShippingCards />
+    <Card
+      v-if="config?.delegateEnabled && delegationForm"
+      title="平台代发（已启用）"
+    >
+      <Form
+        layout="vertical"
+        :model="delegationForm"
+        class="max-w-4xl"
+        @finish="save('delegation')"
+      >
+        <Checkbox v-model:checked="delegationForm.delegateEnabled" class="mb-4">
+          允许平台使用本店代发资料，为其他店铺发货
+        </Checkbox>
+        <template v-if="delegationForm.delegateEnabled">
+          <Form.Item
+            label="代发专用月结卡号"
+            name="monthlyCard"
+            :rules="[
+              {
+                required: !config.monthlyCardMasked,
+                whitespace: true,
+                message: '请输入平台代发使用的月结卡号',
+              },
+            ]"
+          >
+            <Input.Password
+              v-model:value="delegationForm.monthlyCard"
+              autocomplete="new-password"
+              :maxlength="64"
+              :placeholder="
+                config.monthlyCardMasked
+                  ? '已配置，留空保留'
+                  : '请输入代发专用月结卡号'
+              "
+            />
+          </Form.Item>
+          <div class="grid gap-x-5 md:grid-cols-2">
+            <Form.Item
+              v-for="field in addressFields"
+              :key="field.sender"
+              :name="field.sender"
+              :label="
+                field.sender === 'senderName' ? '代发寄件人' : field.label
+              "
+              :rules="[
+                {
+                  required: field.sender !== 'senderDistrict',
+                  whitespace: true,
+                  message: `请填写${field.label}`,
+                },
+              ]"
+            >
+              <Input
+                v-model:value="delegationForm[field.sender]"
+                :maxlength="field.max"
+              />
+            </Form.Item>
+          </div>
+        </template>
+        <Button
+          type="primary"
+          html-type="submit"
+          :loading="saving === 'delegation'"
+          :disabled="saving === 'defaults'"
+        >
+          保存代发设置
+        </Button>
       </Form>
     </Card>
   </Page>
