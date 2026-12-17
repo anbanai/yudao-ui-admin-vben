@@ -44,9 +44,35 @@ export namespace MallAfterSaleApi {
     deliveryTime?: Date; // 退货时间
     receiveTime?: Date; // 收货时间
     receiveReason?: string; // 收货备注
-    order?: MallOrderApi.Order; // 关联订单
+    order?: OriginalOrder; // 原始订单摘要
     orderItem?: MallOrderApi.OrderItem; // 关联订单项
     logs?: any[]; // 关联售后日志
+  }
+
+  export interface OriginalOrder {
+    no?: string;
+    status?: number;
+    type?: number;
+    terminal?: number;
+    createTime?: number | string;
+    payStatus?: boolean;
+    payChannelName?: string;
+    payTime?: number | string;
+    payPrice?: number;
+    refundPrice?: number;
+    deliveryType?: number;
+    shipment?: OrderShipment;
+  }
+
+  export interface OrderShipment {
+    status?: number;
+    deliveryTime?: number | string;
+    receiveTime?: number | string;
+    noExpress?: boolean;
+    carrier?: string;
+    maskedWaybillNo?: string;
+    trackStatus?: string;
+    trackTime?: number | string;
   }
 
   export interface ReturnShipment {
@@ -98,6 +124,13 @@ export function getAfterSalePage(params: PageParam) {
 export function getAfterSale(id: number) {
   return requestClient.get<MallAfterSaleApi.AfterSale>(
     `/trade/after-sale/get-detail?id=${id}`,
+  );
+}
+
+/** 查询售后商品对应的原始订单物流 */
+export function getAfterSaleOrderShipment(id: number) {
+  return requestClient.get<MallAfterSaleApi.OrderShipment | null>(
+    `/trade/after-sale/${id}/order-shipment`,
   );
 }
 

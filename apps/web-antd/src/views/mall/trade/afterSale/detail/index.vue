@@ -54,10 +54,10 @@ import {
 import {
   useAfterSaleInfoSchema,
   useOperateLogSchema,
-  useOrderInfoSchema,
   useProductColumns,
   useRefundStatusSchema,
 } from './data';
+import OriginalOrder from './original-order.vue';
 import ReturnLogistics from './return-logistics.vue';
 import { formatShipmentTime } from './shipment-time';
 
@@ -101,14 +101,6 @@ function maskMobile(mobile?: string) {
     ? `${mobile.slice(0, 3)}****${mobile.slice(-4)}`
     : '****';
 }
-
-const [OrderDescriptions] = useDescription({
-  title: '订单信息',
-  bordered: false,
-  column: 3,
-  class: 'mx-4',
-  schema: useOrderInfoSchema(),
-});
 
 const [AfterSaleDescriptions] = useDescription({
   title: '售后信息',
@@ -223,7 +215,9 @@ async function getDetail(quiet = false) {
         message.warning('退货取件信息加载失败，请刷新后重试');
       }
     }
-    productGridApi.setGridOptions({ data: [afterSale.value.orderItem] });
+    productGridApi.setGridOptions({
+      data: res.orderItem ? [res.orderItem] : [],
+    });
     operateLogGridApi.setGridOptions({
       data: afterSale.value.logs || [],
     });
@@ -542,7 +536,7 @@ onMounted(() => {
 
     <!-- 订单信息 -->
     <div class="mb-4">
-      <OrderDescriptions :data="afterSale" />
+      <OriginalOrder :after-sale="afterSale" />
     </div>
     <!-- 售后信息 -->
     <div class="mb-4">
