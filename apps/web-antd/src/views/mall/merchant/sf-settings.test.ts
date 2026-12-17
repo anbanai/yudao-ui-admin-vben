@@ -8,11 +8,14 @@ import SfSettings from './sf-settings.vue';
 
 const mocks = vi.hoisted(() => ({
   getConfig: vi.fn(),
+  getCards: vi.fn(),
   saveConfig: vi.fn(),
 }));
 
-vi.mock('./modules/shipping-cards.vue', () => ({
-  default: defineComponent(() => () => h('div', '寄件月结卡列表')),
+vi.mock('#/api/mall/trade/logistics/shipping-card', () => ({
+  createMerchantShippingCard: vi.fn(),
+  getMerchantShippingCards: mocks.getCards,
+  updateMerchantShippingCard: vi.fn(),
 }));
 
 vi.mock('@vben/common-ui', () => ({
@@ -39,6 +42,7 @@ afterEach(() => {
 
 async function mountSettings(config: MerchantWorkbenchApi.SfConfig) {
   mocks.getConfig.mockResolvedValue(config);
+  mocks.getCards.mockResolvedValue([]);
   host = document.createElement('div');
   document.body.append(host);
   app = createApp(SfSettings);
@@ -54,10 +58,12 @@ it('shows incomplete shipping alongside independent return settings', async () =
   });
 
   expect(host.textContent).toContain('顺丰发货设置尚未完成');
-  const text = host.textContent ?? '';
-  expect(text.indexOf('默认寄件设置')).toBeLessThan(
-    text.indexOf('寄件月结卡列表'),
+  const card = host.querySelector('form')?.closest('.ant-card');
+  expect(card?.querySelector('.ant-card-head-title')?.textContent).toBe(
+    '寄件月结卡',
   );
+  expect(card?.querySelector('table')).not.toBeNull();
+  expect(card?.querySelector('h3')?.textContent).toBe('默认寄件设置');
   expect(host.querySelector('button[type="submit"]')).not.toBeNull();
 });
 
@@ -113,33 +119,36 @@ it('shows the separate billing card field when platform delegation is enabled', 
   expect(host.querySelector('form')?.textContent).not.toContain('代发');
 });
 
-it('submits card-based defaults without global sender or delegation settings', async () => {
-  mocks.saveConfig.mockResolvedValue(true);
-  await mountSettings({
-    configured: false,
-    delegateEnabled: false,
-    returnSameAsSender: true,
-    returnServiceCode: '2',
-    serviceCode: '247',
-    shippingSettingsConfigured: false,
-    supportedPaperSpecs: ['76x130'],
-  });
-
-  host
-    .querySelector('form')
-    ?.dispatchEvent(new Event('submit', { cancelable: true }));
-  await vi.waitFor(() =>
-    expect(mocks.saveConfig).toHaveBeenCalledWith({
-      defaultWeightKg: 1,
-      dpi: 203,
-      paperHeightMm: 130,
-      paperWidthMm: 76,
+it.each([false, true])(
+  'saves defaults with empty delegation details (delegation enabled: %s)',
+  async (delegateEnabled) => {
+    mocks.saveConfig.mockResolvedValue(true);
+    await mountSettings({
+      configured: false,
+      delegateEnabled,
       returnSameAsSender: true,
       returnServiceCode: '2',
       serviceCode: '247',
-    }),
-  );
-});
+      shippingSettingsConfigured: false,
+      supportedPaperSpecs: ['76x130'],
+    });
+
+    host
+      .querySelector('form')
+      ?.dispatchEvent(new Event('submit', { cancelable: true }));
+    await vi.waitFor(() =>
+      expect(mocks.saveConfig).toHaveBeenCalledWith({
+        defaultWeightKg: 1,
+        dpi: 203,
+        paperHeightMm: 130,
+        paperWidthMm: 76,
+        returnSameAsSender: true,
+        returnServiceCode: '2',
+        serviceCode: '247',
+      }),
+    );
+  },
+);
 
 it('submits an independent return address even when the district is optional', async () => {
   mocks.saveConfig.mockResolvedValue(true);
@@ -169,4 +178,36 @@ it('submits an independent return address even when the district is optional', a
       }),
     ),
   );
+});
+
+it('can turn off delegation with empty sender, card and default settings', async () => {
+  mocks.saveConfig.mockImplementation(async () => {
+    mocks.getConfig.mockResolvedValue({
+      configured: false,
+      delegateEnabled: false,
+      shippingSettingsConfigured: false,
+      supportedPaperSpecs: [],
+    });
+    return true;
+  });
+  await mountSettings({
+    configured: false,
+    delegateEnabled: true,
+    shippingSettingsConfigured: false,
+    supportedPaperSpecs: [],
+  });
+
+  const delegation = host.querySelectorAll('form')[1]!;
+  delegation.querySelector<HTMLInputElement>('input[type="checkbox"]')?.click();
+  await vi.waitFor(() =>
+    expect(delegation.querySelector('input[type="password"]')).toBeNull(),
+  );
+  delegation.dispatchEvent(new Event('submit', { cancelable: true }));
+
+  await vi.waitFor(() => {
+    expect(mocks.saveConfig).toHaveBeenCalledExactlyOnceWith({
+      delegateEnabled: false,
+    });
+    expect(host.textContent).not.toContain('平台代发（已启用）');
+  });
 });

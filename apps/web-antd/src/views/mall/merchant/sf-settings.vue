@@ -16,6 +16,7 @@ import {
   InputNumber,
   message,
   Select,
+  Spin,
 } from 'ant-design-vue';
 
 import {
@@ -94,16 +95,18 @@ async function load() {
 }
 
 async function save(section: 'defaults' | 'delegation') {
-  if (!form.value || !delegationForm.value || saving.value) return;
-  saving.value = section;
+  if (saving.value) return;
   const defaults = section === 'defaults';
+  const payload = defaults
+    ? form.value && settingsPayload(form.value)
+    : delegationForm.value && delegationPayload(delegationForm.value);
+  if (!payload) return;
+
+  saving.value = section;
   try {
-    await updateMerchantSfConfig(
-      defaults
-        ? settingsPayload(form.value)
-        : delegationPayload(delegationForm.value),
-    );
-    if (!defaults) delegationForm.value.monthlyCard = '';
+    await updateMerchantSfConfig(payload);
+    if (!defaults && delegationForm.value)
+      delegationForm.value.monthlyCard = '';
     message.success(defaults ? '顺丰发货设置已保存' : '平台代发设置已保存');
 
     const data = await getMerchantSfConfig();
@@ -121,15 +124,19 @@ onMounted(load);
 
 <template>
   <Page auto-content-height title="顺丰发货设置">
-    <Card class="mb-4" title="默认寄件设置" :loading="loading">
-      <Alert v-if="!config" type="warning" message="发货设置加载失败">
+    <ShippingCards>
+      <Divider />
+      <h3 class="mb-4 text-base font-medium">默认寄件设置</h3>
+      <Spin v-if="loading" />
+      <Alert v-else-if="!config" type="warning" message="发货设置加载失败">
         <template #action>
           <Button size="small" @click="load">重新加载</Button>
         </template>
       </Alert>
       <Form
-        v-if="config && form"
+        v-else-if="form"
         layout="vertical"
+        name="sf-defaults"
         :model="form"
         class="max-w-4xl"
         @finish="save('defaults')"
@@ -140,7 +147,7 @@ onMounted(load);
           show-icon
           type="warning"
           message="顺丰发货设置尚未完成"
-          description="请补齐发货与退货产品、重量、可用面单纸张和退货地址。寄件人与地址在下方寄件月结卡中维护。"
+          description="请补齐发货与退货产品、重量、可用面单纸张和退货地址。寄件人与地址按月结卡维护。"
         />
         <div class="grid gap-x-5 md:grid-cols-2">
           <Form.Item
@@ -243,8 +250,7 @@ onMounted(load);
           </Button>
         </div>
       </Form>
-    </Card>
-    <ShippingCards />
+    </ShippingCards>
     <Card
       v-if="config?.delegateEnabled && delegationForm"
       title="平台代发（已启用）"
@@ -252,6 +258,7 @@ onMounted(load);
       <Form
         layout="vertical"
         :model="delegationForm"
+        name="sf-delegation"
         class="max-w-4xl"
         @finish="save('delegation')"
       >

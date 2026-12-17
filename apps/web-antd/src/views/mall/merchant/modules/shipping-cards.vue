@@ -169,6 +169,7 @@ onMounted(load);
         </template>
       </template>
     </Table>
+    <slot></slot>
     <Modal
       v-model:open="open"
       :title="editing ? '编辑月结卡寄件资料' : '新增顺丰月结卡'"
