@@ -155,11 +155,14 @@ function amount(value?: number) {
       <Descriptions.Item v-if="!pickup" label="发货时间">
         {{ formatShipmentTime(shipment?.deliveryTime) }}
       </Descriptions.Item>
+      <Descriptions.Item v-if="!pickup && shipment?.carrier" label="承运商">
+        {{ shipment.carrier }}
+      </Descriptions.Item>
       <Descriptions.Item
-        v-if="!pickup && (shipment?.carrier || shipment?.maskedWaybillNo)"
-        label="承运商"
+        v-if="!pickup && shipment?.maskedWaybillNo"
+        label="物流单号"
       >
-        {{ shipment?.carrier || '-' }} {{ shipment?.maskedWaybillNo }}
+        {{ shipment.maskedWaybillNo }}
       </Descriptions.Item>
       <Descriptions.Item v-if="trackable" label="最新物流">
         <span v-if="failed">物流查询失败</span>
