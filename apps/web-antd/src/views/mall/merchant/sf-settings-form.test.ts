@@ -52,6 +52,27 @@ describe('merchant SF settings', () => {
     expect(settingsPayload(reopened).delegateEnabled).toBe(false);
   });
 
+  it('saves the outbound and new return products independently', () => {
+    const config = {
+      configured: true,
+      shippingSettingsConfigured: true,
+      supportedPaperSpecs: ['76x130'],
+    };
+    expect(createSettingsForm(config).serviceCode).toBeUndefined();
+    const form = createSettingsForm({ ...config, serviceCode: '1' });
+    expect(form.returnServiceCode).toBe('1');
+
+    form.serviceCode = '247';
+    form.returnServiceCode = '2';
+    expect(settingsPayload(form)).toMatchObject({
+      serviceCode: '247',
+      returnServiceCode: '2',
+    });
+    expect(
+      createSettingsForm({ ...config, serviceCode: '247' }).returnServiceCode,
+    ).toBe('2');
+  });
+
   it('sends independent return details only when selected', () => {
     const form = createSettingsForm({
       configured: true,

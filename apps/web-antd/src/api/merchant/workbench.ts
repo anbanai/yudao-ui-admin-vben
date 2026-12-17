@@ -82,6 +82,7 @@ export namespace MerchantWorkbenchApi {
     delegateEnabled?: boolean;
     monthlyCard?: string;
     serviceCode?: string;
+    returnServiceCode?: string;
     defaultWeightKg?: number;
     paperWidthMm?: number;
     paperHeightMm?: number;

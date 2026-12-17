@@ -58,10 +58,20 @@ it('shows incomplete shipping alongside independent return settings', async () =
   });
 
   expect(host.textContent).toContain('顺丰发货设置尚未完成');
-  expect(host.textContent).toContain(
-    '各仓月结卡、发件资料与工作站在上方统一管理',
-  );
+  expect(host.textContent).toContain('各仓月结卡和发件资料在上方管理');
   expect(host.querySelector('button[type="submit"]')).not.toBeNull();
+});
+
+it('shows independent outbound and return products even when the addresses are shared', async () => {
+  await mountSettings({
+    configured: true,
+    shippingSettingsConfigured: true,
+    supportedPaperSpecs: ['76x130'],
+  });
+
+  expect(host.textContent).toContain('默认发货产品');
+  expect(host.textContent).toContain('默认退货产品');
+  expect(host.textContent).toContain('当场拒收时请顺丰按原单办理退回');
 });
 
 it('marks saved paper unavailable when the platform no longer supports it', async () => {
@@ -75,7 +85,7 @@ it('marks saved paper unavailable when the platform no longer supports it', asyn
   });
 
   expect(host.textContent).toContain('顺丰发货设置尚未完成');
-  expect(host.textContent).toContain('100×150 mm（已停用）');
+  expect(host.textContent).toContain('已保存的纸张 100×150');
 });
 
 it('keeps card numbers out of the default settings form', async () => {

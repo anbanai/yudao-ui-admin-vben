@@ -91,7 +91,7 @@ describe('trade order page layout', () => {
       "auth: ['trade:logistics:sf-waybill:create', 'trade:order:update'],",
     );
     expect(batchFormSource.replaceAll(/\s/g, '').replaceAll(',}', '}')).toMatch(
-      /orderIds\.length===1\?awaitcreateOrderSfWaybills\(\{orderId:orderIds\[0\]!,deviceId:selectedDeviceId\.value,\.\.\.fulfillmentFilter\.value\}\):awaitbatchCreateSfWaybills\(\{orderIds,deviceId:selectedDeviceId\.value,\.\.\.fulfillmentFilter\.value\}\)/,
+      /orderIds\.length===1\?awaitcreateOrderSfWaybills\(\{orderId:orderIds\[0\]!,deviceId:selectedDeviceId\.value,merchantId,shippingCardId\}\):awaitbatchCreateSfWaybills\(\{orderIds,deviceId:selectedDeviceId\.value,merchantId,shippingCardId\}\)/,
     );
   });
 });

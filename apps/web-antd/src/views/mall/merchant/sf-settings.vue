@@ -46,9 +46,13 @@ const shippingReady = computed(
     config.value?.shippingSettingsConfigured &&
     !form.value?.hasUnavailableSavedPaper,
 );
-const products = [
+const returnProducts = [
   { value: '1', label: '顺丰特快' },
   { value: '2', label: '顺丰标快' },
+];
+const shippingProducts = [
+  { value: '247', label: '电商标快' },
+  ...returnProducts,
 ];
 const addressFields = [
   { label: '联系人', sender: 'senderName', returns: 'returnName', max: 64 },
@@ -117,16 +121,20 @@ onMounted(load);
           show-icon
           type="warning"
           message="顺丰发货设置尚未完成"
-          description="请补齐默认寄件产品、重量、可用面单纸张和退货地址。各仓月结卡和发件资料在上方管理，打单时选择在线工作站。"
+          description="请补齐发货与退货产品、重量、可用面单纸张和退货地址。各仓月结卡和发件资料在上方管理，打单时选择在线工作站。"
         />
         <h3 class="mb-4 text-base font-medium">默认寄件设置</h3>
         <div class="grid gap-x-5 md:grid-cols-2">
           <Form.Item
-            label="默认寄件产品"
+            label="默认发货产品"
             name="serviceCode"
-            :rules="[{ required: true }]"
+            :rules="[{ required: true, message: '请选择默认发货产品' }]"
           >
-            <Select v-model:value="form.serviceCode" :options="products" />
+            <Select
+              v-model:value="form.serviceCode"
+              :options="shippingProducts"
+              placeholder="请选择默认发货产品"
+            />
           </Form.Item>
           <Form.Item
             label="默认包裹重量（kg）"
@@ -218,7 +226,20 @@ onMounted(load);
           </Form.Item>
         </div>
         <Divider />
-        <h3 class="mb-4 text-base font-medium">售后退货地址</h3>
+        <h3 class="mb-4 text-base font-medium">售后退货设置</h3>
+        <div class="grid gap-x-5 md:grid-cols-2">
+          <Form.Item
+            label="默认退货产品"
+            name="returnServiceCode"
+            :rules="[{ required: true }]"
+            extra="用于签收后预约取件的新运单。当场拒收时请顺丰按原单办理退回。"
+          >
+            <Select
+              v-model:value="form.returnServiceCode"
+              :options="returnProducts"
+            />
+          </Form.Item>
+        </div>
         <Checkbox v-model:checked="form.returnSameAsSender" class="mb-4">
           退货地址同发件地址
         </Checkbox>

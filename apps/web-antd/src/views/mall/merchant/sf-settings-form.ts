@@ -22,7 +22,9 @@ export function createSettingsForm(config: MerchantWorkbenchApi.SfConfig) {
     monthlyCard: '',
     monthlyCardConfigured: Boolean(config.monthlyCardMasked),
     delegateEnabled: config.delegateEnabled ?? false,
-    serviceCode: config.serviceCode ?? '1',
+    serviceCode: config.serviceCode ?? undefined,
+    returnServiceCode:
+      config.returnServiceCode ?? (config.serviceCode === '1' ? '1' : '2'),
     defaultWeightKg: config.defaultWeightKg ?? 1,
     paperSpec: hasSavedPaper ? savedPaper?.value : paperOptions[0]?.value,
     senderName: config.senderName ?? '',
