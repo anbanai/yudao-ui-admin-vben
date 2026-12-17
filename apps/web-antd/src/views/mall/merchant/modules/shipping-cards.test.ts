@@ -3,11 +3,10 @@ import { createApp } from 'vue';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import {
-  getMerchantPrintDevices,
+  createMerchantShippingCard,
+  getMerchantShippingCardOptions,
   getMerchantShippingCards,
   updateMerchantShippingCard,
-  updateShippingCardDefaults,
-  updateShippingCardReturns,
 } from '#/api/mall/trade/logistics/shipping-card';
 
 import ShippingCards from './shipping-cards.vue';
@@ -15,10 +14,8 @@ import ShippingCards from './shipping-cards.vue';
 vi.mock('#/api/mall/trade/logistics/shipping-card', () => ({
   createMerchantShippingCard: vi.fn(),
   updateMerchantShippingCard: vi.fn(),
-  getMerchantPrintDevices: vi.fn(),
+  getMerchantShippingCardOptions: vi.fn(),
   getMerchantShippingCards: vi.fn(),
-  updateShippingCardDefaults: vi.fn(),
-  updateShippingCardReturns: vi.fn(),
 }));
 
 const card = {
@@ -33,6 +30,7 @@ const card = {
   senderDistrict: '余杭区',
   senderAddress: '文一路',
   shippingDetailsComplete: true,
+  serviceCode: '247',
 };
 
 let app: ReturnType<typeof createApp>;
@@ -48,29 +46,23 @@ afterEach(() => {
   document.body.replaceChildren();
   vi.resetAllMocks();
 });
-it('shows masked card, origin and device without authorization controls', async () => {
-  vi.mocked(getMerchantPrintDevices).mockResolvedValue([
-    {
-      id: 5,
-      deviceCode: 'ZJ',
-      deviceName: '杭州打印机',
-      status: 0,
-      defaultFlag: true,
-    },
-  ]);
+it('shows a card summary with one edit entry and no inline form', async () => {
   vi.mocked(getMerchantShippingCards).mockResolvedValue([card]);
   const host = mount();
   await vi.waitFor(() => expect(host.textContent).toContain('******1234'));
   for (const text of ['文一路', '杭州市', '寄件资料完整'])
     expect(host.textContent).toContain(text);
+  expect(host.textContent).toContain('电商标快');
   expect(host.textContent).not.toContain('默认打印工作站');
   expect(host.textContent).not.toContain('手动核验授权');
   expect(host.textContent).not.toContain('已授权');
   expect(host.textContent).not.toContain('待确认');
+  expect(host.querySelector('form')).toBeNull();
+  expect(host.querySelector('button[aria-expanded]')).toBeNull();
+  expect(byText(host, '编辑月结卡')).toBeTruthy();
 });
 
 it('can reload after a failed list request', async () => {
-  vi.mocked(getMerchantPrintDevices).mockResolvedValue([]);
   vi.mocked(getMerchantShippingCards)
     .mockRejectedValueOnce(new Error('offline'))
     .mockResolvedValue([card]);
@@ -85,35 +77,42 @@ it('can reload after a failed list request', async () => {
 });
 
 it('edits migrated sender settings without resubmitting the secret or the merchant id', async () => {
-  vi.mocked(getMerchantPrintDevices).mockResolvedValue([
-    {
-      id: 5,
-      deviceCode: 'ZJ',
-      deviceName: '杭州打印机',
-      status: 0,
-      defaultFlag: true,
-    },
-  ]);
   vi.mocked(getMerchantShippingCards).mockResolvedValue([card]);
-  vi.mocked(updateMerchantShippingCard).mockResolvedValue(card);
+  vi.mocked(updateMerchantShippingCard).mockResolvedValue({
+    ...card,
+    serviceCode: '2',
+  });
   const host = mount();
-  const byText = (root: ParentNode, label: string) =>
-    [...root.querySelectorAll('button')].find(
-      (button) => button.textContent?.replaceAll(/\s/g, '') === label,
-    );
-  await vi.waitFor(() => expect(byText(host, '编辑寄件资料')).toBeTruthy());
-  byText(host, '编辑寄件资料')!.click();
+  await vi.waitFor(() => expect(byText(host, '编辑月结卡')).toBeTruthy());
+  byText(host, '编辑月结卡')!.click();
   await vi.waitFor(() =>
     expect(document.querySelector('[role=dialog]')).toBeTruthy(),
   );
   const dialog = document.querySelector('[role=dialog]')!;
   expect(dialog.textContent).toContain(card.maskedMonthlyCard);
+  expect(dialog.querySelectorAll('form')).toHaveLength(1);
+  const details = dialog.querySelector(
+    'section[aria-labelledby="shipping-card-details-title"]',
+  )!;
+  expect(details.textContent).toContain('月结卡与寄件资料');
+  for (const section of ['默认寄件设置', '售后退货设置']) {
+    expect(
+      details.querySelector(`section[aria-label="${section}"]`),
+    ).toBeTruthy();
+  }
+  expect(details.textContent).toContain('当场拒收按原运单退回');
+  for (const product of ['电商标快', '顺丰标快', '顺丰特快']) {
+    expect(
+      details.querySelector('[aria-label="默认寄件设置"]')?.textContent,
+    ).toContain(product);
+  }
   expect(dialog.querySelector('input[type=password]')).toBeNull();
   const address = dialog.querySelector<HTMLInputElement>(
     '#form_item_senderAddress',
   )!;
   address.value = '文二路';
   address.dispatchEvent(new Event('input', { bubbles: true }));
+  chooseProduct(dialog, '2');
   byText(dialog, '保存')!.click();
   await vi.waitFor(() =>
     expect(updateMerchantShippingCard).toHaveBeenCalledWith(card.id, {
@@ -124,60 +123,116 @@ it('edits migrated sender settings without resubmitting the secret or the mercha
       senderDistrict: card.senderDistrict,
       senderCity: card.senderCity,
       senderAddress: '文二路',
+      serviceCode: '2',
+      returns: { returnSameAsSender: true },
     }),
   );
-});
-
-it('saves the expanded card only and keeps shipping independent from incomplete returns', async () => {
-  vi.mocked(getMerchantShippingCards).mockResolvedValue([
-    { ...card, defaultWeightKg: 1.25, returnSameAsSender: false },
-    { ...card, id: 3, name: '峨眉山仓', defaultWeightKg: 0.5 },
-  ]);
-  vi.mocked(updateShippingCardDefaults).mockResolvedValue(true);
-  vi.mocked(updateShippingCardReturns).mockResolvedValue(true);
-  const host = mount();
-  const first = await vi.waitFor(() => {
-    const section = host.querySelector('[data-card-id="2"]');
-    expect(section).not.toBeNull();
-    return section!;
-  });
-  const second = host.querySelector('[data-card-id="3"]')!;
-  expect(first.querySelector('h4')?.textContent).toBe('默认寄件设置');
-  expect(first.textContent).toContain('电商标快');
-  expect(first.textContent).toContain('顺丰标快');
-  first
-    .querySelector('form')!
-    .dispatchEvent(new Event('submit', { cancelable: true }));
   await vi.waitFor(() =>
-    expect(updateShippingCardDefaults).toHaveBeenCalledExactlyOnceWith(2, {
-      defaultWeightKg: 1.25,
-    }),
+    expect(host.querySelector('[data-card-id]')?.textContent).toContain(
+      '顺丰标快',
+    ),
   );
-  expect(updateShippingCardReturns).not.toHaveBeenCalled();
-
-  second.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+  byText(host, '编辑月结卡')!.click();
   await vi.waitFor(() =>
     expect(
-      second
-        .querySelector('button[aria-expanded]')
-        ?.getAttribute('aria-expanded'),
-    ).toBe('true'),
+      document.querySelector<HTMLInputElement>(
+        'input[name=shipping-product][value="2"]',
+      )?.checked,
+    ).toBe(true),
+  );
+});
+
+it('creates the first card with platform options and keeps the form when saving fails', async () => {
+  vi.mocked(getMerchantShippingCards).mockResolvedValue([]);
+  vi.mocked(getMerchantShippingCardOptions).mockResolvedValue({
+    defaultWeightKg: 1,
+    paperWidthMm: 76,
+    paperHeightMm: 130,
+    dpi: 203,
+    supportedPaperSpecs: ['76x130'],
+  });
+  vi.mocked(createMerchantShippingCard)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValue(card);
+  const host = mount();
+  const addButton = await vi.waitFor(() => {
+    expect(host.textContent).toContain('请先新增顺丰月结卡');
+    const button = byText(host, '新增月结卡');
+    expect(button?.hasAttribute('disabled')).toBe(false);
+    return button!;
+  });
+  addButton.click();
+  expect(getMerchantShippingCardOptions).toHaveBeenCalledOnce();
+  const dialog = await vi.waitFor(() => {
+    const element = document.querySelector('[role=dialog]');
+    expect(element).toBeTruthy();
+    expect(
+      Number(
+        element?.querySelector<HTMLInputElement>('.weight-input input')?.value,
+      ),
+    ).toBe(1);
+    return element!;
+  });
+  for (const [field, value] of Object.entries({
+    name: card.name,
+    monthlyCard: '1234567890',
+    senderName: card.senderName,
+    senderPhone: card.senderPhone,
+    senderProvince: card.senderProvince,
+    senderCity: card.senderCity,
+    senderDistrict: card.senderDistrict,
+    senderAddress: card.senderAddress,
+    defaultWeightKg: '1.25',
+  })) {
+    const input = dialog.querySelector<HTMLInputElement>(
+      field === 'defaultWeightKg'
+        ? '.weight-input input'
+        : `#form_item_${field}`,
+    )!;
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  byText(dialog, '保存')!.click();
+  await vi.waitFor(() =>
+    expect(dialog.textContent).toContain('请选择发货产品'),
+  );
+  expect(createMerchantShippingCard).not.toHaveBeenCalled();
+  chooseProduct(dialog, '2');
+  byText(dialog, '保存')!.click();
+  await vi.waitFor(() =>
+    expect(createMerchantShippingCard).toHaveBeenCalledExactlyOnceWith({
+      name: card.name,
+      monthlyCard: '1234567890',
+      senderName: card.senderName,
+      senderPhone: card.senderPhone,
+      senderProvince: card.senderProvince,
+      senderCity: card.senderCity,
+      senderDistrict: card.senderDistrict,
+      senderAddress: card.senderAddress,
+      serviceCode: '2',
+      defaults: { defaultWeightKg: 1.25 },
+      returns: { returnSameAsSender: true },
+    }),
   );
   expect(
-    first.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded'),
-  ).toBe('false');
-  second
-    .querySelectorAll('form')[0]!
-    .dispatchEvent(new Event('submit', { cancelable: true }));
-  second
-    .querySelectorAll('form')[1]!
-    .dispatchEvent(new Event('submit', { cancelable: true }));
-  await vi.waitFor(() => {
-    expect(updateShippingCardDefaults).toHaveBeenLastCalledWith(3, {
-      defaultWeightKg: 0.5,
-    });
-    expect(updateShippingCardReturns).toHaveBeenCalledExactlyOnceWith(3, {
-      returnSameAsSender: true,
-    });
-  });
+    dialog.querySelector<HTMLInputElement>('#form_item_senderAddress')?.value,
+  ).toBe(card.senderAddress);
+  byText(dialog, '保存')!.click();
+  await vi.waitFor(() =>
+    expect(host.textContent).toContain(card.maskedMonthlyCard),
+  );
 });
+
+function chooseProduct(root: ParentNode, code: string) {
+  root
+    .querySelector<HTMLInputElement>(
+      `input[name=shipping-product][value="${code}"]`,
+    )!
+    .click();
+}
+
+function byText(root: ParentNode, label: string) {
+  return [...root.querySelectorAll('button')].find(
+    (button) => button.textContent?.replaceAll(/\s/g, '') === label,
+  );
+}

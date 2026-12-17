@@ -14,10 +14,9 @@ vi.mock('@vben/common-ui', () => ({
 }));
 vi.mock('#/api/mall/trade/logistics/shipping-card', () => ({
   createMerchantShippingCard: vi.fn(),
+  getMerchantShippingCardOptions: vi.fn(),
   getMerchantShippingCards: mocks.getCards,
   updateMerchantShippingCard: vi.fn(),
-  updateShippingCardDefaults: vi.fn(),
-  updateShippingCardReturns: vi.fn(),
 }));
 vi.mock('#/api/merchant/workbench', () => ({
   getMerchantSfConfig: mocks.getConfig,

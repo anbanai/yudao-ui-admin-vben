@@ -85,6 +85,7 @@ it('requires a selected workstation for printing and retrying failed parcels', a
     subOrderId: 11,
     orderNo: '1001',
     providerOrderNo: 'SF31',
+    serviceCode: '247',
     status: 'CREATED' as const,
     printStatus: 'PENDING' as const,
     deliveryStatus: 'PENDING' as const,
@@ -95,6 +96,7 @@ it('requires a selected workstation for printing and retrying failed parcels', a
   const failed = {
     ...waybill,
     id: 32,
+    serviceCode: '1',
     subOrderId: 11,
     status: 'FAILED' as const,
     printStatus: 'FAILED' as const,
@@ -104,6 +106,7 @@ it('requires a selected workstation for printing and retrying failed parcels', a
   vi.mocked(batchCreateSfWaybills).mockResolvedValue([waybill, failed]);
   vi.mocked(createSfWaybill).mockResolvedValue({
     ...failed,
+    serviceCode: '2',
     status: 'CREATED',
     printStatus: 'PENDING',
   });
@@ -135,6 +138,9 @@ it('requires a selected workstation for printing and retrying failed parcels', a
     merchantId: 5,
     shippingCardId: 7,
   });
+  expect(host.textContent).toContain('下单产品');
+  expect(host.textContent).toContain('电商标快');
+  expect(host.textContent).toContain('顺丰特快');
   const retry = [...host.querySelectorAll('button')].find((button) =>
     button.textContent?.includes('重试此履约单'),
   );
@@ -161,6 +167,7 @@ it('requires a selected workstation for printing and retrying failed parcels', a
   await vi.waitFor(() =>
     expect(host.textContent).not.toContain('重试此履约单'),
   );
+  expect(host.textContent).toContain('顺丰标快');
   expect(createSfWaybill).toHaveBeenCalledWith({
     orderId: 1,
     subOrderId: 11,

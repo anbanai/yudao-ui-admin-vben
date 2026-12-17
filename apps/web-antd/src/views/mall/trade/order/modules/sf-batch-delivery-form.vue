@@ -28,6 +28,7 @@ import {
   getPrintTaskErrorMessage,
   isPrintTaskQueued,
 } from '../../logistics/sf/delivery-status';
+import { sfShippingProductName } from '../../logistics/sf/product';
 import {
   getSfDeliverySubOrders,
   isBatchSizeValid,
@@ -52,7 +53,8 @@ const shippingProfiles = computed(() => {
     })) {
       if (
         subOrder.merchantId !== fulfillmentFilter.value.merchantId ||
-        (subOrder.shippingCardId === null || subOrder.shippingCardId === undefined)
+        subOrder.shippingCardId === null ||
+        subOrder.shippingCardId === undefined
       ) {
         continue;
       }
@@ -91,6 +93,7 @@ const summary = computed(() => summarizeBatchResults(results.value));
 const displayResults = computed(() =>
   results.value.map((result) => ({
     ...result,
+    productName: sfShippingProductName(result.serviceCode),
     workstation: deviceLabel(result.deviceId ?? selectedDeviceId.value),
     profileName: `${result.merchantName || '商家'} - ${result.shippingCardName || `发货档案 #${result.shippingCardId ?? ''}`}`,
     orderNo:
@@ -103,6 +106,7 @@ const resultColumns = [
   { title: '订单号', dataIndex: 'orderNo', key: 'orderNo' },
   { title: '商家 - 发货档案', dataIndex: 'profileName', key: 'profileName' },
   ...parcelColumns,
+  { title: '下单产品', dataIndex: 'productName', key: 'productName' },
   { title: '结果', key: 'result' },
   { title: '运单号', dataIndex: 'waybillNo', key: 'waybillNo' },
   { title: '说明', key: 'message' },

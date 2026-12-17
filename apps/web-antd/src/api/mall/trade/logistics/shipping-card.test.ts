@@ -41,6 +41,7 @@ describe('shipping card API', () => {
       senderCity: '杭州市',
       senderDistrict: '余杭区',
       senderAddress: '文一路',
+      serviceCode: '247',
     };
     const create = { ...address, monthlyCard: '1234567890' };
     await shippingCards.createMerchantShippingCard(create);

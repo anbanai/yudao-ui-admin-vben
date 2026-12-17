@@ -20,12 +20,19 @@ export interface ShippingCard
   merchantId: number;
   name: string;
   maskedMonthlyCard: string;
+  serviceCode: string;
   shippingDetailsComplete?: boolean;
   supportedPaperSpecs?: string[];
 }
 
-export interface CreateShippingCard extends ShippingCardAddress {
+export interface ShippingCardSettings extends ShippingCardAddress {
+  defaults?: ShippingCardDefaults;
   name: string;
+  returns?: ShippingCardReturnSettings;
+  serviceCode: string;
+}
+
+export interface CreateShippingCard extends ShippingCardSettings {
   monthlyCard: string;
 }
 
@@ -34,6 +41,12 @@ const adminBase = '/trade/logistics/shipping-card';
 
 export function getMerchantShippingCards() {
   return merchantRequestClient.get<ShippingCard[]>(`${merchantBase}/list`);
+}
+
+export function getMerchantShippingCardOptions() {
+  return merchantRequestClient.get<ShippingCardOptions>(
+    `${merchantBase}/options`,
+  );
 }
 
 export function getShippingCards(merchantId: number) {
@@ -51,7 +64,7 @@ export function createMerchantShippingCard(data: CreateShippingCard) {
 
 export function updateMerchantShippingCard(
   id: number,
-  data: Omit<CreateShippingCard, 'monthlyCard'>,
+  data: ShippingCardSettings,
 ) {
   return merchantRequestClient.put<ShippingCard>(
     `${merchantBase}/update`,
@@ -73,6 +86,10 @@ export interface ShippingCardDefaults {
   paperWidthMm?: number;
 }
 
+export interface ShippingCardOptions extends Partial<ShippingCardDefaults> {
+  supportedPaperSpecs?: string[];
+}
+
 export interface ShippingCardReturnSettings {
   returnAddress?: string;
   returnCity?: string;
@@ -81,22 +98,4 @@ export interface ShippingCardReturnSettings {
   returnPhone?: string;
   returnProvince?: string;
   returnSameAsSender: boolean;
-}
-
-export function updateShippingCardDefaults(
-  id: number,
-  data: ShippingCardDefaults,
-) {
-  return merchantRequestClient.put<boolean>(`${merchantBase}/defaults`, data, {
-    params: { id },
-  });
-}
-
-export function updateShippingCardReturns(
-  id: number,
-  data: ShippingCardReturnSettings,
-) {
-  return merchantRequestClient.put<boolean>(`${merchantBase}/returns`, data, {
-    params: { id },
-  });
 }
