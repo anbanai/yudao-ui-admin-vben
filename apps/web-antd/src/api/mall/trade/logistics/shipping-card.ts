@@ -11,12 +11,17 @@ export interface ShippingCardAddress {
   senderAddress: string;
 }
 
-export interface ShippingCard extends ShippingCardAddress {
+export interface ShippingCard
+  extends
+    Partial<ShippingCardDefaults>,
+    Partial<ShippingCardReturnSettings>,
+    ShippingCardAddress {
   id: number;
   merchantId: number;
   name: string;
   maskedMonthlyCard: string;
   shippingDetailsComplete?: boolean;
+  supportedPaperSpecs?: string[];
 }
 
 export interface CreateShippingCard extends ShippingCardAddress {
@@ -59,4 +64,39 @@ export function getMerchantPrintDevices() {
   return merchantRequestClient.get<MallSfLogisticsApi.Device[]>(
     '/trade/merchant/logistics/sf/devices',
   );
+}
+
+export interface ShippingCardDefaults {
+  defaultWeightKg: number;
+  dpi?: number;
+  paperHeightMm?: number;
+  paperWidthMm?: number;
+}
+
+export interface ShippingCardReturnSettings {
+  returnAddress?: string;
+  returnCity?: string;
+  returnDistrict?: string;
+  returnName?: string;
+  returnPhone?: string;
+  returnProvince?: string;
+  returnSameAsSender: boolean;
+}
+
+export function updateShippingCardDefaults(
+  id: number,
+  data: ShippingCardDefaults,
+) {
+  return merchantRequestClient.put<boolean>(`${merchantBase}/defaults`, data, {
+    params: { id },
+  });
+}
+
+export function updateShippingCardReturns(
+  id: number,
+  data: ShippingCardReturnSettings,
+) {
+  return merchantRequestClient.put<boolean>(`${merchantBase}/returns`, data, {
+    params: { id },
+  });
 }

@@ -6,6 +6,8 @@ import {
   getMerchantPrintDevices,
   getMerchantShippingCards,
   updateMerchantShippingCard,
+  updateShippingCardDefaults,
+  updateShippingCardReturns,
 } from '#/api/mall/trade/logistics/shipping-card';
 
 import ShippingCards from './shipping-cards.vue';
@@ -15,6 +17,8 @@ vi.mock('#/api/mall/trade/logistics/shipping-card', () => ({
   updateMerchantShippingCard: vi.fn(),
   getMerchantPrintDevices: vi.fn(),
   getMerchantShippingCards: vi.fn(),
+  updateShippingCardDefaults: vi.fn(),
+  updateShippingCardReturns: vi.fn(),
 }));
 
 const card = {
@@ -122,4 +126,58 @@ it('edits migrated sender settings without resubmitting the secret or the mercha
       senderAddress: '文二路',
     }),
   );
+});
+
+it('saves the expanded card only and keeps shipping independent from incomplete returns', async () => {
+  vi.mocked(getMerchantShippingCards).mockResolvedValue([
+    { ...card, defaultWeightKg: 1.25, returnSameAsSender: false },
+    { ...card, id: 3, name: '峨眉山仓', defaultWeightKg: 0.5 },
+  ]);
+  vi.mocked(updateShippingCardDefaults).mockResolvedValue(true);
+  vi.mocked(updateShippingCardReturns).mockResolvedValue(true);
+  const host = mount();
+  const first = await vi.waitFor(() => {
+    const section = host.querySelector('[data-card-id="2"]');
+    expect(section).not.toBeNull();
+    return section!;
+  });
+  const second = host.querySelector('[data-card-id="3"]')!;
+  expect(first.querySelector('h4')?.textContent).toBe('默认寄件设置');
+  expect(first.textContent).toContain('电商标快');
+  expect(first.textContent).toContain('顺丰标快');
+  first
+    .querySelector('form')!
+    .dispatchEvent(new Event('submit', { cancelable: true }));
+  await vi.waitFor(() =>
+    expect(updateShippingCardDefaults).toHaveBeenCalledExactlyOnceWith(2, {
+      defaultWeightKg: 1.25,
+    }),
+  );
+  expect(updateShippingCardReturns).not.toHaveBeenCalled();
+
+  second.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+  await vi.waitFor(() =>
+    expect(
+      second
+        .querySelector('button[aria-expanded]')
+        ?.getAttribute('aria-expanded'),
+    ).toBe('true'),
+  );
+  expect(
+    first.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded'),
+  ).toBe('false');
+  second
+    .querySelectorAll('form')[0]!
+    .dispatchEvent(new Event('submit', { cancelable: true }));
+  second
+    .querySelectorAll('form')[1]!
+    .dispatchEvent(new Event('submit', { cancelable: true }));
+  await vi.waitFor(() => {
+    expect(updateShippingCardDefaults).toHaveBeenLastCalledWith(3, {
+      defaultWeightKg: 0.5,
+    });
+    expect(updateShippingCardReturns).toHaveBeenCalledExactlyOnceWith(3, {
+      returnSameAsSender: true,
+    });
+  });
 });

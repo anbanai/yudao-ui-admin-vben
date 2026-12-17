@@ -8,16 +8,7 @@ import type {
 
 import { onMounted, ref } from 'vue';
 
-import {
-  Alert,
-  Button,
-  Card,
-  Form,
-  Input,
-  Modal,
-  Table,
-  Tag,
-} from 'ant-design-vue';
+import { Alert, Button, Card, Form, Input, Modal, Tag } from 'ant-design-vue';
 
 import {
   createMerchantShippingCard,
@@ -25,7 +16,10 @@ import {
   updateMerchantShippingCard,
 } from '#/api/mall/trade/logistics/shipping-card';
 
+import ShippingCardSettings from './shipping-card-settings.vue';
+
 const cards = ref<ShippingCard[]>([]);
+const expandedId = ref<number>();
 const loading = ref(false);
 const loadFailed = ref(false);
 const open = ref(false);
@@ -53,19 +47,14 @@ const addressFields = [
   ['senderDistrict', '区县', 64],
   ['senderAddress', '详细地址', 512],
 ] as const;
-const columns = [
-  { title: '月结卡名称', dataIndex: 'name' },
-  { title: '卡号', dataIndex: 'maskedMonthlyCard' },
-  { title: '发件地址', key: 'address' },
-  { title: '寄件资料', key: 'details' },
-  { title: '操作', key: 'action' },
-];
-
 async function load() {
   loading.value = true;
   loadFailed.value = false;
   try {
     cards.value = await getMerchantShippingCards();
+    if (!cards.value.some((card) => card.id === expandedId.value)) {
+      expandedId.value = cards.value[0]?.id;
+    }
   } catch {
     loadFailed.value = true;
   } finally {
@@ -99,12 +88,15 @@ async function save() {
   try {
     await formRef.value?.validate();
     const { monthlyCard, ...settings } = form.value;
-    await (editing.value
+    const saved = await (editing.value
       ? updateMerchantShippingCard(editing.value.id, settings)
       : createMerchantShippingCard({ ...settings, monthlyCard }));
+    const index = cards.value.findIndex((card) => card.id === saved.id);
+    if (index === -1) cards.value.push(saved);
+    else cards.value[index] = { ...cards.value[index], ...saved };
+    expandedId.value = saved.id;
     form.value = emptyForm();
     open.value = false;
-    await load();
   } finally {
     saving.value = false;
   }
@@ -133,43 +125,62 @@ onMounted(load);
         <Button size="small" @click="load">重试</Button>
       </template>
     </Alert>
-    <Table
-      v-else
-      row-key="id"
-      :columns="columns"
-      :data-source="cards"
-      :loading="loading"
-      :pagination="false"
-      :scroll="{ x: 800 }"
-    >
-      <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'address'">
-          {{
-            [
-              record.senderProvince,
-              record.senderCity,
-              record.senderDistrict,
-              record.senderAddress,
-            ]
-              .filter(Boolean)
-              .join(' ')
-          }}<br />{{ record.senderName }} {{ record.senderPhone }}
-        </template>
-        <template v-else-if="column.key === 'details'">
-          <Tag :color="record.shippingDetailsComplete ? 'green' : 'orange'">
+    <div v-else-if="loading" role="status">正在加载月结卡…</div>
+    <div v-else-if="cards.length === 0">请先新增顺丰月结卡。</div>
+    <div v-else class="space-y-3">
+      <section
+        v-for="card in cards"
+        :key="card.id"
+        :data-card-id="card.id"
+        class="overflow-hidden rounded-md border border-border"
+      >
+        <div
+          class="flex flex-wrap items-center gap-x-4 gap-y-2 bg-muted/50 px-4 py-3"
+        >
+          <div class="min-w-0 flex-1">
+            <h3 class="font-medium">
+              {{ card.name }}
+              <span class="ml-2 text-xs text-muted-foreground">
+                {{ card.maskedMonthlyCard }}
+              </span>
+            </h3>
+            <p class="break-words text-sm text-muted-foreground">
+              {{
+                [
+                  card.senderProvince,
+                  card.senderCity,
+                  card.senderDistrict,
+                  card.senderAddress,
+                ]
+                  .filter(Boolean)
+                  .join(' ')
+              }}
+              {{ card.senderName }} {{ card.senderPhone }}
+            </p>
+          </div>
+          <Tag :color="card.shippingDetailsComplete ? 'green' : 'orange'">
             {{
-              record.shippingDetailsComplete ? '寄件资料完整' : '待补全寄件资料'
+              card.shippingDetailsComplete ? '寄件资料完整' : '待补全寄件资料'
             }}
           </Tag>
-        </template>
-        <template v-else-if="column.key === 'action'">
-          <Button type="link" @click="startEdit(record.id)">
-            编辑寄件资料
+          <Button type="link" @click="startEdit(card.id)">编辑寄件资料</Button>
+          <Button
+            type="link"
+            :aria-expanded="expandedId === card.id"
+            :aria-controls="`sf-card-settings-${card.id}`"
+            @click="expandedId = expandedId === card.id ? undefined : card.id"
+          >
+            {{ expandedId === card.id ? '收起设置' : '展开设置' }}
           </Button>
-        </template>
-      </template>
-    </Table>
-    <slot></slot>
+        </div>
+        <div
+          v-show="expandedId === card.id"
+          :id="`sf-card-settings-${card.id}`"
+        >
+          <ShippingCardSettings :card="card" />
+        </div>
+      </section>
+    </div>
     <Modal
       v-model:open="open"
       :title="editing ? '编辑月结卡寄件资料' : '新增顺丰月结卡'"
