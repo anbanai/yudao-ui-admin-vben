@@ -6,6 +6,7 @@ export namespace MallTradeConfigApi {
     id?: number;
     afterSaleRefundReasons: string[];
     afterSaleReturnReasons: string[];
+    afterSaleFastRefundEnabled: boolean;
     deliveryExpressFreeEnabled: boolean;
     deliveryExpressFreePrice: number;
     deliveryPickUpEnabled: boolean;

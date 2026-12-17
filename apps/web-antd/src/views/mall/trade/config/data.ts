@@ -58,6 +58,20 @@ export const schema: VbenFormSchema[] = [
     help: '建议上传企微二维码或企微联系人图片，用户将在小程序中长按识别',
   },
   {
+    fieldName: 'afterSaleFastRefundEnabled',
+    label: '未发货快速退款',
+    component: 'Switch',
+    dependencies: {
+      triggerFields: ['type'],
+      resolve({ values }) {
+        return {
+          show: values.type === 'afterSale',
+        };
+      },
+    },
+    help: '开启后，未发货/待发货订单的仅退款申请将自动审核并发起退款；已发货订单及退货退款申请仍需人工审核。',
+  },
+  {
     fieldName: 'afterSaleRefundReasons',
     label: '退款理由',
     component: 'Select',

@@ -31,6 +31,7 @@ async function getConfigInfo() {
     if (!res) {
       return;
     }
+    res.afterSaleFastRefundEnabled ??= false;
     const nextFormData = setTradeConfigTab(res, activeKey.value);
     if (!nextFormData) {
       return;
