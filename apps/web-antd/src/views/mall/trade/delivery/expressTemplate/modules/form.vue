@@ -296,7 +296,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <Modal class="w-1/2" :title="getTitle">
+  <Modal class="w-[1100px] max-w-[96vw]" :title="getTitle">
     <Alert
       v-if="copying"
       class="mx-3 mb-3"

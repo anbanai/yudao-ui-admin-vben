@@ -43,7 +43,7 @@ export function useChargesColumns(
   return [
     {
       field: 'areaIds',
-      title: '区域',
+      title: '可配送区域',
       minWidth: 300,
       slots: { default: 'areaIds' },
     },
@@ -88,7 +88,7 @@ export function useFreesColumns(
   return [
     {
       field: 'areaIds',
-      title: '区域',
+      title: '包邮区域',
       minWidth: 300,
       slots: { default: 'areaIds' },
     },
@@ -178,7 +178,7 @@ export function useFormSchema(merchantConsole = false): VbenFormSchema[] {
     },
     {
       fieldName: 'charges',
-      label: '运费设置',
+      label: '配送区域与运费',
       component: 'Input',
       formItemClass: 'col-span-3',
     },

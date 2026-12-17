@@ -6,11 +6,12 @@ import { nextTick, ref, watch } from 'vue';
 
 import { isNonNegativeNumber } from '@vben/utils';
 
-import { InputNumber, TreeSelect } from 'ant-design-vue';
+import { InputNumber } from 'ant-design-vue';
 
 import { TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
 
 import { useFreesColumns } from '../data';
+import AreaPicker from './area-picker.vue';
 
 interface Props {
   items?: MallDeliveryExpressTemplateApi.DeliveryExpressTemplateFree[];
@@ -27,6 +28,19 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits(['update:items']);
 
 const tableData = ref<any[]>([]);
+let sequence = 0;
+
+function emitItems() {
+  emit(
+    'update:items',
+    tableData.value.map(({ seq: _seq, ...item }) => item),
+  );
+}
+
+function updateAreas(row: any, ids: number[]) {
+  row.areaIds = ids;
+  handleRowChange(row);
+}
 /** 表格配置 */
 const [Grid, gridApi] = useVbenVxeGrid({
   gridOptions: {
@@ -55,7 +69,7 @@ watch(
     if (!items) {
       return;
     }
-    tableData.value = [...items];
+    tableData.value = items.map((item) => ({ ...item, seq: ++sequence }));
     await nextTick();
     await gridApi.grid.reloadData(tableData.value);
   },
@@ -78,12 +92,13 @@ watch(
 /** 处理新增 */
 function handleAdd() {
   const newRow = {
+    seq: ++sequence,
     areaIds: [],
     freeCount: undefined,
     freePrice: undefined,
   };
   tableData.value.push(newRow);
-  emit('update:items', [...tableData.value]);
+  emitItems();
 }
 
 /** 处理删除 */
@@ -92,7 +107,7 @@ function handleDelete(row: any) {
   if (index !== -1) {
     tableData.value.splice(index, 1);
   }
-  emit('update:items', [...tableData.value]);
+  emitItems();
 }
 
 /** 处理行数据变更 */
@@ -103,7 +118,7 @@ function handleRowChange(row: any) {
   } else {
     tableData.value[index] = row;
   }
-  emit('update:items', [...tableData.value]);
+  emitItems();
 }
 
 /** 表单校验 */
@@ -130,21 +145,15 @@ defineExpose({
 <template>
   <Grid class="w-full">
     <template #areaIds="{ row }">
-      <!-- TODO 芋艿：可优化，使用 Cascade。不过貌似 antd 在 multiple 貌似有 bug！ -->
-      <TreeSelect
-        v-model:value="row.areaIds"
-        :tree-data="areaTree"
-        :field-names="{
-          label: 'name',
-          value: 'id',
-          children: 'children',
-        }"
-        placeholder="请选择地区"
-        class="w-full"
-        multiple
-        tree-checkable
-        :max-tag-count="1"
-        @change="handleRowChange(row)"
+      <AreaPicker
+        :areas="areaTree"
+        :value="row.areaIds"
+        :occupied="
+          tableData
+            .filter((item) => item.seq !== row.seq)
+            .flatMap((item) => item.areaIds)
+        "
+        @change="(ids) => updateAreas(row, ids)"
       />
     </template>
     <template #freeCount="{ row }">
