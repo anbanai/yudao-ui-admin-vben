@@ -98,4 +98,5 @@ export interface ShippingCardReturnSettings {
   returnPhone?: string;
   returnProvince?: string;
   returnSameAsSender: boolean;
+  returnServiceCode: string;
 }

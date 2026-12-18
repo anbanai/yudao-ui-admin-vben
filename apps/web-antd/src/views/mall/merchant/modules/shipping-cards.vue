@@ -33,6 +33,7 @@ import {
 
 import { SF_PAPER_SPEC_OPTIONS } from '../../trade/logistics/sf/paper-spec';
 import {
+  SF_RETURN_PRODUCTS,
   SF_SHIPPING_PRODUCTS,
   sfShippingProductName,
 } from '../../trade/logistics/sf/product';
@@ -60,6 +61,7 @@ type CardForm = Omit<
   returnPhone: string;
   returnProvince: string;
   returnSameAsSender: boolean;
+  returnServiceCode: string;
   serviceCode?: string;
 };
 
@@ -74,6 +76,7 @@ function emptyForm(): CardForm {
     senderDistrict: '',
     senderAddress: '',
     returnSameAsSender: true,
+    returnServiceCode: '2',
     returnName: '',
     returnPhone: '',
     returnProvince: '',
@@ -183,6 +186,7 @@ function startEdit(card: ShippingCard) {
     defaultWeightKg: card.defaultWeightKg,
     paperSpec: savedPaper.value?.value,
     returnSameAsSender: card.returnSameAsSender !== false,
+    returnServiceCode: card.returnServiceCode ?? '2',
     returnName: card.returnName ?? '',
     returnPhone: card.returnPhone ?? '',
     returnProvince: card.returnProvince ?? '',
@@ -209,6 +213,7 @@ async function save() {
       defaultWeightKg,
       paperSpec,
       returnSameAsSender,
+      returnServiceCode,
       returnName,
       returnPhone,
       returnProvince,
@@ -226,9 +231,10 @@ async function save() {
       ...sender,
       serviceCode,
       returns: returnSameAsSender
-        ? { returnSameAsSender }
+        ? { returnSameAsSender, returnServiceCode }
         : {
             returnSameAsSender,
+            returnServiceCode,
             returnName: returnName.trim(),
             returnPhone: returnPhone.trim(),
             returnProvince: returnProvince.trim(),
@@ -238,7 +244,7 @@ async function save() {
           },
     };
     if (
-      defaultWeightKg != null &&
+      typeof defaultWeightKg === 'number' &&
       (defaultWeightKg !== options.value.defaultWeightKg ||
         paperSpec !== savedPaper.value?.value)
     ) {
@@ -474,14 +480,27 @@ onMounted(load);
           <section class="form-section" aria-label="售后退货设置">
             <h4 class="section-title">售后退货设置</h4>
             <p class="section-description">
-              当场拒收按原运单退回。签收后退货，新建退货单使用顺丰标快。
+              仅用于签收后新建的退货运单。当场拒收按原运单退回。
             </p>
-            <Form.Item label="退货地址" name="returnSameAsSender">
-              <Select
-                v-model:value="returnDestination"
-                :options="returnDestinations"
-              />
-            </Form.Item>
+            <div class="field-grid">
+              <Form.Item
+                label="退货新单产品"
+                name="returnServiceCode"
+                :rules="[{ required: true, message: '请选择退货新单产品' }]"
+              >
+                <Radio.Group
+                  v-model:value="form.returnServiceCode"
+                  :options="SF_RETURN_PRODUCTS"
+                  name="return-product"
+                />
+              </Form.Item>
+              <Form.Item label="退货地址" name="returnSameAsSender">
+                <Select
+                  v-model:value="returnDestination"
+                  :options="returnDestinations"
+                />
+              </Form.Item>
+            </div>
             <div v-if="!form.returnSameAsSender" class="field-grid">
               <Form.Item
                 v-for="[key, label, max] in returnFields"

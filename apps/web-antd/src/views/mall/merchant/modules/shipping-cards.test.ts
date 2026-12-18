@@ -81,6 +81,7 @@ it('edits migrated sender settings without resubmitting the secret or the mercha
   vi.mocked(updateMerchantShippingCard).mockResolvedValue({
     ...card,
     serviceCode: '2',
+    returnServiceCode: '247',
   });
   const host = mount();
   await vi.waitFor(() => expect(byText(host, '编辑月结卡')).toBeTruthy());
@@ -112,6 +113,16 @@ it('edits migrated sender settings without resubmitting the secret or the mercha
   )!;
   address.value = '文二路';
   address.dispatchEvent(new Event('input', { bubbles: true }));
+  const returnSection = details.querySelector('[aria-label="售后退货设置"]')!;
+  expect(returnSection.textContent).toContain('退货新单产品');
+  const products = [
+    ...returnSection.querySelectorAll<HTMLInputElement>(
+      'input[name=return-product]',
+    ),
+  ];
+  expect(products.map((input) => input.value)).toEqual(['2', '247']);
+  expect(products[0]?.checked).toBe(true);
+  products[1]!.click();
   chooseProduct(dialog, '2');
   byText(dialog, '保存')!.click();
   await vi.waitFor(() =>
@@ -124,7 +135,7 @@ it('edits migrated sender settings without resubmitting the secret or the mercha
       senderCity: card.senderCity,
       senderAddress: '文二路',
       serviceCode: '2',
-      returns: { returnSameAsSender: true },
+      returns: { returnSameAsSender: true, returnServiceCode: '247' },
     }),
   );
   await vi.waitFor(() =>
@@ -140,6 +151,11 @@ it('edits migrated sender settings without resubmitting the secret or the mercha
       )?.checked,
     ).toBe(true),
   );
+  expect(
+    document.querySelector<HTMLInputElement>(
+      'input[name=return-product][value="247"]',
+    )?.checked,
+  ).toBe(true);
 });
 
 it('creates the first card with platform options and keeps the form when saving fails', async () => {
@@ -211,7 +227,7 @@ it('creates the first card with platform options and keeps the form when saving 
       senderAddress: card.senderAddress,
       serviceCode: '2',
       defaults: { defaultWeightKg: 1.25 },
-      returns: { returnSameAsSender: true },
+      returns: { returnSameAsSender: true, returnServiceCode: '2' },
     }),
   );
   expect(
