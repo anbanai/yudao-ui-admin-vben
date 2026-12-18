@@ -2,9 +2,13 @@ import { requestClient } from '#/api/request';
 
 export interface ShareCoverConfig {
   default: string;
+  defaultTitle: string;
   home: string;
+  homeTitle: string;
   user: string;
+  userTitle: string;
   pages: Record<string, string>;
+  pageTitles: Record<string, string>;
 }
 
 export interface ShareCoverConfigRecord {

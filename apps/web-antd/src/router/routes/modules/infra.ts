@@ -6,7 +6,7 @@ const routes: RouteRecordRaw[] = [
     redirect: '/mall/promotion/share-cover',
     name: 'InfraShareCoverRedirect',
     meta: {
-      title: '小程序分享封面',
+      title: '小程序分享配置',
       hideInMenu: true,
     },
   },
