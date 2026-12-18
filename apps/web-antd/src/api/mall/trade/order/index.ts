@@ -12,6 +12,7 @@ export namespace MallOrderApi {
     merchants: { id: number; name: string }[];
     /** 发货档案。shippingCards 保留为接口字段名以兼容历史客户端。 */
     shippingCards: {
+      historical?: boolean;
       id: number;
       merchantId: number;
       merchantName: string;
@@ -215,7 +216,7 @@ export namespace MallOrderApi {
   }
 }
 
-/** 使用订单查询权限读取履约快照选项，包含历史商家和发货档案。 */
+/** 查询商家当前发货档案及历史订单使用过的档案。 */
 export function getOrderFilterOptions(params: { merchantId?: number } = {}) {
   return requestClient.get<MallOrderApi.FilterOptions>(
     '/trade/order/filter-options',
