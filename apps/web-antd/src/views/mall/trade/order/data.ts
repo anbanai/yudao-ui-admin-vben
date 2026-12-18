@@ -1,6 +1,7 @@
 import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeGridPropTypes } from '#/adapter/vxe-table';
 import type { MallDeliveryPickUpStoreApi } from '#/api/mall/trade/delivery/pickUpStore';
+import type { MallOrderApi } from '#/api/mall/trade/order';
 
 import { markRaw } from 'vue';
 
@@ -177,6 +178,9 @@ export function useGridFormSchema(): VbenFormSchema[] {
       component: 'ApiSelect',
       componentProps: {
         api: getOrderFilterOptions,
+        immediate: false,
+        alwaysLoad: true,
+        visibleEvent: 'onDropdownVisibleChange',
         resultField: 'merchants',
         labelField: 'name',
         valueField: 'id',
@@ -197,18 +201,21 @@ export function useGridFormSchema(): VbenFormSchema[] {
     {
       fieldName: 'shippingCardId',
       label: '发货档案',
-      help: '按订单下单时固化的商家发货档案筛选，档案包含发货地、月结卡和寄件信息。',
+      help: '可选择商家当前配置的发货档案。已移除的档案标为“历史档案”，仍可筛选原订单。',
       component: 'ApiSelect',
       componentProps: {
         api: getOrderFilterOptions,
+        immediate: false,
+        alwaysLoad: true,
+        visibleEvent: 'onDropdownVisibleChange',
         resultField: 'shippingCards',
-        labelFn: (card: {
-          id: number;
-          merchantName: string;
-          name: string;
-          senderCity?: string;
-        }) =>
-          `${card.merchantName} - ${card.name}${card.senderCity ? `（${card.senderCity}）` : ''} (#${card.id})`,
+        labelFn: (
+          card: MallOrderApi.FilterOptions['shippingCards'][number],
+        ) => {
+          const city = card.senderCity ? `（${card.senderCity}）` : '';
+          const suffix = card.historical ? ' · 历史档案' : '';
+          return `${card.merchantName} - ${card.name}${city} (#${card.id})${suffix}`;
+        },
         valueField: 'id',
         placeholder: '请选择发货档案',
         allowClear: true,

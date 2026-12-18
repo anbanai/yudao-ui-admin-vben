@@ -1,3 +1,8 @@
+import { createApp, nextTick } from 'vue';
+
+import { ApiComponent } from '@vben/common-ui';
+
+import { Select } from 'ant-design-vue';
 import { describe, expect, it, vi } from 'vitest';
 
 import { getSimpleDeliveryExpressList } from '#/api/mall/trade/delivery/express';
@@ -70,7 +75,7 @@ describe('trade order search form', () => {
       no: '订单号',
       subNo: '履约单号',
       merchantId: '履约商家',
-      shippingCardId: '发货卡',
+      shippingCardId: '发货档案',
       receiverMobile: '收件人手机号',
       logisticsNo: '物流单号',
       userMobile: '会员手机号',
@@ -89,7 +94,7 @@ describe('trade order search form', () => {
       fields.find((field) => field.fieldName === 'shippingCardId'),
     ).toMatchObject({
       component: 'ApiSelect',
-      label: '发货卡',
+      label: '发货档案',
     });
   });
 
@@ -120,7 +125,16 @@ describe('trade order search form', () => {
     expect(cardProps.resultField).toBe('shippingCards');
     expect(
       cardProps.labelFn({ id: 12, name: '西仓卡', merchantName: '茶行' }),
-    ).toBe('茶行 · 西仓卡 (#12)');
+    ).toBe('茶行 - 西仓卡 (#12)');
+    expect(
+      cardProps.labelFn({
+        id: 13,
+        merchantName: '茶行',
+        name: '旧仓',
+        senderCity: '乐山市',
+        historical: true,
+      }),
+    ).toBe('茶行 - 旧仓（乐山市） (#13) · 历史档案');
     const resolve = card.dependencies!.resolve!;
     const state = await resolve({
       values: { merchantId: 3 },
@@ -134,6 +148,47 @@ describe('trade order search form', () => {
     expect(cleared).toMatchObject({
       componentProps: { params: { merchantId: undefined } },
     });
+  });
+
+  it('refreshes configured profiles when the same dropdown opens again', async () => {
+    const field = useGridFormSchema().find(
+      (item) => item.fieldName === 'shippingCardId',
+    )!;
+    const host = document.createElement('div');
+    document.body.append(host);
+    const app = createApp(ApiComponent, {
+      component: Select,
+      modelPropName: 'value',
+      ...field.componentProps,
+      params: { merchantId: 3 },
+    });
+    const toggle = () =>
+      host
+        .querySelector('.ant-select-selector')!
+        .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    const card = { id: 12, merchantId: 3, merchantName: '茶行', name: '西仓' };
+    const api = vi.mocked(getOrderFilterOptions);
+    api.mockResolvedValueOnce({ merchants: [], shippingCards: [card] });
+    try {
+      app.mount(host);
+      toggle();
+      await vi.waitFor(() =>
+        expect(document.body.textContent).toContain('西仓'),
+      );
+      toggle();
+      await nextTick();
+      api.mockResolvedValueOnce({
+        merchants: [],
+        shippingCards: [card, { ...card, id: 13, name: '新仓' }],
+      });
+      toggle();
+      await vi.waitFor(() =>
+        expect(document.body.textContent).toContain('新仓'),
+      );
+    } finally {
+      app.unmount();
+      host.remove();
+    }
   });
 
   it('supports filtering by product name', () => {
