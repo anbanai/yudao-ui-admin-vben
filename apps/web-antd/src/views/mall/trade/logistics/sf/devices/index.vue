@@ -143,7 +143,7 @@ onMounted(() => {
       type="info"
       show-icon
       message="工作站由平台统一管理"
-      description="工作站可打印当前租户内所有商家的物流订单。下载配置后在对应电脑的 PrintBridge 中导入，打印任务使用该电脑当前的系统默认打印机。工作站名称统一为 PrintStation-设备编号。"
+      description="工作站可打印当前租户内所有商家的物流订单。下载配置后在对应电脑的 PrintBridge 中导入，打印任务使用该电脑当前的系统默认打印机。工作站初始名称为 PrintStation-设备编号，连接后以客户端上报的名称为准。在 PrintBridge 中修改并保存名称后，下次轮询时同步到平台。"
     />
     <Table
       row-key="id"

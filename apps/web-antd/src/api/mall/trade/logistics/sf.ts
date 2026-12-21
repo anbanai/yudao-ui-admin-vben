@@ -67,6 +67,7 @@ export namespace MallSfLogisticsApi {
       | 'UNKNOWN';
     jobId?: string;
     deviceId?: number;
+    deviceName?: string;
     reused: boolean;
     errorCode?: string;
     errorMessage?: string;
@@ -80,6 +81,7 @@ export namespace MallSfLogisticsApi {
     orderId?: number;
     waybillId?: number;
     deviceId: number;
+    deviceName?: string;
     status: string;
     format: string;
     paperWidthMm: number;

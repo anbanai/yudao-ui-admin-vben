@@ -28,11 +28,12 @@ vi.mock('vue-router', () => ({
 }));
 vi.mock('#/api/mall/trade/logistics/sf', () => ({
   cancelSfWaybill: vi.fn(),
-  getPrintDevices: async () => [],
   getPrintTasks: async () => [
     {
       id: 1,
       jobId: 'first-job',
+      deviceId: 7,
+      deviceName: '仓库打单台',
       status: 'DISPATCHED',
       createTime: timestamp,
       leaseExpireTime: '2026-12-01T09:09:12Z',
@@ -73,6 +74,7 @@ it('shows readable creation and lease expiration times in the print queue', asyn
     await vi.waitFor(() => expect(host.textContent).toContain('completed-job'));
     const firstRow = host.querySelector('[data-row-key="1"]');
     const completedRow = host.querySelector('[data-row-key="2"]');
+    expect(firstRow?.textContent).toContain('仓库打单台');
     expect(firstRow?.textContent).toContain(formattedTime);
     expect(firstRow?.textContent).toContain('2026-12-01 17:09:12');
     const completedCells = completedRow?.querySelectorAll('td');
@@ -132,6 +134,8 @@ it('loads only the opened order and offers reprint for its eligible parcel', asy
   const parcel = {
     orderId: 42,
     orderNo: 'E42',
+    deviceId: 7,
+    deviceName: '仓库打单台',
     status: 'CREATED',
     printStatus: 'SUCCESS',
   };
@@ -146,6 +150,7 @@ it('loads only the opened order and offers reprint for its eligible parcel', asy
   try {
     await vi.waitFor(() => expect(host.textContent).toContain('SF12'));
     expect(listWaybills).toHaveBeenCalledWith(42);
+    expect(host.textContent).toContain('仓库打单台');
     expect(host.querySelector('[data-row-key="11"]')?.textContent).toContain(
       '补打面单',
     );

@@ -122,7 +122,7 @@ it('updates connection status from heartbeat changes and the reactive clock', as
     lastPollTime: 100_000,
   };
   const devicesApi = vi.mocked(getPrintDevices);
-  const online = { ...offline, lastPollTime: 200_000 };
+  const online = { ...offline, deviceName: '新仓库', lastPollTime: 200_000 };
   const stopped = { ...online, status: 1 };
   devicesApi
     .mockReset()
@@ -147,6 +147,9 @@ it('updates connection status from heartbeat changes and the reactive clock', as
     await flushPromises();
     expect(host.querySelector('tr[data-row-key="3"]')?.textContent).toContain(
       '在线',
+    );
+    expect(host.querySelector('tr[data-row-key="3"]')?.textContent).toContain(
+      '新仓库',
     );
 
     refreshButton?.click();
@@ -212,15 +215,16 @@ it('registers a tenant-wide workstation without requiring a merchant selection',
   }
 });
 
-it('removes merchant-specific naming so all workstations use one naming convention', async () => {
+it('explains the initial name and subsequent PrintBridge name sync', async () => {
   const host = document.createElement('div');
   const app = createApp(Devices);
   app.mount(host);
 
   try {
     await flushPromises();
-    expect(host.textContent).toContain('PrintStation-设备编号');
-    expect(host.textContent).not.toContain('按商家命名');
+    expect(host.textContent).toContain('初始名称为 PrintStation-设备编号');
+    expect(host.textContent).toContain('在 PrintBridge 中修改并保存名称');
+    expect(host.textContent).toContain('下次轮询');
     expect(host.textContent).toContain('Printer');
     expect(host.textContent).toContain('System default');
   } finally {

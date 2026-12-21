@@ -21,7 +21,6 @@ import {
 
 import {
   cancelSfWaybill,
-  getPrintDevices,
   getSfWaybills,
   getSfWaybillTrace,
   reprintSfWaybill,
@@ -31,7 +30,6 @@ import {
 import { getTradeOrderDetailRoute } from '../../order-navigation';
 
 const waybills = ref<MallSfLogisticsApi.Waybill[]>([]);
-const deviceNames = ref(new Map<number, string>());
 const traces = ref<MallSfLogisticsApi.Trace[]>([]);
 const traceOpen = ref(false);
 const route = useRoute();
@@ -70,15 +68,6 @@ async function load() {
   } finally {
     if (version === loadVersion) loading.value = false;
   }
-  const devices = await getPrintDevices().catch(() => []);
-  deviceNames.value = new Map(
-    devices
-      .filter((device) => device.id !== undefined)
-      .map((device) => [
-        device.id!,
-        device.deviceName || `PrintStation-${device.id}`,
-      ]),
-  );
 }
 function color(status?: string) {
   if (status === 'SUCCESS' || status === 'CREATED' || status === 'DELIVERED') {
@@ -196,7 +185,7 @@ watch(
         </template>
         <template v-else-if="column.key === 'device'">
           {{
-            deviceNames.get(record.deviceId) ||
+            record.deviceName ||
             (record.deviceId ? `PrintStation-${record.deviceId}` : '-')
           }}
         </template>

@@ -9,12 +9,11 @@ import { formatDateTime } from '@vben/utils';
 
 import { Button, Table, Tag } from 'ant-design-vue';
 
-import { getPrintDevices, getPrintTasks } from '#/api/mall/trade/logistics/sf';
+import { getPrintTasks } from '#/api/mall/trade/logistics/sf';
 
 import { getTradeOrderDetailRoute } from '../../order-navigation';
 
 const tasks = ref<MallSfLogisticsApi.PrintTask[]>([]);
-const deviceNames = ref(new Map<number, string>());
 const { push } = useRouter();
 const columns = [
   { title: 'Job ID', dataIndex: 'jobId' },
@@ -28,17 +27,7 @@ const columns = [
   { title: '创建时间', dataIndex: 'createTime' },
 ];
 async function load() {
-  const nextTasks = await getPrintTasks();
-  tasks.value = nextTasks;
-  const devices = await getPrintDevices().catch(() => []);
-  deviceNames.value = new Map(
-    devices
-      .filter((device) => device.id !== undefined)
-      .map((device) => [
-        device.id!,
-        device.deviceName || `PrintStation-${device.id}`,
-      ]),
-  );
+  tasks.value = await getPrintTasks();
 }
 function color(status: string) {
   if (status === 'SUCCESS') return 'green';
@@ -93,7 +82,7 @@ onMounted(load);
         </template>
         <template v-else-if="column.key === 'device'">
           {{
-            deviceNames.get(record.deviceId) ||
+            record.deviceName ||
             (record.deviceId ? `PrintStation-${record.deviceId}` : '-')
           }}
         </template>
