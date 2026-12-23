@@ -128,6 +128,21 @@ function amount(value?: number) {
         {{ formatShipmentTime(order?.payTime) }}
       </Descriptions.Item>
     </Descriptions>
+    <Descriptions class="mt-2" :column="columns" size="small">
+      <Descriptions.Item label="收货人">
+        {{ order?.receiverName || '-' }}
+      </Descriptions.Item>
+      <Descriptions.Item label="联系电话">
+        {{ order?.receiverMobile || '-' }}
+      </Descriptions.Item>
+      <Descriptions.Item label="收货地址">
+        {{
+          [order?.receiverAreaName, order?.receiverDetailAddress]
+            .filter(Boolean)
+            .join(' ') || '-'
+        }}
+      </Descriptions.Item>
+    </Descriptions>
     <div class="mt-3 flex items-center justify-between border-t pt-3">
       <span class="font-medium">原订单物流（本次售后商品）</span>
       <Button

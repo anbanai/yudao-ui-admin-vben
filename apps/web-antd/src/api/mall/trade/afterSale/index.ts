@@ -61,6 +61,10 @@ export namespace MallAfterSaleApi {
     payPrice?: number;
     refundPrice?: number;
     deliveryType?: number;
+    receiverName?: string;
+    receiverMobile?: string;
+    receiverAreaName?: string;
+    receiverDetailAddress?: string;
     shipment?: OrderShipment;
   }
 

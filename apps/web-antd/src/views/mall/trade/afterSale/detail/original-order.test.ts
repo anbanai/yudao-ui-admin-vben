@@ -48,6 +48,8 @@ describe('售后原始订单', () => {
       receiverMobile: '13800000000',
       remark: '内部信息',
       receiverName: '测试收件人',
+      receiverAreaName: '四川省 成都市 双流区',
+      receiverDetailAddress: '天府大道 1 号',
       logisticsNo: 'SF12345678',
       payOrderId: 987_654,
     };
@@ -68,6 +70,12 @@ describe('售后原始订单', () => {
         '¥898.00',
         '¥0.00',
         '顺丰速运',
+        '收货人',
+        '测试收件人',
+        '联系电话',
+        '13800000000',
+        '收货地址',
+        '四川省 成都市 双流区 天府大道 1 号',
         '物流单号',
         '****5678',
         '2026-12-17 09:10',
@@ -75,7 +83,7 @@ describe('售后原始订单', () => {
         expect(host.textContent).toContain(text);
       }
       expect(host.textContent).not.toMatch(
-        /退货单号|13800000000|测试收件人|内部信息|SF12345678|987654/,
+        /退货单号|内部信息|SF12345678|987654/,
       );
       get.mockRejectedValueOnce(new Error('私密报错'));
       host.querySelector('button')!.click();
@@ -147,6 +155,7 @@ describe('售后原始订单', () => {
       await nextTick();
       expect(host.textContent).toContain('E009');
       expect(host.textContent).toContain('暂无订单信息');
+      expect(host.textContent).toContain('收货人-联系电话-收货地址-');
       expect(get).not.toHaveBeenCalled();
     } finally {
       app.unmount();
