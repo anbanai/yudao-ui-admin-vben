@@ -99,7 +99,7 @@ async function save() {
       </p>
       <Textarea
         v-model:value="draft"
-        :maxlength="500"
+        :maxlength="200"
         :rows="4"
         show-count
         placeholder="请输入商家备注，清空后保存可删除"
