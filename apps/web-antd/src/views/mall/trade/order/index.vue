@@ -300,11 +300,11 @@ onActivated(() => {
           </template>
         </List>
         <div
-          v-if="getOrderRemarkItems(row).length > 0"
+          v-if="getOrderRemarkItems(row, fulfillmentFilter).length > 0"
           class="mt-2 space-y-1 border-t border-solid border-red-100 bg-red-50 px-3 py-2 text-sm text-red-500"
         >
           <div
-            v-for="remark in getOrderRemarkItems(row)"
+            v-for="remark in getOrderRemarkItems(row, fulfillmentFilter)"
             :key="remark.key"
             class="break-words leading-6"
           >
@@ -347,7 +347,7 @@ onActivated(() => {
               onClick: handleDelivery.bind(null, row),
             },
             {
-              label: '备注',
+              label: '整单备注（内部）',
               auth: ['trade:order:update'],
               type: 'link',
               onClick: handleRemark.bind(null, row),

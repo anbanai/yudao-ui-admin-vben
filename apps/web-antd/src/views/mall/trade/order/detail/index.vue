@@ -49,6 +49,7 @@ import {
   useOrderStatusSchema,
   useProductColumns,
 } from './data';
+import MerchantRemark from './merchant-remark.vue';
 import WechatShippingStatus from './wechat-shipping-status.vue';
 
 defineOptions({ name: 'TradeOrderDetail' });
@@ -352,7 +353,7 @@ onActivated(() => {
               (order.payPrice || 0) > (order.refundPrice || 0),
           },
           {
-            label: '备注',
+            label: '整单备注（内部）',
             auth: ['trade:order:update'],
             type: 'primary',
             onClick: handleRemark,
@@ -459,10 +460,20 @@ onActivated(() => {
                   :type="DICT_TYPE.TRADE_ORDER_STATUS"
                   :value="subOrder.status"
               /></span>
-              <span v-if="subOrder.buyerRemark">买家留言：{{ subOrder.buyerRemark }}</span>
               <span>商品数：{{ subOrder.productCount || 0 }}</span>
               <span>应付：{{ fenToYuan(subOrder.payPrice || 0) }} 元</span>
             </div>
+            <div
+              v-if="subOrder.buyerRemark?.trim()"
+              class="mt-2 whitespace-pre-wrap break-all"
+            >
+              买家备注：{{ subOrder.buyerRemark }}
+            </div>
+            <MerchantRemark
+              :order-id="order.id"
+              :sub-order="subOrder"
+              @success="getDetail"
+            />
             <div class="mt-2 text-sm text-gray-500">
               <span>物流单号：{{ subOrder.logisticsNo || '-' }}</span>
               <span class="ml-4">发货时间：{{

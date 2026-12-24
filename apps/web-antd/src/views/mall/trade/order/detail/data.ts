@@ -44,11 +44,11 @@ export function useOrderInfoSchema(): DescriptionItemSchema[] {
     },
     {
       field: 'userRemark',
-      label: '买家留言',
+      label: '买家备注（整单）',
     },
     {
       field: 'remark',
-      label: '商家备注',
+      label: '整单备注（内部）',
     },
     {
       field: 'payOrderId',

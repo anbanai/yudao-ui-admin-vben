@@ -73,7 +73,7 @@ const [Modal, modalApi] = useVbenModal({
 </script>
 
 <template>
-  <Modal title="订单备注" class="w-1/3">
+  <Modal title="整单备注（内部，不打印）" class="w-1/3">
     <Form class="mx-4" />
   </Modal>
 </template>
