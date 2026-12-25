@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { UploadRequestOption } from 'ant-design-vue/lib/vc-upload/interface';
+
 import type { MerchantWorkbenchApi } from '#/api/merchant/workbench';
 
 import { onMounted, ref } from 'vue';
@@ -6,13 +8,32 @@ import { useRouter } from 'vue-router';
 
 import { Page } from '@vben/common-ui';
 
-import { Card as ACard, Alert, Button, Descriptions } from 'ant-design-vue';
+import {
+  Card as ACard,
+  Alert,
+  Button,
+  Descriptions,
+  Input,
+  message,
+  Modal,
+  Upload,
+} from 'ant-design-vue';
 
-import { getMerchantShopProfile } from '#/api/merchant/workbench';
+import {
+  getMerchantShopProfile,
+  updateMerchantShopProfile,
+  uploadMerchantProductImage,
+} from '#/api/merchant/workbench';
+import { getProductImageValidationError } from '#/components/upload/policy';
 
 const router = useRouter();
 const loading = ref(true);
 const profile = ref<MerchantWorkbenchApi.ShopProfile>();
+const editingLogo = ref(false);
+const editingDescription = ref(false);
+const saving = ref(false);
+const logoUrl = ref('');
+const description = ref('');
 
 async function load() {
   loading.value = true;
@@ -26,6 +47,58 @@ async function load() {
 }
 
 onMounted(load);
+
+function openLogoEditor() {
+  logoUrl.value = profile.value?.logoUrl || '';
+  editingLogo.value = true;
+}
+
+function openDescriptionEditor() {
+  description.value = profile.value?.description || '';
+  editingDescription.value = true;
+}
+
+function beforeLogoUpload(file: File) {
+  const error = getProductImageValidationError(file.name, file.size);
+  if (error) {
+    message.error(error);
+    return Upload.LIST_IGNORE;
+  }
+  return true;
+}
+
+async function uploadLogo(option: UploadRequestOption) {
+  try {
+    logoUrl.value = await uploadMerchantProductImage(option.file as File);
+    option.onSuccess?.(logoUrl.value);
+  } catch (error) {
+    option.onError?.(error as Error);
+    message.error('店铺 Logo 上传失败');
+  }
+}
+
+async function saveProfile(field: 'description' | 'logoUrl') {
+  if (!profile.value) return;
+
+  saving.value = true;
+  try {
+    const updatedProfile = {
+      ...profile.value,
+      ...(field === 'description'
+        ? { description: description.value }
+        : { logoUrl: logoUrl.value }),
+    };
+    await updateMerchantShopProfile(updatedProfile);
+    profile.value = updatedProfile;
+    editingLogo.value = false;
+    editingDescription.value = false;
+    message.success('店铺资料已更新');
+  } catch {
+    message.error('店铺资料保存失败，请重试');
+  } finally {
+    saving.value = false;
+  }
+}
 </script>
 
 <template>
@@ -43,9 +116,15 @@ onMounted(load);
             class="size-16 object-contain"
           />
           <span v-else>未设置</span>
+          <Button class="ml-4" size="small" @click="openLogoEditor">
+            修改店铺 Logo
+          </Button>
         </Descriptions.Item>
         <Descriptions.Item label="店铺简介">
           {{ profile.description || '未设置' }}
+          <Button class="ml-4" size="small" @click="openDescriptionEditor">
+            修改店铺简介
+          </Button>
         </Descriptions.Item>
       </Descriptions>
       <Alert v-else-if="!loading" type="error" message="店铺资料加载失败">
@@ -54,6 +133,42 @@ onMounted(load);
         </template>
       </Alert>
     </ACard>
+    <Modal
+      v-model:open="editingLogo"
+      title="修改店铺 Logo"
+      :confirm-loading="saving"
+      @ok="saveProfile('logoUrl')"
+    >
+      <div class="flex flex-col gap-4">
+        <img
+          v-if="logoUrl"
+          :src="logoUrl"
+          alt="店铺 Logo 预览"
+          class="size-24 object-contain"
+        />
+        <Upload
+          accept=".jpg,.jpeg,.png,.bmp,.webp"
+          :before-upload="beforeLogoUpload"
+          :custom-request="(option: UploadRequestOption) => uploadLogo(option)"
+          :show-upload-list="false"
+        >
+          <Button>上传 Logo</Button>
+        </Upload>
+      </div>
+    </Modal>
+    <Modal
+      v-model:open="editingDescription"
+      title="修改店铺简介"
+      :confirm-loading="saving"
+      @ok="saveProfile('description')"
+    >
+      <Input.TextArea
+        v-model:value="description"
+        :maxlength="512"
+        :rows="4"
+        show-count
+      />
+    </Modal>
     <ACard
       v-if="
         router
