@@ -15,25 +15,41 @@ type OrderRemarkCandidate = Omit<OrderRemarkItem, 'content'> & {
   content?: string;
 };
 
-export function getOrderRemarkItems({
-  remark,
-  subOrders,
-  userRemark,
-}: OrderRemarks): OrderRemarkItem[] {
+export function getOrderRemarkItems(
+  { remark, subOrders, userRemark }: OrderRemarks,
+  filter: MallOrderApi.FulfillmentFilter = {},
+): OrderRemarkItem[] {
   const items: OrderRemarkCandidate[] = [
-    { key: 'merchant', label: '商家备注', content: remark },
+    { key: 'merchant', label: '整单备注（内部）', content: remark },
     { key: 'user', label: '用户备注', content: userRemark },
-    ...(subOrders ?? []).map((sub, index) => {
+    ...(subOrders ?? []).flatMap((sub, index) => {
+      if (
+        filter.merchantId !== undefined &&
+        (sub.merchantId !== filter.merchantId ||
+          (filter.shippingCardId !== undefined &&
+            sub.shippingCardId !== filter.shippingCardId))
+      ) {
+        return [];
+      }
       const merchant =
         sub.merchantName?.trim() ||
         (sub.merchantId === undefined || sub.merchantId === null
           ? ''
           : `商家 #${sub.merchantId}`);
-      return {
-        key: `sub-${sub.id ?? index}`,
-        label: merchant ? `买家留言（${merchant}）` : '买家留言',
-        content: sub.buyerRemark,
-      };
+      const parcel = [merchant, sub.no].filter(Boolean).join(' · ');
+      const key = `sub-${sub.id ?? index}`;
+      return [
+        {
+          key,
+          label: merchant ? `买家备注（${merchant}）` : '买家备注',
+          content: sub.buyerRemark,
+        },
+        {
+          key: `${key}-merchant`,
+          label: parcel ? `商家备注（${parcel}）` : '商家备注',
+          content: sub.merchantRemark,
+        },
+      ];
     }),
   ];
 

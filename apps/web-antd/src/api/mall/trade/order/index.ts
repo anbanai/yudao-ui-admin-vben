@@ -37,7 +37,7 @@ export namespace MallOrderApi {
     finishTime?: Date; // 订单完成时间
     cancelTime?: Date; // 订单取消时间
     cancelType?: number; // 取消类型
-    remark?: string; // 商家备注
+    remark?: string; // 整单内部备注
     payOrderId?: number; // 支付订单编号
     payStatus?: boolean; // 是否已支付
     payTime?: Date; // 付款时间
@@ -98,6 +98,8 @@ export namespace MallOrderApi {
     shippingCardName?: string;
     senderCity?: string;
     buyerRemark?: string;
+    merchantRemark?: string;
+    merchantRemarkEditable?: boolean;
     status?: number;
     productCount?: number;
     totalPrice?: number;
@@ -185,6 +187,13 @@ export namespace MallOrderApi {
   export interface OrderUpdateRemarkReqVO {
     id: number; // 订单编号
     remark: string; // 备注
+  }
+
+  /** 更新商家履约订单备注请求 */
+  export interface OrderUpdateSubOrderMerchantRemarkReqVO {
+    id: number;
+    subOrderId: number;
+    merchantRemark: string;
   }
 
   /** 订单调价请求 */
@@ -282,6 +291,16 @@ export function retryWechatShipping(id: number, subOrderId?: number) {
 /** 订单备注 */
 export function updateOrderRemark(data: MallOrderApi.OrderUpdateRemarkReqVO) {
   return requestClient.put('/trade/order/update-remark', data);
+}
+
+/** 更新商家履约订单备注 */
+export function updateSubOrderMerchantRemark(
+  data: MallOrderApi.OrderUpdateSubOrderMerchantRemarkReqVO,
+) {
+  return requestClient.put(
+    '/trade/order/update-sub-order-merchant-remark',
+    data,
+  );
 }
 
 /** 订单调价 */
