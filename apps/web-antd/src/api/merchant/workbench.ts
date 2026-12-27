@@ -273,6 +273,13 @@ export function getMerchantShopProfile() {
   );
 }
 
+export function uploadMerchantShopLogo(file: File) {
+  return merchantRequestClient.upload<string>(
+    '/product/merchant/profile/logo-upload',
+    { file },
+  );
+}
+
 export function updateMerchantShopProfile(
   data: MerchantWorkbenchApi.ShopProfile,
 ) {

@@ -7,7 +7,7 @@ import Profile from './profile.vue';
 const api = vi.hoisted(() => ({
   getMerchantShopProfile: vi.fn(),
   updateMerchantShopProfile: vi.fn(),
-  uploadMerchantProductImage: vi.fn(),
+  uploadMerchantShopLogo: vi.fn(),
 }));
 
 vi.mock('#/api/merchant/workbench', () => api);
@@ -141,7 +141,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   api.getMerchantShopProfile.mockResolvedValue(savedProfile);
   api.updateMerchantShopProfile.mockResolvedValue(true);
-  api.uploadMerchantProductImage.mockResolvedValue(
+  api.uploadMerchantShopLogo.mockResolvedValue(
     'https://cdn.example/new-logo.png',
   );
 });
@@ -191,6 +191,36 @@ describe('merchant shop profile editing', () => {
     );
   });
 
+  it('does not save an unfinished or failed upload and allows retry', async () => {
+    let rejectUpload!: (error: Error) => void;
+    api.uploadMerchantShopLogo.mockReturnValueOnce(
+      new Promise((_, reject) => {
+        rejectUpload = reject;
+      }),
+    );
+    mount();
+    await vi.waitFor(() => expect(host?.textContent).toContain('好茶茶堂'));
+    button('修改店铺 Logo')!.click();
+    await nextTick();
+    const upload = host!.querySelector<HTMLButtonElement>(
+      '.mock-upload-trigger',
+    )!;
+    upload.click();
+    button('确定')!.click();
+    expect(api.updateMerchantShopProfile).not.toHaveBeenCalled();
+    rejectUpload(new Error('offline'));
+    await nextTick();
+    button('确定')!.click();
+    expect(api.updateMerchantShopProfile).not.toHaveBeenCalled();
+    upload.click();
+    await vi.waitFor(() =>
+      expect(api.uploadMerchantShopLogo).toHaveBeenCalledTimes(2),
+    );
+    await nextTick();
+    button('确定')!.click();
+    expect(api.updateMerchantShopProfile).toHaveBeenCalledTimes(1);
+  });
+
   it('uploads a changed logo and preserves the current description and store name', async () => {
     mount();
     await vi.waitFor(() => expect(host?.textContent).toContain('好茶茶堂'));
@@ -199,8 +229,9 @@ describe('merchant shop profile editing', () => {
     await nextTick();
     host!.querySelector<HTMLButtonElement>('.mock-upload-trigger')!.click();
     await vi.waitFor(() =>
-      expect(api.uploadMerchantProductImage).toHaveBeenCalledTimes(1),
+      expect(api.uploadMerchantShopLogo).toHaveBeenCalledTimes(1),
     );
+    await nextTick();
     button('确定')!.click();
 
     await vi.waitFor(() =>

@@ -15,6 +15,7 @@ import {
   updateMerchantSfConfig,
   updateMerchantShopProfile,
   uploadMerchantProductImage,
+  uploadMerchantShopLogo,
 } from './workbench';
 
 const client = vi.hoisted(() => ({
@@ -83,6 +84,8 @@ describe('merchant workbench API', () => {
   });
 
   it('uses the shop profile endpoints for approved merchants', async () => {
+    const file = new File(['logo'], 'shop.png', { type: 'image/png' });
+    await uploadMerchantShopLogo(file);
     await getMerchantShopProfile();
     await updateMerchantShopProfile({
       description: '手作面包',
@@ -91,6 +94,10 @@ describe('merchant workbench API', () => {
       storeName: '晨光面包房',
     });
 
+    expect(client.upload).toHaveBeenCalledWith(
+      '/product/merchant/profile/logo-upload',
+      { file },
+    );
     expect(client.get).toHaveBeenCalledWith('/product/merchant/profile/get');
     expect(client.put).toHaveBeenCalledWith(
       '/product/merchant/profile/update',

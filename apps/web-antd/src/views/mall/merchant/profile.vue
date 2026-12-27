@@ -3,7 +3,7 @@ import type { UploadRequestOption } from 'ant-design-vue/lib/vc-upload/interface
 
 import type { MerchantWorkbenchApi } from '#/api/merchant/workbench';
 
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { Page } from '@vben/common-ui';
@@ -22,7 +22,7 @@ import {
 import {
   getMerchantShopProfile,
   updateMerchantShopProfile,
-  uploadMerchantProductImage,
+  uploadMerchantShopLogo,
 } from '#/api/merchant/workbench';
 import { getProductImageValidationError } from '#/components/upload/policy';
 
@@ -33,6 +33,13 @@ const editingLogo = ref(false);
 const editingDescription = ref(false);
 const saving = ref(false);
 const logoUrl = ref('');
+const uploadingLogo = ref(false);
+const canSaveLogo = computed(
+  () =>
+    !uploadingLogo.value &&
+    !!logoUrl.value &&
+    logoUrl.value !== profile.value?.logoUrl,
+);
 const description = ref('');
 
 async function load() {
@@ -68,17 +75,22 @@ function beforeLogoUpload(file: File) {
 }
 
 async function uploadLogo(option: UploadRequestOption) {
+  uploadingLogo.value = true;
   try {
-    logoUrl.value = await uploadMerchantProductImage(option.file as File);
+    logoUrl.value = await uploadMerchantShopLogo(option.file as File);
     option.onSuccess?.(logoUrl.value);
   } catch (error) {
+    logoUrl.value = profile.value?.logoUrl || '';
     option.onError?.(error as Error);
     message.error('店铺 Logo 上传失败');
+  } finally {
+    uploadingLogo.value = false;
   }
 }
 
 async function saveProfile(field: 'description' | 'logoUrl') {
-  if (!profile.value) return;
+  if (!profile.value || saving.value) return;
+  if (field === 'logoUrl' && !canSaveLogo.value) return;
 
   saving.value = true;
   try {
@@ -137,6 +149,7 @@ async function saveProfile(field: 'description' | 'logoUrl') {
       v-model:open="editingLogo"
       title="修改店铺 Logo"
       :confirm-loading="saving"
+      :ok-button-props="{ disabled: !canSaveLogo }"
       @ok="saveProfile('logoUrl')"
     >
       <div class="flex flex-col gap-4">
@@ -148,11 +161,12 @@ async function saveProfile(field: 'description' | 'logoUrl') {
         />
         <Upload
           accept=".jpg,.jpeg,.png,.bmp,.webp"
+          :disabled="uploadingLogo || saving"
           :before-upload="beforeLogoUpload"
           :custom-request="(option: UploadRequestOption) => uploadLogo(option)"
           :show-upload-list="false"
         >
-          <Button>上传 Logo</Button>
+          <Button :loading="uploadingLogo">上传 Logo</Button>
         </Upload>
       </div>
     </Modal>
