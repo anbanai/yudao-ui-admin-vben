@@ -589,22 +589,27 @@ onMounted(() => {
         </Descriptions.Item>
       </Descriptions>
     </div>
-    <Button
-      v-if="
-        afterSale.way === 20 &&
-        (afterSale.logisticsNo || returnShipment?.waybillNo) &&
-        hasAccessByCodes(['trade:after-sale:return-shipment:query'])
-      "
-      :loading="refreshingTraces"
-      @click="refreshTraces"
-    >
-      查询退货轨迹
-    </Button>
     <ReturnLogistics
       :carrier="afterSale.logisticsName"
       :logistics-no="afterSale.logisticsNo"
       :traces="traces"
-    />
+    >
+      <template
+        v-if="
+          afterSale.way === 20 &&
+          (afterSale.logisticsNo || returnShipment?.waybillNo) &&
+          hasAccessByCodes(['trade:after-sale:return-shipment:query'])
+        "
+        #extra
+      >
+        <Button :loading="refreshingTraces" @click="refreshTraces">
+          <template #icon>
+            <span class="icon-[lucide--refresh-cw] mr-1.5 align-middle"></span>
+          </template>
+          查询退货轨迹
+        </Button>
+      </template>
+    </ReturnLogistics>
     <!-- 商品信息 -->
     <div class="mb-4">
       <ProductGrid table-title="商品信息">

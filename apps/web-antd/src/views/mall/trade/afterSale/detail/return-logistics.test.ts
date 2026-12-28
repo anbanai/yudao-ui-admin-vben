@@ -25,20 +25,35 @@ describe('return logistics', () => {
     expect(html).toContain('SF123456');
   });
 
-  it('renders carrier events with their times and locations', async () => {
+  it('keeps the query action available before the first pickup event', async () => {
+    const html = await renderToString(
+      h(ReturnLogistics, {}, { extra: () => h('button', '查询退货轨迹') }),
+    );
+    expect(html).toContain('查询退货轨迹');
+    expect(html).not.toContain('ant-timeline');
+  });
+
+  it('keeps each timestamp in the flow with the corresponding event', async () => {
+    const description = '快件已派送至本人，如有疑问请联系快递员。'.repeat(6);
     const html = await renderToString(
       h(ReturnLogistics, {
         traces: [
           {
-            description: '已签收',
+            description,
             location: '杭州',
             occurredTime: '2026-12-09 14:35',
           },
+          { content: '派送中', operateTime: '2026-12-09 09:30' },
         ],
       }),
     );
-    expect(html).toContain('已签收');
-    expect(html).toContain('杭州');
-    expect(html).toContain('2026-12-09 14:35');
+    const host = document.createElement('div');
+    host.innerHTML = html;
+    const events = host.querySelectorAll('.ant-timeline-item-content');
+    expect(events[0]?.textContent).toContain('2026-12-09 14:35');
+    expect(events[0]?.textContent).toContain('杭州');
+    expect(events[0]?.textContent).toContain(description);
+    expect(events[1]?.textContent).toContain('2026-12-09 09:30');
+    expect(events[1]?.textContent).toContain('派送中');
   });
 });
