@@ -3,7 +3,7 @@ import type { DescriptionItemSchema } from '#/components/description';
 
 import { h } from 'vue';
 
-import { DICT_TYPE } from '@vben/constants';
+import { DICT_TYPE, TradeOrderStatusEnum } from '@vben/constants';
 import { fenToYuan, formatDateTime } from '@vben/utils';
 
 import { DictTag } from '#/components/dict-tag';
@@ -88,6 +88,25 @@ export function useOrderStatusSchema(): DescriptionItemSchema[] {
           type: DICT_TYPE.TRADE_ORDER_STATUS,
           value: val,
         }),
+    },
+    {
+      field: 'receiveTime',
+      label: '收货时间',
+      show: (order) => order.status === TradeOrderStatusEnum.COMPLETED.status,
+      render: (value) => (value ? formatDateTime(value) : '-'),
+    },
+    {
+      field: 'afterSaleExpireTime',
+      label: '售后申请截止时间',
+      show: (order) => order.status === TradeOrderStatusEnum.COMPLETED.status,
+      render: (value, order) => {
+        if (!value) return '已过期（缺少收货时间）';
+        const time = formatDateTime(value);
+        if (value <= Date.now()) return `${time}（已过期）`;
+        return order?.afterSaleReopenUntil === value
+          ? `${time}（已重新开放）`
+          : time;
+      },
     },
     {
       field: 'reminder',

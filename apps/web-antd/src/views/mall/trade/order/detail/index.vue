@@ -25,6 +25,7 @@ import {
   getExpressTrackList,
   getOrder,
   pickUpOrder,
+  reopenAfterSale,
   retryWechatShipping,
 } from '#/api/mall/trade/order';
 import { useDescription } from '#/components/description';
@@ -60,6 +61,7 @@ const router = useRouter();
 const tabs = useTabs();
 
 const loading = ref(false);
+const reopeningAfterSale = ref(false);
 const retryingWechatShipping = ref(false);
 const orderId = ref(0);
 const order = ref<MallOrderApi.Order>({
@@ -259,6 +261,24 @@ const handleRefund = () => {
   refundFormModalApi.setData(order.value).open();
 };
 
+async function handleReopenAfterSale() {
+  const id = order.value.id;
+  if (!id || !order.value.canReopenAfterSale || reopeningAfterSale.value) {
+    return;
+  }
+  reopeningAfterSale.value = true;
+  try {
+    await confirm(
+      '确认重新开放整单售后？7 天内，客户可对所有商家符合条件的商品申请售后。此操作将记入订单日志。',
+    );
+    await reopenAfterSale(id);
+    message.success('已重新开放整单售后，有效期 7 天');
+    await getDetail();
+  } finally {
+    reopeningAfterSale.value = false;
+  }
+}
+
 async function handleWechatShippingRetry(subOrderId?: number) {
   const id = order.value.id;
   if (id === undefined || retryingWechatShipping.value) {
@@ -341,6 +361,15 @@ onActivated(() => {
             ifShow:
               order.status === TradeOrderStatusEnum.UNPAID.status ||
               order.status === TradeOrderStatusEnum.UNDELIVERED.status,
+          },
+          {
+            label: '重新开放售后',
+            icon: 'lucide:lock-keyhole-open',
+            type: 'default',
+            auth: ['trade:order:reopen-after-sale'],
+            onClick: handleReopenAfterSale,
+            ifShow: order.canReopenAfterSale === true,
+            loading: reopeningAfterSale,
           },
           {
             label: '部分退款',

@@ -1,6 +1,25 @@
 import { describe, expect, it } from 'vitest';
 
-import { useDeliveryInfoSchema } from './data';
+import { useDeliveryInfoSchema, useOrderStatusSchema } from './data';
+
+it('distinguishes expired and reopened application periods on completed orders', () => {
+  const receipt = useOrderStatusSchema().find(
+    (item) => item.field === 'receiveTime',
+  );
+  expect(receipt?.show?.({ status: 30 })).toBe(true);
+  expect(receipt?.render?.(null)).toBe('-');
+  const period = useOrderStatusSchema().find(
+    (item) => item.field === 'afterSaleExpireTime',
+  );
+  expect(period?.show?.({ status: 20 })).toBe(false);
+  expect(period?.show?.({ status: 30 })).toBe(true);
+  expect(period?.render?.(null, {})).toContain('已过期');
+  expect(period?.render?.(1, {})).toContain('已过期');
+  const until = Date.now() + 60_000;
+  expect(period?.render?.(until, { afterSaleReopenUntil: until })).toContain(
+    '已重新开放',
+  );
+});
 
 describe('useDeliveryInfoSchema', () => {
   it('shows the receiver area and detail address', () => {

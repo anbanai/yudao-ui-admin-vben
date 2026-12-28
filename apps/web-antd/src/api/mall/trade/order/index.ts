@@ -35,6 +35,9 @@ export namespace MallOrderApi {
     status?: number; // 订单状态
     productCount?: number; // 购买的商品数量
     finishTime?: Date; // 订单完成时间
+    afterSaleExpireTime?: number;
+    afterSaleReopenUntil?: number;
+    canReopenAfterSale?: boolean;
     cancelTime?: Date; // 订单取消时间
     cancelType?: number; // 取消类型
     remark?: string; // 整单内部备注
@@ -277,6 +280,15 @@ export function getExpressTrackList(id: number) {
 /** 订单发货 */
 export function deliveryOrder(data: MallOrderApi.OrderUpdateDeliveryReqVO) {
   return requestClient.put('/trade/order/delivery', data);
+}
+
+/** 重新开放整单售后 */
+export function reopenAfterSale(id: number) {
+  return requestClient.put<boolean>(
+    '/trade/order/reopen-after-sale',
+    undefined,
+    { params: { id } },
+  );
 }
 
 /** 重新排队同步微信发货信息 */

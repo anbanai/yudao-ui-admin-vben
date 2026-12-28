@@ -4,6 +4,7 @@ import {
   exportOrder,
   getOrderFilterOptions,
   getOrderPage,
+  reopenAfterSale,
   retryWechatShipping,
 } from './index';
 
@@ -63,6 +64,15 @@ describe('mall trade order api', () => {
     expect(requestClient.download).toHaveBeenCalledWith(
       '/trade/order/export-excel',
       { params },
+    );
+  });
+
+  it('reopens the parent order without submitting a client deadline', () => {
+    reopenAfterSale(12);
+    expect(requestClient.put).toHaveBeenCalledWith(
+      '/trade/order/reopen-after-sale',
+      undefined,
+      { params: { id: 12 } },
     );
   });
 
