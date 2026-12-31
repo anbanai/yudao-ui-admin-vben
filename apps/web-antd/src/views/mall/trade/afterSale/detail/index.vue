@@ -685,7 +685,7 @@ onMounted(() => {
     >
       <template
         v-if="
-          afterSale.way === 20 &&
+          [20, 30].includes(afterSale.way ?? 0) &&
           (afterSale.logisticsNo || returnShipment?.waybillNo) &&
           hasAccessByCodes(['trade:after-sale:return-shipment:query'])
         "
