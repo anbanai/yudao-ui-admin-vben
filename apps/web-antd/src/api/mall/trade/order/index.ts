@@ -38,6 +38,8 @@ export namespace MallOrderApi {
     afterSaleExpireTime?: number;
     afterSaleReopenUntil?: number;
     canReopenAfterSale?: boolean;
+    canReship?: boolean;
+    reshipments?: Reshipment[];
     cancelTime?: Date; // 订单取消时间
     cancelType?: number; // 取消类型
     remark?: string; // 整单内部备注
@@ -103,6 +105,7 @@ export namespace MallOrderApi {
     buyerRemark?: string;
     merchantRemark?: string;
     merchantRemarkEditable?: boolean;
+    canReship?: boolean;
     status?: number;
     productCount?: number;
     totalPrice?: number;
@@ -121,6 +124,17 @@ export namespace MallOrderApi {
     refundStatus?: number;
     afterSaleStatus?: number;
     wechatShipping?: WechatShipping;
+  }
+
+  export interface ReshipmentItem {
+    logisticsId: number;
+    logisticsNo: string;
+  }
+
+  export interface Reshipment extends ReshipmentItem {
+    id: number;
+    logisticsName: string;
+    subOrderId?: null | number;
   }
 
   export interface WechatShipping {
@@ -280,6 +294,28 @@ export function getExpressTrackList(id: number) {
 /** 订单发货 */
 export function deliveryOrder(data: MallOrderApi.OrderUpdateDeliveryReqVO) {
   return requestClient.put('/trade/order/delivery', data);
+}
+
+export function createReshipments(data: {
+  items: MallOrderApi.ReshipmentItem[];
+  orderId: number;
+  subOrderId?: number;
+}) {
+  return requestClient.post<boolean>('/trade/order/reshipment/create', data);
+}
+
+export function updateReshipment(data: {
+  id: number;
+  item: MallOrderApi.ReshipmentItem;
+  orderId: number;
+}) {
+  return requestClient.put<boolean>('/trade/order/reshipment/update', data);
+}
+
+export function deleteReshipment(orderId: number, id: number) {
+  return requestClient.delete<boolean>('/trade/order/reshipment/delete', {
+    params: { id, orderId },
+  });
 }
 
 /** 重新开放整单售后 */

@@ -51,6 +51,7 @@ import {
   useProductColumns,
 } from './data';
 import MerchantRemark from './merchant-remark.vue';
+import Reshipments from './reshipments.vue';
 import WechatShippingStatus from './wechat-shipping-status.vue';
 
 defineOptions({ name: 'TradeOrderDetail' });
@@ -557,6 +558,11 @@ onActivated(() => {
     <div class="mb-4">
       <DeliveryInfoDescriptions :data="order" />
     </div>
+    <Reshipments
+      :order="order"
+      :carriers="deliveryExpressList"
+      @success="getDetail"
+    />
     <!-- 物流详情 -->
     <div v-if="expressTrackList.length > 0" class="mb-4">
       <ExpressTrackGrid table-title="物流详情" />
