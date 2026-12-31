@@ -38,6 +38,7 @@ import {
   manualReturnShipment,
   receiveAfterSale,
   refundAfterSale,
+  registerExchangeShipment,
   retryReturnShipment,
 } from '#/api/mall/trade/afterSale';
 import { useDescription } from '#/components/description';
@@ -78,6 +79,9 @@ const afterSale = ref<MallAfterSaleApi.AfterSale>({
 const returnShipment = ref<MallAfterSaleApi.ReturnShipment>();
 const traces = ref<MallAfterSaleApi.ReturnShipment['traces']>([]);
 const manualModalOpen = ref(false);
+const exchangeModalOpen = ref(false);
+const exchangeLogisticsId = ref('');
+const exchangeLogisticsNo = ref('');
 const manualLogisticsId = ref('');
 const manualLogisticsNo = ref('');
 const correctionReason = ref('');
@@ -205,7 +209,7 @@ async function getDetail(quiet = false) {
     returnShipment.value = undefined;
     traces.value = [];
     if (
-      res.way === 20 &&
+      [20, 30].includes(res.way ?? 0) &&
       hasAccessByCodes(['trade:after-sale:return-shipment:query'])
     ) {
       try {
@@ -358,6 +362,27 @@ async function handleReceive() {
   }
 }
 
+function openExchangeShipment() {
+  exchangeLogisticsId.value = '';
+  exchangeLogisticsNo.value = '';
+  exchangeModalOpen.value = true;
+}
+
+async function handleExchangeShipment() {
+  if (!exchangeLogisticsId.value || !exchangeLogisticsNo.value.trim()) {
+    message.warning('请填写物流公司编号和物流单号');
+    return;
+  }
+  await registerExchangeShipment({
+    id: afterSale.value.id!,
+    logisticsId: Number(exchangeLogisticsId.value),
+    logisticsNo: exchangeLogisticsNo.value.trim(),
+  });
+  exchangeModalOpen.value = false;
+  message.success('换货运单已登记');
+  await getDetail();
+}
+
 /** 拒绝收货 */
 function handleRefuse() {
   refuseModalApi.setData({ afterSale: afterSale.value }).open();
@@ -438,6 +463,15 @@ onMounted(() => {
             onClick: handleReceive,
             ifShow:
               afterSale.status === 30 &&
+              hasAccessByCodes(['trade:after-sale:receive']),
+          },
+          {
+            label: '登记换货运单',
+            type: 'primary',
+            onClick: openExchangeShipment,
+            ifShow:
+              afterSale.way === 30 &&
+              afterSale.status === 41 &&
               hasAccessByCodes(['trade:after-sale:receive']),
           },
           {
@@ -534,6 +568,25 @@ onMounted(() => {
       </template>
     </Modal>
 
+    <Modal
+      v-model:open="exchangeModalOpen"
+      title="登记换货运单"
+      @ok="handleExchangeShipment"
+    >
+      <div class="mb-3">物流公司编号</div>
+      <Input
+        v-model:value="exchangeLogisticsId"
+        class="mb-4"
+        placeholder="请输入物流公司编号"
+      />
+      <div class="mb-3">物流单号</div>
+      <Input
+        v-model:value="exchangeLogisticsNo"
+        :maxlength="64"
+        placeholder="请输入换货商品运单号"
+      />
+    </Modal>
+
     <!-- 订单信息 -->
     <div class="mb-4">
       <OriginalOrder :after-sale="afterSale" />
@@ -541,10 +594,46 @@ onMounted(() => {
     <!-- 售后信息 -->
     <div class="mb-4">
       <AfterSaleDescriptions :data="afterSale" />
+      <Descriptions class="mx-4" :column="3" :colon="false">
+        <Descriptions.Item
+          :label="
+            afterSale.way === 30
+              ? '换货原因'
+              : afterSale.way === 20
+                ? '退货原因'
+                : '退款原因'
+          "
+        >
+          {{ afterSale.applyReason || '-' }}
+        </Descriptions.Item>
+      </Descriptions>
     </div>
     <!-- 退款状态 -->
-    <div class="mb-4">
+    <div v-if="afterSale.way !== 30" class="mb-4">
       <RefundStatusDescriptions :data="afterSale" />
+    </div>
+    <div v-if="afterSale.way === 30" class="mb-4">
+      <Descriptions title="换货信息" bordered size="small" :column="2">
+        <Descriptions.Item label="原订单 SKU 与数量">
+          按原订单商品办理
+        </Descriptions.Item>
+        <Descriptions.Item label="退款/补款">不涉及</Descriptions.Item>
+        <Descriptions.Item
+          v-if="afterSale.exchangeLogisticsName"
+          label="承运商"
+        >
+          {{ afterSale.exchangeLogisticsName }}
+        </Descriptions.Item>
+        <Descriptions.Item label="替换品运单号">
+          {{ afterSale.exchangeLogisticsNo || '商家确认收到旧件后登记' }}
+        </Descriptions.Item>
+        <Descriptions.Item label="登记发货时间">
+          {{ formatShipmentTime(afterSale.exchangeDeliveryTime) }}
+        </Descriptions.Item>
+        <Descriptions.Item label="买家收货时间">
+          {{ formatShipmentTime(afterSale.exchangeReceiveTime) }}
+        </Descriptions.Item>
+      </Descriptions>
     </div>
     <div v-if="returnShipment" class="mb-4">
       <Descriptions title="退货取件物流" bordered size="small" :column="2">

@@ -49,6 +49,7 @@ import {
   getMerchantProductPage,
   receiveMerchantAfterSale,
   refuseMerchantAfterSale,
+  registerMerchantExchangeShipment,
   updateMerchantBrand,
   updateMerchantProduct,
   updateMerchantProductStatus,
@@ -91,6 +92,11 @@ const afterSaleSaving = ref(false);
 const afterSaleAction = ref<'disagree' | 'refuse'>('disagree');
 const afterSaleRow = ref<MerchantWorkbenchApi.AfterSale | null>(null);
 const afterSaleReason = ref('');
+const exchangeShipmentOpen = ref(false);
+const exchangeShipmentSaving = ref(false);
+const exchangeShipmentRow = ref<MerchantWorkbenchApi.AfterSale | null>(null);
+const exchangeLogisticsId = ref<number>();
+const exchangeLogisticsNo = ref('');
 const productOpen = ref(false);
 const productSaving = ref(false);
 const productId = ref<number>();
@@ -160,10 +166,11 @@ const columns: Record<
   ],
   'after-sales': [
     { key: 'no', title: '售后单号', dataIndex: 'no' },
+    { key: 'way', title: '售后方式', dataIndex: 'way' },
     { key: 'status', title: '售后状态', dataIndex: 'status' },
     { key: 'orderNo', title: '订单号', dataIndex: 'orderNo' },
-    { key: 'spuName', title: '商品', dataIndex: 'spuName' },
-    { key: 'refundPrice', title: '退款金额', dataIndex: 'refundPrice' },
+    { key: 'spuName', title: '商品/规格', dataIndex: 'spuName' },
+    { key: 'refundPrice', title: '金额', dataIndex: 'refundPrice' },
     { key: 'actions', title: '操作' },
   ],
 };
@@ -504,6 +511,62 @@ async function receiveAfterSale(row: MerchantWorkbenchApi.AfterSale) {
   }
 }
 
+function openExchangeShipment(row: MerchantWorkbenchApi.AfterSale) {
+  exchangeShipmentRow.value = row;
+  exchangeLogisticsId.value = undefined;
+  exchangeLogisticsNo.value = '';
+  exchangeShipmentOpen.value = true;
+}
+
+async function submitExchangeShipment() {
+  const row = exchangeShipmentRow.value;
+  if (
+    !row?.id ||
+    !exchangeLogisticsId.value ||
+    !exchangeLogisticsNo.value.trim()
+  ) {
+    message.warning('请填写物流公司编号和物流单号');
+    return;
+  }
+  exchangeShipmentSaving.value = true;
+  try {
+    await registerMerchantExchangeShipment({
+      id: row.id,
+      logisticsId: exchangeLogisticsId.value,
+      logisticsNo: exchangeLogisticsNo.value.trim(),
+    });
+    message.success('换货运单已登记');
+    exchangeShipmentOpen.value = false;
+    await load();
+  } finally {
+    exchangeShipmentSaving.value = false;
+  }
+}
+
+function afterSaleStatusLabel(row: MerchantWorkbenchApi.AfterSale) {
+  const labels: Record<number, string> = {
+    10: '申请中',
+    20: row.way === 30 ? '待寄回旧件' : '商品待退货',
+    30: '待商家收货',
+    40: '等待退款',
+    41: '待商家寄出',
+    42: '待买家收货',
+    50: row.way === 30 ? '换货完成' : '完成',
+    61: '买家取消',
+    62: '商家拒绝',
+    63: row.way === 30 ? '商家拒收旧件' : '商家拒收货',
+  };
+  return labels[row.status ?? -1] || '未知状态';
+}
+
+function afterSaleSkuSummary(row: MerchantWorkbenchApi.AfterSale) {
+  const properties = row.properties
+    ?.map((item) => item.valueName)
+    .filter(Boolean)
+    .join(' / ');
+  return `${properties || `SKU ${row.skuId ?? '-'}`} · ${row.count ?? 0} 件`;
+}
+
 onMounted(() => {
   void load();
   if (props.ordersOnly) return;
@@ -609,6 +672,37 @@ onMounted(() => {
                 ?.name || '未知状态'
             }}
           </template>
+          <template v-if="activeTab === 'after-sales' && column.key === 'way'">
+            {{
+              record.way === 30
+                ? '换货'
+                : record.way === 20
+                  ? '退货退款'
+                  : '仅退款'
+            }}
+          </template>
+          <template
+            v-if="activeTab === 'after-sales' && column.key === 'spuName'"
+          >
+            <div>{{ record.spuName }}</div>
+            <div class="text-xs text-gray-500">
+              {{ afterSaleSkuSummary(record) }}
+            </div>
+          </template>
+          <template
+            v-if="activeTab === 'after-sales' && column.key === 'status'"
+          >
+            {{ afterSaleStatusLabel(record) }}
+          </template>
+          <template
+            v-if="activeTab === 'after-sales' && column.key === 'refundPrice'"
+          >
+            {{
+              record.way === 30
+                ? '不涉及退款'
+                : `¥${fenToYuan(record.refundPrice ?? 0)}`
+            }}
+          </template>
           <template
             v-if="activeTab === 'orders' && column.key === 'deliveryTime'"
           >
@@ -692,6 +786,14 @@ onMounted(() => {
                 拒收
               </AButton>
             </template>
+            <AButton
+              v-if="record.way === 30 && record.status === 41"
+              type="link"
+              size="small"
+              @click="openExchangeShipment(record)"
+            >
+              登记补发运单
+            </AButton>
           </template>
         </template>
       </ATable>
@@ -820,6 +922,25 @@ onMounted(() => {
             :maxlength="2000"
             show-count
           />
+        </AFormItem>
+      </AForm>
+    </AModal>
+    <AModal
+      v-model:open="exchangeShipmentOpen"
+      title="登记换货运单"
+      :confirm-loading="exchangeShipmentSaving"
+      @ok="submitExchangeShipment"
+    >
+      <AForm layout="vertical">
+        <AFormItem label="物流公司编号" required>
+          <AInputNumber
+            v-model:value="exchangeLogisticsId"
+            class="w-full"
+            :min="1"
+          />
+        </AFormItem>
+        <AFormItem label="物流单号" required>
+          <AInput v-model:value="exchangeLogisticsNo" :maxlength="64" />
         </AFormItem>
       </AForm>
     </AModal>

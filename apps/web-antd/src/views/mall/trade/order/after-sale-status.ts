@@ -6,7 +6,11 @@ export function orderAfterSaleLabel(
 ) {
   if (!items?.length) return '';
   if (items.every((item) => item.afterSaleStatus === 20)) return '已退款';
-  if (items.every((item) => [10, 20].includes(item.afterSaleStatus ?? 0)))
+  if (items.every((item) => item.afterSaleStatus === 30)) return '已换货';
+  if (
+    items.every((item) => [10, 20, 30].includes(item.afterSaleStatus ?? 0)) &&
+    items.some((item) => [10, 20].includes(item.afterSaleStatus ?? 0))
+  )
     return '售后中';
   if (status === 10) {
     const pending = items.filter(

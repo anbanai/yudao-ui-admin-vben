@@ -5,6 +5,7 @@ import {
   getReturnShipmentTraces,
   manualReturnShipment,
   refuseAfterSale,
+  registerExchangeShipment,
 } from './index';
 
 const { get, post, put } = vi.hoisted(() => ({
@@ -35,6 +36,15 @@ describe('mall after-sale api', () => {
     expect(post).toHaveBeenCalledWith(
       '/trade/after-sale/7/return-shipment/manual',
       correction,
+    );
+  });
+
+  it('registers the replacement waybill on its after-sale case', async () => {
+    const data = { id: 7, logisticsId: 9, logisticsNo: 'SF-EXCHANGE-01' };
+    await registerExchangeShipment(data);
+    expect(put).toHaveBeenCalledWith(
+      '/trade/after-sale/exchange-shipment',
+      data,
     );
   });
 

@@ -12,6 +12,7 @@ import {
   getMerchantProductPage,
   getMerchantSfConfig,
   getMerchantShopProfile,
+  registerMerchantExchangeShipment,
   updateMerchantSfConfig,
   updateMerchantShopProfile,
   uploadMerchantProductImage,
@@ -59,6 +60,11 @@ describe('merchant workbench API', () => {
     });
     await getMerchantAfterSalePage(params);
     await agreeMerchantAfterSale(52);
+    await registerMerchantExchangeShipment({
+      id: 53,
+      logisticsId: 3,
+      logisticsNo: 'SF-EXCHANGE-01',
+    });
 
     expect(client.get).toHaveBeenNthCalledWith(
       1,
@@ -80,6 +86,10 @@ describe('merchant workbench API', () => {
       '/trade/merchant/after-sale/agree',
       undefined,
       { params: { id: 52 } },
+    );
+    expect(client.put).toHaveBeenCalledWith(
+      '/trade/merchant/after-sale/exchange-shipment',
+      { id: 53, logisticsId: 3, logisticsNo: 'SF-EXCHANGE-01' },
     );
   });
 

@@ -67,7 +67,15 @@ export namespace MerchantWorkbenchApi {
     way?: number;
     orderNo?: string;
     spuName?: string;
+    skuId?: number;
+    count?: number;
+    properties?: Array<{ propertyName?: string; valueName?: string }>;
     refundPrice?: number;
+    exchangeLogisticsId?: number;
+    exchangeLogisticsName?: string;
+    exchangeLogisticsNo?: string;
+    exchangeDeliveryTime?: string;
+    exchangeReceiveTime?: string;
     createTime?: string;
   }
 
@@ -258,6 +266,17 @@ export function receiveMerchantAfterSale(id: number) {
     {
       params: { id },
     },
+  );
+}
+
+export function registerMerchantExchangeShipment(data: {
+  id: number;
+  logisticsId: number;
+  logisticsNo: string;
+}) {
+  return merchantRequestClient.put(
+    '/trade/merchant/after-sale/exchange-shipment',
+    data,
   );
 }
 

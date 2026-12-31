@@ -44,6 +44,11 @@ export namespace MallAfterSaleApi {
     deliveryTime?: Date; // 退货时间
     receiveTime?: Date; // 收货时间
     receiveReason?: string; // 收货备注
+    exchangeLogisticsId?: number; // 换货物流公司编号
+    exchangeLogisticsName?: string; // 换货物流公司名称
+    exchangeLogisticsNo?: string; // 换货运单号
+    exchangeDeliveryTime?: Date; // 换货发货时间
+    exchangeReceiveTime?: Date; // 买家收货时间
     order?: OriginalOrder; // 原始订单摘要
     orderItem?: MallOrderApi.OrderItem; // 关联订单项
     logs?: any[]; // 关联售后日志
@@ -153,6 +158,15 @@ export function disagreeAfterSale(
 /** 确认收货 */
 export function receiveAfterSale(id: number) {
   return requestClient.put(`/trade/after-sale/receive?id=${id}`);
+}
+
+/** 登记换货替换品运单 */
+export function registerExchangeShipment(data: {
+  id: number;
+  logisticsId: number;
+  logisticsNo: string;
+}) {
+  return requestClient.put('/trade/after-sale/exchange-shipment', data);
 }
 
 /** 拒绝收货 */

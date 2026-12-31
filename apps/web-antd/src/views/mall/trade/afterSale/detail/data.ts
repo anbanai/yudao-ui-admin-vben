@@ -41,12 +41,8 @@ export function useAfterSaleInfoSchema(): DescriptionItemSchema[] {
     },
     {
       field: 'refundPrice',
-      label: '退款金额',
+      label: '售后金额',
       render: (val) => fenToYuan(val ?? 0),
-    },
-    {
-      field: 'applyReason',
-      label: '退款原因',
     },
     {
       field: 'applyDescription',

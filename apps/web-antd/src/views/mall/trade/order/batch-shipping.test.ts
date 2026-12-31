@@ -110,6 +110,7 @@ describe('order batch SF shipping helpers', () => {
       }),
     ).toEqual([]);
     expect(orderAfterSaleLabel(40, [refunded])).toBe('已退款');
+    expect(orderAfterSaleLabel(30, [{ afterSaleStatus: 30 }])).toBe('已换货');
     expect(orderAfterSaleLabel(10, [applying, ready])).toBe('');
   });
 
